@@ -5752,6 +5752,13 @@ auto map_set_rendering_stats_view_enabled(MapObject& live, bool enabled)
   return MLN_STATUS_OK;
 }
 
+auto map_set_center_clamped_to_ground(MapObject& live, bool clamped)
+  -> mln_status {
+  live.snapshot_config_dirty = true;
+  live.map->setCenterClampedToGround(clamped);
+  return MLN_STATUS_OK;
+}
+
 auto map_dump_debug_logs(MapObject& live) -> mln_status {
   live.map->dumpDebugLogs();
   return MLN_STATUS_OK;

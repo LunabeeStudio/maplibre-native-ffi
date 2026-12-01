@@ -562,6 +562,13 @@ internal expect object C {
 
   fun mln_map_set_bounds(map: Long, options: Long, completion: Long, outDiagnostic: Long): Int
 
+  fun mln_map_set_center_clamped_to_ground(
+    map: Long,
+    clamped: Boolean,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int
+
   fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
     sourceId: Long,

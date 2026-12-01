@@ -1041,6 +1041,19 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int = mln_kw_mln_map_set_bounds(map, word(options), word(completion), word(outDiagnostic))
 
+  actual fun mln_map_set_center_clamped_to_ground(
+    map: Long,
+    clamped: Boolean,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_kw_mln_map_set_center_clamped_to_ground(
+      map,
+      if (clamped) 1 else 0,
+      word(completion),
+      word(outDiagnostic),
+    )
+
   actual fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
     sourceId: Long,
@@ -2893,6 +2906,11 @@ private fun mln_kw_mln_map_resize(p0: Long, p1: Int, p2: Int, p3: Int): Int =
 private fun mln_kw_mln_map_set_bounds(p0: Long, p1: Int, p2: Int, p3: Int): Int =
   js(
     "globalThis[Symbol.for('org.maplibre.nativeffi.c')]._mln_kw_mln_map_set_bounds(p0, p1, p2, p3)",
+  )
+
+private fun mln_kw_mln_map_set_center_clamped_to_ground(p0: Long, p1: Int, p2: Int, p3: Int): Int =
+  js(
+    "globalThis[Symbol.for('org.maplibre.nativeffi.c')]._mln_kw_mln_map_set_center_clamped_to_ground(p0, p1, p2, p3)",
   )
 
 private fun mln_kw_mln_map_set_custom_geometry_source_tile_data(

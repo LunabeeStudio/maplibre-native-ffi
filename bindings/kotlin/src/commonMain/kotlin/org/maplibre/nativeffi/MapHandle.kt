@@ -1272,6 +1272,21 @@ private constructor(
     }
 
   /**
+   * Keeps the camera's center on the terrain and its eye above it.
+   *
+   * While `clamped` is true and the style has terrain, the camera's center follows the ground under
+   * it, and the camera's eye stays at least 20 meters over the ground read from the loaded
+   * elevation tiles, whatever the pitch. Off by default.
+   *
+   * See `mln_map_set_center_clamped_to_ground` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+   */
+  public fun setCenterClampedToGround(clamped: Boolean): Completion<CommandCompletion> =
+    nativeCommand(this, binding) {
+      check(C.mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic))
+    }
+
+  /**
    * Sets the data of a tile in a custom geometry source.
    *
    * `data` is a GeoJSON feature collection, feature, or geometry. The source ignores data for a
@@ -2280,6 +2295,12 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
   public fun setBounds(options: BoundOptions): Unit =
     nativeDiscard(owner, binding) {
       check(C.mln_map_set_bounds(handle, writeBoundOptions(options), completion, diagnostic))
+    }
+
+  /** [MapHandle.setCenterClampedToGround] without its completion. */
+  public fun setCenterClampedToGround(clamped: Boolean): Unit =
+    nativeDiscard(owner, binding) {
+      check(C.mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic))
     }
 
   /** [MapHandle.setCustomGeometrySourceTileData] without its completion. */

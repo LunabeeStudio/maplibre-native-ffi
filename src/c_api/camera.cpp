@@ -93,6 +93,21 @@ auto mln_map_set_rendering_stats_view_enabled(
   });
 }
 
+auto mln_map_set_center_clamped_to_ground(
+  mln_map map, bool clamped, const mln_completion* completion,
+  mln_diagnostic* out_diagnostic
+) noexcept -> mln_status {
+  return mln::c_api::status_boundary(out_diagnostic, [&] {
+    return mln::core::submit_map_command(
+      map,
+      [clamped](mln::core::MapObject& live) {
+        return mln::core::map_set_center_clamped_to_ground(live, clamped);
+      },
+      completion
+    );
+  });
+}
+
 auto mln_map_dump_debug_logs(
   mln_map map, const mln_completion* completion, mln_diagnostic* out_diagnostic
 ) noexcept -> mln_status {

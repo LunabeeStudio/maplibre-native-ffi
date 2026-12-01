@@ -34,6 +34,19 @@ MLN_API mln_status mln_map_set_rendering_stats_view_enabled(
   mln_map map, bool enabled, const mln_completion* completion,
   mln_diagnostic* out_diagnostic
 ) MLN_NOEXCEPT;
+/**
+ * Keeps the camera's center on the terrain and its eye above it.
+ *
+ * While `clamped` is true and the style has terrain, the camera's center
+ * follows the ground under it, and the camera's eye stays at least 20 meters
+ * over the ground read from the loaded elevation tiles, whatever the pitch. Off
+ * by default.
+ */
+MLN_BINDING("execution=command")
+MLN_API mln_status mln_map_set_center_clamped_to_ground(
+  mln_map map, bool clamped, const mln_completion* completion,
+  mln_diagnostic* out_diagnostic
+) MLN_NOEXCEPT;
 /** Logs debugging information about the map's style and sources. */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_dump_debug_logs(

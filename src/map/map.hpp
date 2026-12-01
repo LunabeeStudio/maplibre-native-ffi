@@ -491,6 +491,8 @@ auto map_camera_query_start(mln_map map, const mln_completion* completion)
 auto map_set_debug_flags(MapObject& live, uint32_t flags) -> mln_status;
 auto map_set_rendering_stats_view_enabled(MapObject& live, bool enabled)
   -> mln_status;
+auto map_set_center_clamped_to_ground(MapObject& live, bool clamped)
+  -> mln_status;
 auto map_dump_debug_logs(MapObject& live) -> mln_status;
 auto map_set_viewport_options(
   MapObject& live, const mln_map_viewport_options* options

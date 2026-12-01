@@ -1276,6 +1276,19 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
+  actual fun mln_map_set_center_clamped_to_ground(
+    map: Long,
+    clamped: Boolean,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_map_set_center_clamped_to_ground(
+      map.toULong(),
+      clamped,
+      completion.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
   actual fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
     sourceId: Long,

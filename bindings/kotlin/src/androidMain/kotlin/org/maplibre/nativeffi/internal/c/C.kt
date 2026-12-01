@@ -796,6 +796,14 @@ internal actual object C {
   ): Int
 
   @JvmStatic
+  actual external fun mln_map_set_center_clamped_to_ground(
+    map: Long,
+    clamped: Boolean,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int
+
+  @JvmStatic
   actual external fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
     sourceId: Long,

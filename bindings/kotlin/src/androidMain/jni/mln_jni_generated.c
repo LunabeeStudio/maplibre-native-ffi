@@ -1168,6 +1168,17 @@ static jint mln_map_set_bounds_jni(
   );
 }
 
+static jint mln_map_set_center_clamped_to_ground_jni(
+  JNIEnv* env, jclass type, jlong map, jboolean clamped, jlong completion,
+  jlong out_diagnostic
+) {
+  return (jint)mln_map_set_center_clamped_to_ground(
+    (mln_map)map, (bool)clamped,
+    MLN_JNI_POINTER(const mln_completion*, completion),
+    MLN_JNI_POINTER(mln_diagnostic*, out_diagnostic)
+  );
+}
+
 static jint mln_map_set_custom_geometry_source_tile_data_jni(
   JNIEnv* env, jclass type, jlong map, jlong source_id, jlong tile_id,
   jlong data, jlong completion, jlong out_diagnostic
@@ -2573,6 +2584,8 @@ const JNINativeMethod mln_jni_methods[] = {
    (void*)mln_map_request_still_image_jni},
   {"mln_map_resize", "(JJJJ)I", (void*)mln_map_resize_jni},
   {"mln_map_set_bounds", "(JJJJ)I", (void*)mln_map_set_bounds_jni},
+  {"mln_map_set_center_clamped_to_ground", "(JZJJ)I",
+   (void*)mln_map_set_center_clamped_to_ground_jni},
   {"mln_map_set_custom_geometry_source_tile_data", "(JJJJJJ)I",
    (void*)mln_map_set_custom_geometry_source_tile_data_jni},
   {"mln_map_set_custom_geometry_source_tile_error", "(JJJJJJ)I",
@@ -2970,6 +2983,8 @@ const JNINativeMethod mln_jni_critical_methods[] = {
    (void*)mln_map_request_still_image_jni},
   {"mln_map_resize", "(JJJJ)I", (void*)mln_map_resize_jni},
   {"mln_map_set_bounds", "(JJJJ)I", (void*)mln_map_set_bounds_jni},
+  {"mln_map_set_center_clamped_to_ground", "(JZJJ)I",
+   (void*)mln_map_set_center_clamped_to_ground_jni},
   {"mln_map_set_custom_geometry_source_tile_data", "(JJJJJJ)I",
    (void*)mln_map_set_custom_geometry_source_tile_data_jni},
   {"mln_map_set_custom_geometry_source_tile_error", "(JJJJJJ)I",

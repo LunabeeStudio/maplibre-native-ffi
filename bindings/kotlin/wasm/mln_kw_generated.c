@@ -1045,6 +1045,15 @@ int32_t mln_kw_mln_map_set_bounds(
   );
 }
 
+int32_t mln_kw_mln_map_set_center_clamped_to_ground(
+  int64_t map, int32_t clamped, uintptr_t completion, uintptr_t out_diagnostic
+) {
+  return (int32_t)mln_map_set_center_clamped_to_ground(
+    (mln_map)map, (bool)clamped, (const mln_completion*)completion,
+    (mln_diagnostic*)out_diagnostic
+  );
+}
+
 int32_t mln_kw_mln_map_set_custom_geometry_source_tile_data(
   int64_t map, uintptr_t source_id, uintptr_t tile_id, uintptr_t data,
   uintptr_t completion, uintptr_t out_diagnostic

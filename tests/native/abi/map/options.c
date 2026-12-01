@@ -66,6 +66,11 @@ static void every_option_command_round_trips_through_the_snapshot(void) {
                               )
     );
     TEST_ASSERT_EQUAL(stats, snapshot.rendering_stats_view_enabled);
+    COMMIT(
+      "center clamped to ground", mln_map_set_center_clamped_to_ground(
+                                    map, stats, &completion.descriptor, NULL
+                                  )
+    );
   }
 
   static const struct {
@@ -424,6 +429,9 @@ static void option_descriptors_reject_what_they_cannot_express(void) {
   MLN_TEST_INVALID(mln_map_set_rendering_stats_view_enabled(
     MLN_HANDLE_NULL, true, &discard, NULL
   ));
+  MLN_TEST_INVALID(
+    mln_map_set_center_clamped_to_ground(MLN_HANDLE_NULL, true, &discard, NULL)
+  );
   MLN_TEST_INVALID(mln_map_dump_debug_logs(MLN_HANDLE_NULL, &discard, NULL));
   MLN_TEST_INVALID(mln_map_set_debug_flags(
     map, UINT32_C(1) << 31, &discard, MLN_TEST_DIAGNOSTIC

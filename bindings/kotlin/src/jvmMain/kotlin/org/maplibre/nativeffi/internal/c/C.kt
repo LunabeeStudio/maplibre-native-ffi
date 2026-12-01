@@ -701,6 +701,15 @@ internal actual object C {
     Ffm.downcall("mln_map_resize", JAVA_INT, JAVA_LONG, mln_logical_size, JAVA_LONG, JAVA_LONG)
   private val mln_map_set_bounds =
     Ffm.downcall("mln_map_set_bounds", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_map_set_center_clamped_to_ground =
+    Ffm.downcall(
+      "mln_map_set_center_clamped_to_ground",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_BOOLEAN,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
   private val mln_map_set_custom_geometry_source_tile_data =
     Ffm.downcall(
       "mln_map_set_custom_geometry_source_tile_data",
@@ -2484,6 +2493,14 @@ internal actual object C {
     completion: Long,
     outDiagnostic: Long,
   ): Int = mln_map_set_bounds.invokeExact(map, options, completion, outDiagnostic) as Int
+
+  actual fun mln_map_set_center_clamped_to_ground(
+    map: Long,
+    clamped: Boolean,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_map_set_center_clamped_to_ground.invokeExact(map, clamped, completion, outDiagnostic) as Int
 
   actual fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
