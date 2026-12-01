@@ -4144,6 +4144,21 @@ external int mln_map_set_bounds(
 @Native<
   Int32 Function(
     mln_map,
+    Bool,
+    Pointer<mln_completion>,
+    Pointer<mln_diagnostic>,
+  )
+>()
+external int mln_map_set_center_clamped_to_ground(
+  int map,
+  bool clamped,
+  Pointer<mln_completion> completion,
+  Pointer<mln_diagnostic> out_diagnostic,
+);
+
+@Native<
+  Int32 Function(
+    mln_map,
     mln_buffer_view,
     mln_canonical_tile_id,
     mln_buffer_view,

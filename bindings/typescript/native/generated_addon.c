@@ -3754,6 +3754,44 @@ done:
   return mln_ts_end(call);
 }
 
+static napi_value mln_ts_export_mln_map_set_center_clamped_to_ground(
+  napi_env env, napi_callback_info info
+) {
+  mln_ts_call call_state;
+  mln_ts_call* call = &call_state;
+  mln_map arg_map = 0;
+  bool arg_clamped;
+  mln_completion arg_completion;
+  const mln_completion* present_completion = NULL;
+  mln_diagnostic diagnostic;
+  mln_status status;
+  if (!mln_ts_begin(call, env, info, 3)) return NULL;
+  {
+    uint64_t number = 0;
+    if (!mln_ts_read_u64(call, call->argv[0], &number, "map")) goto done;
+    arg_map = (mln_map)number;
+  }
+  memset(&arg_clamped, 0, sizeof arg_clamped);
+  {
+    bool flag = false;
+    if (!mln_ts_read_bool(call, call->argv[1], &flag, "clamped")) goto done;
+    arg_clamped = flag;
+  }
+  if (!mln_ts_read_completion(
+        call, call->argv[2], true, NULL, &arg_completion, &present_completion
+      ))
+    goto done;
+  diagnostic.size = sizeof diagnostic;
+  diagnostic.message[0] = '\0';
+  status = mln_map_set_center_clamped_to_ground(
+    arg_map, arg_clamped, present_completion, &diagnostic
+  );
+  if (status == MLN_STATUS_OK) mln_ts_accept(call);
+  if (!mln_ts_check(call, status, &diagnostic)) goto done;
+done:
+  return mln_ts_end(call);
+}
+
 static napi_value mln_ts_export_mln_map_set_custom_geometry_source_tile_data(
   napi_env env, napi_callback_info info
 ) {
@@ -7935,6 +7973,8 @@ static const mln_ts_export exports[] = {
   {"mln_map_request_still_image", mln_ts_export_mln_map_request_still_image},
   {"mln_map_resize", mln_ts_export_mln_map_resize},
   {"mln_map_set_bounds", mln_ts_export_mln_map_set_bounds},
+  {"mln_map_set_center_clamped_to_ground",
+   mln_ts_export_mln_map_set_center_clamped_to_ground},
   {"mln_map_set_custom_geometry_source_tile_data",
    mln_ts_export_mln_map_set_custom_geometry_source_tile_data},
   {"mln_map_set_custom_geometry_source_tile_error",

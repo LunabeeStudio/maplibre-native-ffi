@@ -2391,6 +2391,41 @@ MaplibreNativeFfiCommandCompletion* maplibre_native_ffi_map_set_bounds_finish(
 );
 
 /**
+ * maplibre_native_ffi_map_set_center_clamped_to_ground_async:
+ * @callback: (scope async) (nullable): the callback to call when the call finishes
+ * @user_data: the data to pass to `callback`
+ *
+ * Keeps the camera's center on the terrain and its eye above it.
+ *
+ * While `clamped` is true and the style has terrain, the camera's center
+ * follows the ground under it, and the camera's eye stays at least 20 meters
+ * over the ground read from the loaded elevation tiles, whatever the pitch. Off
+ * by default.
+ *
+ * See `mln_map_set_center_clamped_to_ground` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+ *
+ * Without `callback`, nothing reports whether the call succeeds.
+ */
+void maplibre_native_ffi_map_set_center_clamped_to_ground_async(
+  MaplibreNativeFfiMap* self, gboolean clamped, GAsyncReadyCallback callback,
+  gpointer user_data
+);
+
+/**
+ * maplibre_native_ffi_map_set_center_clamped_to_ground_finish:
+ * @result: the result that the callback received
+ *
+ * Finishes a call that `maplibre_native_ffi_map_set_center_clamped_to_ground_async` started.
+ *
+ * Returns: (transfer full): the command's completion, or %NULL with `error` set
+ */
+MaplibreNativeFfiCommandCompletion*
+maplibre_native_ffi_map_set_center_clamped_to_ground_finish(
+  MaplibreNativeFfiMap* self, GAsyncResult* result, GError** error
+);
+
+/**
  * maplibre_native_ffi_map_set_custom_geometry_source_tile_data_async:
  * @source_id: the UTF-8 text
  * @data: the UTF-8 text

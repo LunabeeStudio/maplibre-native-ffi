@@ -6263,6 +6263,30 @@ impl MapHandle {
             })
         }
     }
+    #[pyo3(signature = (clamped))]
+    fn set_center_clamped_to_ground(&self, py: Python<'_>, clamped: bool) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        unsafe {
+            call.command(|completion, diagnostic| {
+                sys::mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic)
+            })
+        }
+    }
+    #[pyo3(signature = (clamped))]
+    fn _discard_set_center_clamped_to_ground(
+        &self,
+        py: Python<'_>,
+        clamped: bool,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        unsafe {
+            call.discard(|completion, diagnostic| {
+                sys::mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic)
+            })
+        }
+    }
     #[pyo3(signature = (source_id, tile_id, data))]
     fn set_custom_geometry_source_tile_data(
         &self,

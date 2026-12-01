@@ -8453,6 +8453,22 @@ func (receiver *MapHandle) SetBounds(options BoundOptions) (*Future[CommandCompl
 	}, completionCommand)
 }
 
+// SetCenterClampedToGround keeps the camera's center on the terrain and its eye
+// above it.
+//
+// While clamped is true and the style has terrain, the camera's center follows
+// the ground under it, and the camera's eye stays at least 20 meters over the
+// ground read from the loaded elevation tiles, whatever the pitch. Off by
+// default.
+//
+// See mln_map_set_center_clamped_to_ground in the C API reference:
+// https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html
+func (receiver *MapHandle) SetCenterClampedToGround(clamped bool) (*Future[CommandCompletion], error) {
+	return bindingStart(bindingOwned(receiver.owner()), func(arena *bindingArena, raw uint64, completion *C.mln_completion, diagnostic *C.mln_diagnostic) int32 {
+		return int32(C.mln_map_set_center_clamped_to_ground(C.mln_map(raw), C.bool(clamped), completion, diagnostic))
+	}, completionCommand)
+}
+
 // SetCustomGeometrySourceTileData sets the data of a tile in a custom geometry
 // source.
 //
@@ -10378,6 +10394,13 @@ func (view MapHandleDiscarding) SetBounds(options BoundOptions) error {
 	receiver := view.owner
 	return callDiscard(bindingOwned(receiver.owner()), func(arena *bindingArena, raw uint64, completion *C.mln_completion, diagnostic *C.mln_diagnostic) int32 {
 		return int32(C.mln_map_set_bounds(C.mln_map(raw), bindingStore(nativeBoundOptions(options, arena), arena), completion, diagnostic))
+	})
+}
+
+func (view MapHandleDiscarding) SetCenterClampedToGround(clamped bool) error {
+	receiver := view.owner
+	return callDiscard(bindingOwned(receiver.owner()), func(arena *bindingArena, raw uint64, completion *C.mln_completion, diagnostic *C.mln_diagnostic) int32 {
+		return int32(C.mln_map_set_center_clamped_to_ground(C.mln_map(raw), C.bool(clamped), completion, diagnostic))
 	})
 }
 

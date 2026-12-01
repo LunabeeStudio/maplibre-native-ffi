@@ -525,6 +525,11 @@ export interface NativeOperations {
     options: BoundOptions,
     completion: NativeCompletion | undefined,
   ): void;
+  mln_map_set_center_clamped_to_ground(
+    map: bigint,
+    clamped: boolean,
+    completion: NativeCompletion | undefined,
+  ): void;
   mln_map_set_custom_geometry_source_tile_data(
     map: bigint,
     sourceId: string,

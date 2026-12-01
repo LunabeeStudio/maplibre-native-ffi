@@ -347,6 +347,29 @@ public extension MapHandle {
     }
   }
 
+  /// Keeps the camera's center on the terrain and its eye above it.
+  ///
+  /// While `clamped` is true and the style has terrain, the camera's center
+  /// follows the ground under it, and the camera's eye stays at least 20 meters
+  /// over the ground read from the loaded elevation tiles, whatever the pitch.
+  /// Off by default.
+  ///
+  /// See `mln_map_set_center_clamped_to_ground` in the
+  /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+  @discardableResult
+  func setCenterClampedToGround(_ bindingArg0: Bool) async throws
+    -> CommandCompletion
+  {
+    try await nativeCommand { raw, _, completion, diagnostic in
+      mln_map_set_center_clamped_to_ground(
+        raw,
+        bindingArg0,
+        completion,
+        diagnostic
+      )
+    }
+  }
+
   /// Draws debugging overlays, such as tile borders, on the map.
   ///
   /// `flags` replaces the overlays set before.
@@ -591,6 +614,18 @@ public extension MapHandleDiscarding {
       nil,
       diagnostic
     ) }
+  }
+
+  func setCenterClampedToGround(_ bindingArg0: Bool) throws {
+    try owner
+      .nativeInvoke { raw, _, diagnostic in
+        mln_map_set_center_clamped_to_ground(
+          raw,
+          bindingArg0,
+          nil,
+          diagnostic
+        )
+      }
   }
 
   func setDebugFlags(_ bindingArg0: MapDebugFlag) throws {

@@ -2924,6 +2924,12 @@ unsafe extern "C" {
         completion: *const mln_completion,
         out_diagnostic: *mut mln_diagnostic,
     ) -> mln_status;
+    pub fn mln_map_set_center_clamped_to_ground(
+        map: mln_map,
+        clamped: bool,
+        completion: *const mln_completion,
+        out_diagnostic: *mut mln_diagnostic,
+    ) -> mln_status;
     pub fn mln_map_set_custom_geometry_source_tile_data(
         map: mln_map,
         source_id: mln_buffer_view,

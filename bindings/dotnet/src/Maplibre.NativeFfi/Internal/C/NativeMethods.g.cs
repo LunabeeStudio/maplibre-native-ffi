@@ -800,6 +800,14 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_map_set_center_clamped_to_ground(
+        MlnMap map,
+        byte clamped,
+        mln_completion* completion,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
     internal static partial mln_status mln_map_set_custom_geometry_source_tile_data(
         MlnMap map,
         mln_buffer_view source_id,

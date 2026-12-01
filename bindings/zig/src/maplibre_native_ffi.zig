@@ -1408,6 +1408,19 @@ pub const Map = struct {
         return call.submit("mln_map_set_bounds", .handle, self, call.command, null, diagnostic, .{options});
     }
 
+    /// Keeps the camera's center on the terrain and its eye above it.
+    ///
+    /// While `clamped` is true and the style has terrain, the camera's center
+    /// follows the ground under it, and the camera's eye stays at least 20 meters
+    /// over the ground read from the loaded elevation tiles, whatever the pitch.
+    /// Off by default.
+    ///
+    /// See `mln_map_set_center_clamped_to_ground` in the
+    /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+    pub fn setCenterClampedToGround(self: Map, clamped: bool, diagnostic: ?*diagnostics.Diagnostic) status.Error!completion.Future(completion.CommandCompletion) {
+        return call.submit("mln_map_set_center_clamped_to_ground", .handle, self, call.command, null, diagnostic, .{clamped});
+    }
+
     /// Sets the data of a tile in a custom geometry source.
     ///
     /// `data` is a GeoJSON feature collection, feature, or geometry. The source
@@ -9989,6 +10002,11 @@ pub const MapDiscarding = struct {
     pub fn setBounds(self: MapDiscarding, options: BoundOptions, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
         const map = self.receiver;
         return call.discard("mln_map_set_bounds", .handle, map, null, diagnostic, .{options});
+    }
+
+    pub fn setCenterClampedToGround(self: MapDiscarding, clamped: bool, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
+        const map = self.receiver;
+        return call.discard("mln_map_set_center_clamped_to_ground", .handle, map, null, diagnostic, .{clamped});
     }
 
     pub fn setCustomGeometrySourceTileData(self: MapDiscarding, source_id: []const u8, tile_id: CanonicalTileId, data: []const u8, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {

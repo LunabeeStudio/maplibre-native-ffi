@@ -2299,6 +2299,30 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
+    /// Keeps the camera's center on the terrain and its eye above it.
+    /// </summary>
+    /// <remarks>
+    /// <para>While <c>clamped</c> is true and the style has terrain, the
+    /// camera's center follows the ground under it, and the camera's eye stays
+    /// at least 20 meters over the ground read from the loaded elevation tiles,
+    /// whatever the pitch. Off by default.</para>
+    /// <para>See <c>mln_map_set_center_clamped_to_ground</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
+    /// </remarks>
+    public Task<CommandCompletion> SetCenterClampedToGroundAsync(bool clamped)
+    {
+        using var scope = new NativeCallScope(this);
+        mln_completion nativeCompletion;
+        var nativeStatus = NativeMethods.mln_map_set_center_clamped_to_ground(
+            Handle,
+            (byte)(clamped ? 1 : 0),
+            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
+            Diagnostic
+        );
+        return scope.Accepted(nativePending.Submitted(nativeStatus));
+    }
+
+    /// <summary>
     /// Sets the data of a tile in a custom geometry source.
     /// </summary>
     /// <remarks>
@@ -3578,6 +3602,21 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             var nativeOptions = NativeBoundOptions(options);
             Check(
                 NativeMethods.mln_map_set_bounds(receiverHandle, &nativeOptions, null, Diagnostic)
+            );
+            scope.Accept();
+        }
+
+        public void SetCenterClampedToGround(bool clamped)
+        {
+            var receiverHandle = owner.Handle;
+            using var scope = new NativeCallScope(owner);
+            Check(
+                NativeMethods.mln_map_set_center_clamped_to_ground(
+                    receiverHandle,
+                    (byte)(clamped ? 1 : 0),
+                    null,
+                    Diagnostic
+                )
             );
             scope.Accept();
         }

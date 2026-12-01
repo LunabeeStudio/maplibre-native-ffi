@@ -4393,6 +4393,14 @@ extension type MapHandleDiscarding._(MapHandle _owner) {
       nativeDiagnostic,
     ),
   );
+  void setCenterClampedToGround(bool clamped) => _discard(
+    (arena, completion) => raw.mln_map_set_center_clamped_to_ground(
+      _handle.raw,
+      clamped,
+      completion,
+      nativeDiagnostic,
+    ),
+  );
   void setCustomGeometrySourceTileData(
     String sourceId,
     CanonicalTileId tileId,
@@ -6451,6 +6459,24 @@ final class MapHandle implements Finalizable, _CallbackRootOwner {
     (arena, completion) => raw.mln_map_set_bounds(
       _handle.raw,
       _writeBoundOptions(options, arena),
+      completion,
+      nativeDiagnostic,
+    ),
+  );
+
+  /// Keeps the camera's center on the terrain and its eye above it.
+  ///
+  /// While `clamped` is true and the style has terrain, the camera's center
+  /// follows the ground under it, and the camera's eye stays at least 20 meters
+  /// over the ground read from the loaded elevation tiles, whatever the pitch.
+  /// Off by default.
+  ///
+  /// See `mln_map_set_center_clamped_to_ground` in the
+  /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+  Future<CommandCompletion> setCenterClampedToGround(bool clamped) => _command(
+    (arena, completion) => raw.mln_map_set_center_clamped_to_ground(
+      _handle.raw,
+      clamped,
       completion,
       nativeDiagnostic,
     ),

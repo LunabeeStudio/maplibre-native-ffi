@@ -2824,6 +2824,23 @@ export class MapHandle extends Owner {
   }
 
   /**
+   * Keeps the camera's center on the terrain and its eye above it.
+   *
+   * While `clamped` is true and the style has terrain, the camera's center
+   * follows the ground under it, and the camera's eye stays at least 20 meters
+   * over the ground read from the loaded elevation tiles, whatever the pitch.
+   * Off by default.
+   *
+   * See `mln_map_set_center_clamped_to_ground` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+   */
+  setCenterClampedToGround(clamped: boolean): Promise<CommandCompletion> {
+    return command((completion) =>
+      native.mln_map_set_center_clamped_to_ground(this.id, clamped, completion),
+    );
+  }
+
+  /**
    * Sets the data of a tile in a custom geometry source.
    *
    * `data` is a GeoJSON feature collection, feature, or geometry. The source
@@ -3991,6 +4008,25 @@ export class MapHandleDiscarding {
    */
   setBounds(options: BoundOptions): void {
     native.mln_map_set_bounds(this.#owner.id, options, undefined);
+  }
+
+  /**
+   * Keeps the camera's center on the terrain and its eye above it.
+   *
+   * While `clamped` is true and the style has terrain, the camera's center
+   * follows the ground under it, and the camera's eye stays at least 20 meters
+   * over the ground read from the loaded elevation tiles, whatever the pitch.
+   * Off by default.
+   *
+   * See `mln_map_set_center_clamped_to_ground` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+   */
+  setCenterClampedToGround(clamped: boolean): void {
+    native.mln_map_set_center_clamped_to_ground(
+      this.#owner.id,
+      clamped,
+      undefined,
+    );
   }
 
   /**

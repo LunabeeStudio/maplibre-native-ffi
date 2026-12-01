@@ -1597,6 +1597,19 @@ class _MapHandleOperations(GeneratedOperations):
         """
         return self._native.set_bounds(options)
 
+    def set_center_clamped_to_ground(self, clamped: bool) -> Future[CommandCompletion]:
+        """Keeps the camera's center on the terrain and its eye above it.
+
+        While `clamped` is true and the style has terrain, the camera's
+        center follows the ground under it, and the camera's eye stays at
+        least 20 meters over the ground read from the loaded elevation tiles,
+        whatever the pitch. Off by default.
+
+        See `mln_map_set_center_clamped_to_ground` in the
+        [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+        """
+        return self._native.set_center_clamped_to_ground(clamped)
+
     def set_custom_geometry_source_tile_data(
         self, source_id: str, tile_id: CanonicalTileId, data: Any
     ) -> Future[CommandCompletion]:
@@ -4014,6 +4027,19 @@ class MapHandleDiscarding:
         [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
         """
         return self._native._discard_set_bounds(options)
+
+    def set_center_clamped_to_ground(self, clamped: bool) -> None:
+        """Keeps the camera's center on the terrain and its eye above it.
+
+        While `clamped` is true and the style has terrain, the camera's
+        center follows the ground under it, and the camera's eye stays at
+        least 20 meters over the ground read from the loaded elevation tiles,
+        whatever the pitch. Off by default.
+
+        See `mln_map_set_center_clamped_to_ground` in the
+        [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+        """
+        return self._native._discard_set_center_clamped_to_ground(clamped)
 
     def set_custom_geometry_source_tile_data(
         self, source_id: str, tile_id: CanonicalTileId, data: Any

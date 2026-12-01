@@ -2072,6 +2072,25 @@ impl MapHandle {
         })
     }
 
+    /// Keeps the camera's center on the terrain and its eye above it.
+    ///
+    /// While `clamped` is true and the style has terrain, the camera's center
+    /// follows the ground under it, and the camera's eye stays at least 20
+    /// meters over the ground read from the loaded elevation tiles, whatever
+    /// the pitch. Off by default.
+    ///
+    /// See `mln_map_set_center_clamped_to_ground` in the
+    /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+    pub fn set_center_clamped_to_ground(
+        &self,
+        clamped: bool,
+    ) -> Result<NativeFuture<CommandCompletion>> {
+        let call = self.inner.call();
+        call.command(|map, completion, out_diagnostic| unsafe {
+            sys::mln_map_set_center_clamped_to_ground(map, clamped, completion, out_diagnostic)
+        })
+    }
+
     /// Sets the data of a tile in a custom geometry source.
     ///
     /// `data` is a GeoJSON feature collection, feature, or geometry. The source
@@ -3355,6 +3374,22 @@ impl MapHandleDiscarding<'_> {
         let options = call.reference(&options)?;
         call.discard(|map, completion, out_diagnostic| unsafe {
             sys::mln_map_set_bounds(map, options, completion, out_diagnostic)
+        })
+    }
+
+    /// Keeps the camera's center on the terrain and its eye above it.
+    ///
+    /// While `clamped` is true and the style has terrain, the camera's center
+    /// follows the ground under it, and the camera's eye stays at least 20
+    /// meters over the ground read from the loaded elevation tiles, whatever
+    /// the pitch. Off by default.
+    ///
+    /// See `mln_map_set_center_clamped_to_ground` in the
+    /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+    pub fn set_center_clamped_to_ground(&self, clamped: bool) -> Result<()> {
+        let call = self.0.inner.call();
+        call.discard(|map, completion, out_diagnostic| unsafe {
+            sys::mln_map_set_center_clamped_to_ground(map, clamped, completion, out_diagnostic)
         })
     }
 
