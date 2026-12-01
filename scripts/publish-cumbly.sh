@@ -160,10 +160,14 @@ for project in :bindings:kotlin :bindings:kotlin:runtimes:webgpu; do
         tasks+=("${project}:publish${publication}PublicationTo${publish_to}")
     done
 done
-mise -E emscripten exec -- ./gradlew --console=plain \
-    "-Pmaplibre.maven.version=${version}" \
-    "-Pmaplibre.localBuild=${install_dir}" \
-    "${tasks[@]}"
+# The Kotlin tasks run on the JDK that bindings/kotlin/mise.toml pins, which the Gradle build needs.
+(
+    cd bindings/kotlin
+    mise -E emscripten exec -- "${root}/gradlew" -p "$root" --console=plain \
+        "-Pmaplibre.maven.version=${version}" \
+        "-Pmaplibre.localBuild=${install_dir}" \
+        "${tasks[@]}"
+)
 
 if [[ "$target" == "artifactory" ]]; then
     git tag -f "$tag" HEAD > /dev/null
