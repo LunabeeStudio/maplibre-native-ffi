@@ -12,10 +12,11 @@
 #   org.maplibre.nativeffi:maplibre-native-ffi                (the binding; KLIB artifact maplibre-native-ffi-wasm-js)
 #   org.maplibre.nativeffi:maplibre-native-ffi-runtime-webgpu (the .wasm and .mjs; KLIB artifact ...-wasm-js)
 #
-# The version is `<FFI version>-<engine commit time, Unix seconds>-cumbly-<short engine sha>`, e.g.
-# `0.202611.0-1795792776-cumbly-cd8e7d6`: the engine is the third_party/maplibre-native submodule, so
-# versions of one FFI version sort by engine commit time, above the plain release of that number under
-# both Gradle and Maven ordering (the 10-digit time segment comes first). A local build of a tree with
+# The version is `<FFI version>-<engine commit time, Unix seconds>-cumbly-<short engine sha>-ffi-<short FFI sha>`,
+# e.g. `0.202611.0-1796135031-cumbly-cd8e7d6-ffi-9f0283b`: the engine is the third_party/maplibre-native
+# submodule and the FFI sha is this checkout's HEAD, so every version maps to one engine commit and one FFI
+# commit. Versions of one FFI version sort by engine commit time, above the plain release of that number
+# under both Gradle and Maven ordering (the 10-digit time segment comes first). A local build of a tree with
 # uncommitted changes gets a `-dirty` suffix; an Artifactory build refuses one, and refuses a version
 # already there.
 #
@@ -73,7 +74,8 @@ sha="$(git -C "$engine" rev-parse --short=7 HEAD)"
 # Committer time, not author time: a rebase keeps the author time but gives each commit a new
 # committer time, so a rebased commit still sorts after everything published before it.
 timestamp="$(git -C "$engine" log -1 --format=%ct HEAD)"
-version="${ffi_version}-${timestamp}-cumbly-${sha}"
+ffi_sha="$(git rev-parse --short=7 HEAD)"
+version="${ffi_version}-${timestamp}-cumbly-${sha}-ffi-${ffi_sha}"
 if [[ -n "$(git --no-optional-locks status --porcelain --untracked-files=no)" ]]; then
     if [[ "$target" == "artifactory" ]]; then
         echo "uncommitted changes: commit them first, so the published version maps to a commit" >&2
