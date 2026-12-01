@@ -29,6 +29,25 @@ allprojects {
     }
   }
 
+  pluginManager.withPlugin("maven-publish") {
+    rootProject.providers.environmentVariable("MAVEN_REPOSITORY_URL").orNull?.let { repositoryUrl ->
+      extensions.configure<PublishingExtension>("publishing") {
+        repositories.maven {
+          name = "cumblyRemote"
+          url = rootProject.uri(repositoryUrl)
+          rootProject.providers.environmentVariable("MAVEN_REPOSITORY_USERNAME").orNull?.let { user
+            ->
+            credentials {
+              username = user
+              password =
+                rootProject.providers.environmentVariable("MAVEN_REPOSITORY_PASSWORD").orNull
+            }
+          }
+        }
+      }
+    }
+  }
+
   pluginManager.withPlugin("java") {
     extensions.configure<JavaPluginExtension>("java") {
       toolchain {
