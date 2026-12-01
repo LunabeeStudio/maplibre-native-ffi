@@ -99,7 +99,8 @@ case "$target" in
         ;;
     artifactory)
         publish_to="CumblyRemoteRepository"
-        export MAVEN_REPOSITORY_URL="https://artifactory.lunabee.studio/artifactory/maplibre-native-local"
+        unset MAVEN_REPOSITORY_URL MAVEN_REPOSITORY_USERNAME MAVEN_REPOSITORY_PASSWORD
+        MAVEN_REPOSITORY_URL="https://artifactory.lunabee.studio/artifactory/maplibre-native-local"
         MAVEN_REPOSITORY_USERNAME="${ARTIFACTORY_DEPLOYER_USERNAME:-$(gradle_property artifactory_deployer_release_username)}"
         MAVEN_REPOSITORY_PASSWORD="${ARTIFACTORY_DEPLOYER_API_KEY:-$(gradle_property artifactory_deployer_release_api_key)}"
         if [[ -z "$MAVEN_REPOSITORY_USERNAME" || -z "$MAVEN_REPOSITORY_PASSWORD" ]]; then
@@ -107,7 +108,6 @@ case "$target" in
             echo "artifactory_deployer_release_api_key in ~/.gradle/gradle.properties" >&2
             exit 1
         fi
-        export MAVEN_REPOSITORY_USERNAME MAVEN_REPOSITORY_PASSWORD
         git fetch --quiet origin cumbly
         if ! git merge-base --is-ancestor HEAD origin/cumbly; then
             echo "HEAD $(git rev-parse --short=7 HEAD) is not on origin/cumbly: merge it first" >&2
@@ -155,7 +155,8 @@ mise -E emscripten exec -- cmake --build "${build_root}/${preset}/module" \
 mise -E emscripten exec -- cmake --install "${build_root}/${preset}/module" \
     --component maplibre_native_kotlin --config Release
 
-# Credentials travel through the environment (read by build.gradle.kts), never the command line.
+# Credentials stay shell variables until here: only the Gradle build reads them (build.gradle.kts), through
+# its environment and never the command line, so the native build and the SDK install never see them.
 tasks=()
 for project in :bindings:kotlin :bindings:kotlin:runtimes:webgpu; do
     for publication in KotlinMultiplatform WasmJs; do
@@ -164,6 +165,9 @@ for project in :bindings:kotlin :bindings:kotlin:runtimes:webgpu; do
 done
 # The Kotlin tasks run on the JDK that bindings/kotlin/mise.toml pins, which the Gradle build needs.
 (
+    if [[ "$target" == "artifactory" ]]; then
+        export MAVEN_REPOSITORY_URL MAVEN_REPOSITORY_USERNAME MAVEN_REPOSITORY_PASSWORD
+    fi
     cd bindings/kotlin
     mise -E emscripten exec -- "${root}/gradlew" -p "$root" --console=plain \
         "-Pmaplibre.maven.version=${version}" \
