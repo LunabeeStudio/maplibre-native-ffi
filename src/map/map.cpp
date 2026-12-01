@@ -2672,6 +2672,7 @@ auto from_native_tile_lod_mode(mln::TileLodMode mode) -> mln_tile_lod_mode {
     case mln::TileLodMode::Distance:
       return MLN_TILE_LOD_MODE_DISTANCE;
     case mln::TileLodMode::Default:
+    case mln::TileLodMode::Adaptive:
       return MLN_TILE_LOD_MODE_DEFAULT;
   }
   assert(false);
