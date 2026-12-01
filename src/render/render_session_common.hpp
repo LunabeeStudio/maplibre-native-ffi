@@ -784,6 +784,37 @@ class SessionFrameObserver final : public mln::RendererObserver {
     if (!suppress_frame_callbacks_) map_completed_ = true;
   }
 
+  // Terrain heights are state the map keeps, not frame results: forwarded
+  // even while frame callbacks are suppressed, since the renderer reports each
+  // height once and would not repeat one dropped here.
+  void onTerrainCenterElevationChanged(double elevation_meters) override {
+    if (delegate_ != nullptr) {
+      delegate_->onTerrainCenterElevationChanged(elevation_meters);
+    }
+  }
+
+  void onTerrainElevationIndexChanged(
+    std::shared_ptr<const mln::TerrainElevationIndex> index
+  ) override {
+    if (delegate_ != nullptr) {
+      delegate_->onTerrainElevationIndexChanged(std::move(index));
+    }
+  }
+
+  void onTerrainEyeElevationChanged(double elevation_meters) override {
+    if (delegate_ != nullptr) {
+      delegate_->onTerrainEyeElevationChanged(elevation_meters);
+    }
+  }
+
+  void onTerrainTransitionTargetElevationChanged(
+    double elevation_meters
+  ) override {
+    if (delegate_ != nullptr) {
+      delegate_->onTerrainTransitionTargetElevationChanged(elevation_meters);
+    }
+  }
+
   void onStyleImageMissing(
     const std::string& id, const StyleImageMissingCallback& done
   ) override {

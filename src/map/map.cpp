@@ -1158,6 +1158,40 @@ class ForwardingRendererObserver final : public mln::RendererObserver {
     delegate_.invoke(&mln::RendererObserver::onDidFinishRenderingMap);
   }
 
+  // The map reads the terrain's heights off these four, which only the render
+  // side can measure: the ground guard (Map::setCenterClampedToGround) lifts
+  // the center and the eye from them, and the terrain pick and pixel
+  // projections answer from the index. The renderer reports a height once, so a
+  // dropped one is not repeated.
+  void onTerrainCenterElevationChanged(double elevation_meters) override {
+    delegate_.invoke(
+      &mln::RendererObserver::onTerrainCenterElevationChanged, elevation_meters
+    );
+  }
+
+  void onTerrainElevationIndexChanged(
+    std::shared_ptr<const mln::TerrainElevationIndex> index
+  ) override {
+    delegate_.invoke(
+      &mln::RendererObserver::onTerrainElevationIndexChanged, std::move(index)
+    );
+  }
+
+  void onTerrainEyeElevationChanged(double elevation_meters) override {
+    delegate_.invoke(
+      &mln::RendererObserver::onTerrainEyeElevationChanged, elevation_meters
+    );
+  }
+
+  void onTerrainTransitionTargetElevationChanged(
+    double elevation_meters
+  ) override {
+    delegate_.invoke(
+      &mln::RendererObserver::onTerrainTransitionTargetElevationChanged,
+      elevation_meters
+    );
+  }
+
   void onStyleImageMissing(
     const std::string& id, const StyleImageMissingCallback& done
   ) override {
