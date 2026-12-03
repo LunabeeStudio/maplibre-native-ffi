@@ -8,9 +8,17 @@
         "sparsePaths": [".claude-plugin", "tools/claude-plugins"]
       },
       "autoUpdate": true
+    },
+    "lunabee-plane": {
+      "source": {
+        "source": "github",
+        "repo": "LunabeeStudio/Lunabee-Plane"
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
-    "mln-web@lunabee-maplibre-ffi": true
+    "mln-web@lunabee-maplibre-ffi": true,
+    "lb-board@lunabee-plane": true
   }
 }

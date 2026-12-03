@@ -96,5 +96,18 @@ The agent takes the plugin prefix: `mln-web:web-native-engineer`.
   against `maplibre/maplibre-native-ffi` only for a change meant for upstream,
   cut from `main`.
 - Keep fork-only files in paths upstream does not use (`CLAUDE.md`, `.claude/`,
-  `.claude-plugin/`, `tools/claude-plugins/`, `scripts/publish-cumbly.sh`), so
-  upstream merges stay clean.
+  `.claude-plugin/`, `tools/claude-plugins/`, `.lunabee/`,
+  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`), so upstream
+  merges stay clean.
+- Run `gh repo set-default LunabeeStudio/maplibre-native-ffi` once per clone.
+  Otherwise `gh` and the board CLI resolve this fork to upstream.
+
+<!-- lb-board -->
+
+## Board
+
+Tickets live on a Plane board. Before you work on a ticket or open a pull
+request, read [.lunabee/board/BOARD.md](.lunabee/board/BOARD.md) and follow it:
+name the ticket key (`CUM-12`) in the branch or PR title, claim the ticket
+before changing it, never move a card yourself.
+<!-- /lb-board -->
