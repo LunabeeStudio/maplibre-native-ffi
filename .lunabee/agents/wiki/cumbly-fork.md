@@ -1,0 +1,47 @@
+# Cumbly fork
+
+`cumbly` = Lunabee's branch of `LunabeeStudio/maplibre-native-ffi` (GitHub
+default branch). `main` mirrors upstream `maplibre/maplibre-native-ffi`. Full
+rules: `CLAUDE.md`.
+
+## Two layers
+
+1. **Upstream release tag**, merged by `upstream-sync` skill via `sync/<tag>`
+   PR. Merge that PR with merge commit, never squash: `cumbly` must keep tag as
+   parent, else next sync replays every upstream commit.
+2. **Cumbly commits**, one each: publish script, Maven repo from env in
+   `build.gradle.kts`, Claude Code setup, board. List:
+   `git log --no-merges <last merged tag>..cumbly`.
+
+## Rules that bite
+
+- Put fork-only files in paths upstream not use (`CLAUDE.md`, `.claude/`,
+  `.claude-plugin/`, `tools/claude-plugins/`, `.lunabee/`,
+  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`), so syncs
+  stay clean.
+- Ticket PRs target `cumbly`, squash-merged. Cut upstream PRs from `main`.
+- Send engine changes to mln-rs (upstream or Lunabee fork), then move pin.
+- History: up to `v0.202611.0` engine was MapLibre Native C++
+  (`LunabeeStudio/maplibre-native`, branch `cumbly-ffi`). Sync to `v0.202612.1`
+  dropped it. `mln_map_set_center_clamped_to_ground` became mln-rs viewport
+  option `center_clamped_to_ground`.
+
+## Release
+
+`scripts/publish-cumbly.sh local | artifactory | --print-version` (`CLAUDE.md` →
+_Publishing the browser package_):
+
+- Version
+  `<ffi_version>-<mln-rs commit time>-cumbly-<mln-rs sha>-ffi-<FFI sha>`.
+  10-digit time segment sorts it above plain upstream release.
+- `artifactory` refuses dirty tree, published version, or HEAD not on
+  `origin/cumbly`. Pushes tag `cumbly-web-<version>`.
+
+## Tooling
+
+- Board: Plane project `CUM` via lb-board (`.lunabee/board/BOARD.md`). Agents:
+  whackagent (`.lunabee/agents/config.md`).
+- Claude plugin `mln-web` (`tools/claude-plugins/mln-web/`) ships
+  `web-native-engineer`.
+
+Related: [[architecture]], [[web-stack]].
