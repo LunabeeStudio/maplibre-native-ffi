@@ -1,0 +1,11 @@
+{
+  "name": "mln-web",
+  "description": "Browser tools for Lunabee's MapLibre Native FFI fork (branch cumbly): the web-native-engineer agent for the WebAssembly build, WebGPU, the Kotlin/Wasm and Kotlin/JS binding and runtimes, browser tests and publishing.",
+  "author": {
+    "name": "Lunabee Studio",
+    "url": "https://github.com/LunabeeStudio"
+  },
+  "homepage": "https://github.com/LunabeeStudio/maplibre-native-ffi/tree/cumbly/tools/claude-plugins/mln-web",
+  "repository": "https://github.com/LunabeeStudio/maplibre-native-ffi",
+  "keywords": ["maplibre", "webgpu", "wasm", "kotlin", "browser"]
+}

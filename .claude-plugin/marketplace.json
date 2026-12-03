@@ -1,0 +1,19 @@
+{
+  "name": "lunabee-maplibre-ffi",
+  "owner": {
+    "name": "Lunabee Studio",
+    "url": "https://github.com/LunabeeStudio"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for Lunabee's MapLibre Native FFI fork (branch cumbly), shared by maplibre-native-ffi and Cumbly."
+  },
+  "plugins": [
+    {
+      "name": "mln-web",
+      "source": "./tools/claude-plugins/mln-web",
+      "description": "web-native-engineer agent for the browser stack: WebAssembly build, WebGPU, the Kotlin/Wasm and Kotlin/JS binding and runtimes, browser tests and publishing.",
+      "category": "development",
+      "tags": ["maplibre", "webgpu", "wasm", "kotlin"]
+    }
+  ]
+}
