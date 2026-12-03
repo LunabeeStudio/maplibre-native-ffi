@@ -29,7 +29,7 @@
 set -euo pipefail
 
 # The upstream release this branch is cut from; raise it when the branch moves to a newer tag.
-ffi_version="0.202611.0"
+ffi_version="0.202612.1"
 preset="web-wasm32-webgpu"
 engine="third_party/mln-rs"
 
