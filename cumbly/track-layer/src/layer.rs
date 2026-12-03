@@ -8,6 +8,8 @@ use mln_plugin::{
     TileOrder, TileTransform, VertexAttribute, VertexBinding, VertexBuffer,
 };
 
+use core::ops::Range;
+
 use crate::anchor::{Anchor, wraps};
 use crate::glider::{self, GliderDraw, GliderStyle};
 use crate::points::{Point, Track, cuts, world_position};
@@ -35,6 +37,13 @@ const GLIDER_OUTLINE_COLOR: Color = Color::rgba(19.0 / 255.0, 53.0 / 255.0, 94.0
 /// The points of the line that one mesh holds: a mesh's indexes are `u16`, so
 /// it has at most 65 535 vertices, four for each segment.
 const MESH_POINTS: usize = 16_384;
+
+/// How far, in world units east or south, a mesh reaches from its first point
+/// unless a single segment is longer, about 10 km at the equator. Offsets and
+/// the draw's matrix lose precision with their distance from the mesh's
+/// origin: from 100 km away at zoom 22 a pixel moves with the camera, while
+/// within the reach a mesh stays under a tenth of one.
+const MESH_REACH: f64 = 1.0 / 4096.0;
 
 /// The vertices of one segment: two at each end.
 const SEGMENT_VERTICES: usize = 4;
@@ -89,6 +98,9 @@ impl TrackLayerPlugin {
 
 /// The buffers of one mesh of the line.
 struct Piece {
+    /// The mesh's first point, which its vertices' offsets are from, in world
+    /// units wrapped into the first world copy.
+    origin: [f64; 2],
     vertices: VertexBuffer,
     indexes: IndexBuffer,
     index_count: u32,
@@ -190,16 +202,16 @@ impl TrackLayerInstance {
 
     fn make_pieces(&self, res: &mut Resources<'_>) -> Result<Vec<Piece>> {
         let points = &self.track.points;
-        let vertices = vertices(points);
-        cuts(points.len(), MESH_POINTS)
+        cuts(points, MESH_POINTS, MESH_REACH)
             .into_iter()
             .map(|cut| {
-                let vertices =
-                    &vertices[cut.start * SEGMENT_VERTICES..(cut.end - 1) * SEGMENT_VERTICES];
+                let origin = points[cut.start].wrapped();
+                let vertices = vertices(points, &cut);
                 let indexes = indexes(cut.len());
                 Ok(Piece {
+                    origin,
                     vertices: res.create_vertices(
-                        bytemuck::cast_slice(vertices),
+                        bytemuck::cast_slice(&vertices),
                         vertices.len(),
                         size_of::<Vertex>() as u32,
                     )?,
@@ -353,20 +365,20 @@ impl TrackLayerInstance {
         };
 
         let evaluated = scene.evaluated;
-        let anchor = Anchor::new(scene.integer_zoom, self.track.origin);
         let style = TrackStyle {
             width: evaluated.paint_f32(SLOT_WIDTH).unwrap_or(3.0),
             altitude_scale: evaluated.paint_f32(SLOT_ALTITUDE_SCALE).unwrap_or(1.0),
             progress: evaluated.paint_f32(SLOT_PROGRESS).unwrap_or(1.0),
             unflown_opacity: evaluated.paint_f32(SLOT_UNFLOWN_OPACITY).unwrap_or(0.4),
         };
-        let draw = TrackDraw::new(
-            &anchor,
-            style,
-            scene.info.pixel_ratio,
-            [scene.info.width as f32, scene.info.height as f32],
-        );
-        for mesh in meshes {
+        for (piece, mesh) in pieces.iter().zip(meshes) {
+            let anchor = Anchor::new(scene.integer_zoom, piece.origin);
+            let draw = TrackDraw::new(
+                &anchor,
+                style,
+                scene.info.pixel_ratio,
+                [scene.info.width as f32, scene.info.height as f32],
+            );
             scene.push(main, mesh, &anchor, 0, bytemuck::bytes_of(&draw));
         }
     }
@@ -423,16 +435,19 @@ impl TrackLayerInstance {
     }
 }
 
-/// The vertices of the whole line: four for each segment, two at each of its
-/// ends on either side of the line, with the neighbours that the line has
-/// there, wherever a mesh is cut.
-fn vertices(points: &[Point]) -> Vec<Vertex> {
+/// The vertices of the mesh of `cut`, the range of `points` it holds: four for
+/// each segment, two at each of its ends on either side of the line, with the
+/// neighbours that the line has there, wherever the mesh is cut, and offsets
+/// from the mesh's first point.
+fn vertices(points: &[Point], cut: &Range<usize>) -> Vec<Vertex> {
+    let origin = points[cut.start].world;
     let at = |index: usize| {
         let point = &points[index.min(points.len() - 1)];
-        [point.offset[0], point.offset[1], point.altitude]
+        let [east, south] = point.offset_from(origin);
+        [east, south, point.altitude]
     };
-    let mut vertices = Vec::with_capacity(points.len().saturating_sub(1) * SEGMENT_VERTICES);
-    for start in 0..points.len().saturating_sub(1) {
+    let mut vertices = Vec::with_capacity(cut.len().saturating_sub(1) * SEGMENT_VERTICES);
+    for start in cut.start..cut.end.saturating_sub(1) {
         for (index, partner, end) in [(start, start + 1, 0.0), (start + 1, start, 1.0)] {
             let (point, partner) = (&points[index], &points[partner]);
             for side in [-1.0, 1.0] {
@@ -476,16 +491,20 @@ mod tests {
 
     fn point(x: f32) -> Point {
         Point {
-            offset: [x, 0.0],
+            world: [f64::from(x), 0.0],
             altitude: 0.0,
             color: [0; 4],
             fraction: 0.0,
         }
     }
 
+    fn whole(points: &[Point]) -> Vec<Vertex> {
+        vertices(points, &(0..points.len()))
+    }
+
     #[test]
     fn a_segment_has_a_vertex_pair_at_each_end_that_holds_the_neighbours() {
-        let vertices = vertices(&[point(0.0), point(1.0), point(2.0)]);
+        let vertices = whole(&[point(0.0), point(1.0), point(2.0)]);
         assert_eq!(8, vertices.len());
         assert_eq!(
             vec![-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0],
@@ -527,22 +546,20 @@ mod tests {
     }
 
     #[test]
-    fn a_mesh_cut_keeps_the_neighbours_across_it() {
+    fn a_mesh_cut_keeps_the_neighbours_across_it_and_takes_its_offsets_from_its_first_point() {
         let points: Vec<Point> = (0..9).map(|i| point(i as f32 * i as f32)).collect();
-        let vertices = vertices(&points);
-        let cuts = cuts(points.len(), 5);
-        let segments = |cut: &std::ops::Range<usize>| {
-            vertices[cut.start * SEGMENT_VERTICES..(cut.end - 1) * SEGMENT_VERTICES].to_vec()
-        };
-        let (first, second) = (segments(&cuts[0]), segments(&cuts[1]));
+        let cuts = cuts(&points, 5, 1e9);
+        assert_eq!(vec![0..5, 4..9], cuts);
+        let (first, second) = (vertices(&points, &cuts[0]), vertices(&points, &cuts[1]));
         assert_eq!(16, first.len());
         assert_eq!(16, second.len());
         let joining = &first[first.len() - SEGMENT_VERTICES..];
         assert_eq!([3.0 * 3.0, 0.0, 0.0], joining[0].current);
         assert_eq!([4.0 * 4.0, 0.0, 0.0], joining[2].current);
         assert_eq!([5.0 * 5.0, 0.0, 0.0], joining[2].next);
-        assert_eq!([4.0 * 4.0, 0.0, 0.0], second[0].current);
-        assert_eq!([3.0 * 3.0, 0.0, 0.0], second[0].previous);
+        assert_eq!([0.0; 3], second[0].current);
+        assert_eq!([3.0 * 3.0 - 16.0, 0.0, 0.0], second[0].previous);
+        assert_eq!([5.0 * 5.0 - 16.0, 0.0, 0.0], second[0].next);
     }
 
     #[test]

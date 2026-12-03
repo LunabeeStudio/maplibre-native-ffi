@@ -21,11 +21,12 @@ const BASE64: GeneralPurpose = GeneralPurpose::new(
 
 const MAX_LATITUDE: f64 = 85.051_128_779_806_59;
 
-/// A point of the track, relative to the track's first point.
+/// A point of the track.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Point {
-    /// Web Mercator world units from the first point, east and south.
-    pub(crate) offset: [f32; 2],
+    /// Web Mercator world units, east and south, with the longitude as the
+    /// track has it: not wrapped into the first world copy.
+    pub(crate) world: [f64; 2],
     /// Meters above sea level.
     pub(crate) altitude: f32,
     pub(crate) color: [u8; 4],
@@ -35,12 +36,31 @@ pub(crate) struct Point {
     pub(crate) fraction: f32,
 }
 
+impl Point {
+    /// The point in Web Mercator world units, its longitude wrapped into the
+    /// first world copy: `[0, 1)` east, `[0, 1]` south.
+    pub(crate) fn wrapped(&self) -> [f64; 2] {
+        [self.world[0].rem_euclid(1.0), self.world[1]]
+    }
+
+    /// Where the point is from `origin`, in world units, as the vertices of a
+    /// mesh hold it.
+    pub(crate) fn offset_from(&self, origin: [f64; 2]) -> [f32; 2] {
+        [
+            (self.world[0] - origin[0]) as f32,
+            (self.world[1] - origin[1]) as f32,
+        ]
+    }
+
+    fn is_at(&self, world: [f64; 2]) -> bool {
+        self.world == world
+    }
+}
+
 /// The decoded `track-points`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Track {
-    /// The first point in Web Mercator world units, its longitude wrapped
-    /// into the first world copy: `[0, 1)` east, `[0, 1]` south.
-    pub(crate) origin: [f64; 2],
+    /// The points in order, none at the position of the one before it.
     pub(crate) points: Vec<Point>,
 }
 
@@ -89,54 +109,55 @@ impl Track {
             }
             records.push((longitude, latitude, altitude, field(record, 20)));
         }
-        let Some(&(first_longitude, first_latitude, ..)) = records.first() else {
-            return Ok(Self::default());
-        };
-        let first = mercator(first_longitude, first_latitude);
-        let world: Vec<[f64; 2]> = records
-            .iter()
-            .map(|&(longitude, latitude, ..)| mercator(longitude, latitude))
-            .collect();
-        let mut lengths = Vec::with_capacity(world.len());
+        // A point at the position of the one before it leaves the line without a
+        // direction there, so the joins on either side of it would butt.
+        let mut points: Vec<Point> = Vec::with_capacity(records.len());
+        let mut lengths = Vec::with_capacity(records.len());
         let mut length = 0.0;
-        for (index, position) in world.iter().enumerate() {
-            if let Some(previous) = index.checked_sub(1).map(|previous| world[previous]) {
-                length += (position[0] - previous[0]).hypot(position[1] - previous[1]);
+        for (longitude, latitude, altitude, color) in records {
+            let world = mercator(longitude, latitude);
+            if let Some(previous) = points.last() {
+                if previous.is_at(world) {
+                    continue;
+                }
+                length += (world[0] - previous.world[0]).hypot(world[1] - previous.world[1]);
             }
             lengths.push(length);
-        }
-        let total = length;
-        let points = records
-            .into_iter()
-            .zip(world)
-            .zip(lengths)
-            .map(|(((_, _, altitude, color), [x, y]), length)| Point {
-                offset: [(x - first[0]) as f32, (y - first[1]) as f32],
+            points.push(Point {
+                world,
                 altitude,
                 color,
-                fraction: if total > 0.0 {
-                    (length / total) as f32
-                } else {
-                    0.0
-                },
-            })
-            .collect();
-        Ok(Self {
-            origin: world_position(first_longitude, first_latitude),
-            points,
-        })
+                fraction: 0.0,
+            });
+        }
+        if length > 0.0 {
+            for (point, along) in points.iter_mut().zip(lengths) {
+                point.fraction = (along / length) as f32;
+            }
+        }
+        Ok(Self { points })
     }
 }
 
-/// The ranges of points that the meshes of a line of `points` points hold, at
-/// most `limit` points each: a mesh starts at the point its predecessor ends
-/// at, so that every segment is in one mesh and the line has no gap. A line
-/// of fewer than two points has none.
-pub(crate) fn cuts(points: usize, limit: usize) -> Vec<Range<usize>> {
+/// The ranges of points that the meshes of a line hold: a mesh holds at most
+/// `limit` points, at least two, and ends before the first point that is more
+/// than `reach` world units from its first, east or south, unless that leaves a
+/// single point. A mesh starts at the point its predecessor ends at, so that
+/// every segment is in one mesh and the line has no gap. A line of fewer than
+/// two points has none.
+pub(crate) fn cuts(points: &[Point], limit: usize, reach: f64) -> Vec<Range<usize>> {
     let mut cuts = Vec::new();
     let mut start = 0;
-    while start + 1 < points {
-        let end = points.min(start + limit);
+    while start + 1 < points.len() {
+        let origin = points[start].world;
+        let mut end = start + 2;
+        while end < points.len()
+            && end - start < limit
+            && (points[end].world[0] - origin[0]).abs() <= reach
+            && (points[end].world[1] - origin[1]).abs() <= reach
+        {
+            end += 1;
+        }
         cuts.push(start..end);
         start = end - 1;
     }
@@ -207,7 +228,7 @@ mod tests {
         ]);
         let track = Track::parse(&encode(&bytes)).unwrap();
         assert_eq!(2, track.points.len());
-        assert_eq!([0.0, 0.0], track.points[0].offset);
+        assert_eq!(mercator(6.0, 45.0), track.points[0].world);
         assert_eq!(
             (1500.0, [1, 2, 3, 4]),
             (track.points[0].altitude, track.points[0].color)
@@ -223,12 +244,11 @@ mod tests {
         let bytes = pack(&[
             (0.0, 0.0, 0.0, [0; 4]),
             (10.0, 0.0, 0.0, [0; 4]),
-            (10.0, 0.0, 0.0, [0; 4]),
             (40.0, 0.0, 0.0, [0; 4]),
         ]);
         let track = Track::parse(&encode(&bytes)).unwrap();
         let fractions: Vec<f32> = track.points.iter().map(|point| point.fraction).collect();
-        assert_eq!(vec![0.0, 0.25, 0.25, 1.0], fractions);
+        assert_eq!(vec![0.0, 0.25, 1.0], fractions);
     }
 
     #[test]
@@ -247,10 +267,38 @@ mod tests {
     }
 
     #[test]
-    fn a_line_without_length_has_fractions_of_zero() {
+    fn a_point_at_the_position_of_the_one_before_it_is_dropped() {
+        let bytes = pack(&[
+            (0.0, 0.0, 10.0, [1; 4]),
+            (0.0, 0.0, 50.0, [2; 4]),
+            (10.0, 0.0, 0.0, [3; 4]),
+            (10.0, 0.0, 0.0, [3; 4]),
+            (10.0, 0.0, 0.0, [3; 4]),
+            (40.0, 0.0, 0.0, [4; 4]),
+        ]);
+        let track = Track::parse(&encode(&bytes)).unwrap();
+        let colors: Vec<u8> = track.points.iter().map(|point| point.color[0]).collect();
+        let fractions: Vec<f32> = track.points.iter().map(|point| point.fraction).collect();
+        assert_eq!(vec![1, 3, 4], colors);
+        assert_eq!(vec![0.0, 0.25, 1.0], fractions);
+    }
+
+    #[test]
+    fn a_position_that_comes_back_is_kept() {
+        let bytes = pack(&[
+            (0.0, 0.0, 0.0, [0; 4]),
+            (10.0, 0.0, 0.0, [0; 4]),
+            (0.0, 0.0, 0.0, [0; 4]),
+        ]);
+        assert_eq!(3, Track::parse(&encode(&bytes)).unwrap().points.len());
+    }
+
+    #[test]
+    fn a_track_of_one_position_is_one_point_without_length() {
         let bytes = pack(&[(5.0, 5.0, 0.0, [0; 4]), (5.0, 5.0, 100.0, [0; 4])]);
         let track = Track::parse(&encode(&bytes)).unwrap();
-        assert!(track.points.iter().all(|point| point.fraction == 0.0));
+        assert_eq!(1, track.points.len());
+        assert_eq!(0.0, track.points[0].fraction);
     }
 
     #[test]
@@ -265,32 +313,84 @@ mod tests {
         assert!((f64::from(track.points[500].fraction) - 500.0 / 999.0).abs() < 1e-7);
     }
 
+    fn along(xs: &[f64]) -> Vec<Point> {
+        xs.iter()
+            .map(|&x| Point {
+                world: [x, 0.0],
+                altitude: 0.0,
+                color: [0; 4],
+                fraction: 0.0,
+            })
+            .collect()
+    }
+
+    fn within_reach(count: usize) -> Vec<Point> {
+        along(&(0..count).map(|i| i as f64 * 1e-9).collect::<Vec<_>>())
+    }
+
     #[test]
     fn a_line_is_cut_into_meshes_that_share_their_joining_points() {
-        assert_eq!(Vec::<Range<usize>>::new(), cuts(0, 5));
-        assert_eq!(Vec::<Range<usize>>::new(), cuts(1, 5));
-        assert_eq!(vec![0..2], cuts(2, 5));
-        assert_eq!(vec![0..5], cuts(5, 5));
-        assert_eq!(vec![0..5, 4..6], cuts(6, 5));
-        assert_eq!(vec![0..5, 4..9], cuts(9, 5));
-        assert_eq!(vec![0..5, 4..9, 8..10], cuts(10, 5));
+        let cuts = |count| cuts(&within_reach(count), 5, 1.0);
+        assert_eq!(Vec::<Range<usize>>::new(), cuts(0));
+        assert_eq!(Vec::<Range<usize>>::new(), cuts(1));
+        assert_eq!(vec![0..2], cuts(2));
+        assert_eq!(vec![0..5], cuts(5));
+        assert_eq!(vec![0..5, 4..6], cuts(6));
+        assert_eq!(vec![0..5, 4..9], cuts(9));
+        assert_eq!(vec![0..5, 4..9, 8..10], cuts(10));
     }
 
     #[test]
     fn the_meshes_hold_every_segment_once() {
-        for points in 2..40 {
-            let cuts = cuts(points, 5);
+        for count in 2..40 {
+            let cuts = cuts(&within_reach(count), 5, 1.0);
             let segments: usize = cuts.iter().map(|cut| cut.len() - 1).sum();
-            assert_eq!(points - 1, segments, "{points}");
+            assert_eq!(count - 1, segments, "{count}");
             assert!(
                 cuts.iter().all(|cut| (2..=5).contains(&cut.len())),
-                "{points}"
+                "{count}"
             );
             assert!(
                 cuts.windows(2).all(|pair| pair[0].end - 1 == pair[1].start),
-                "{points}"
+                "{count}"
             );
-            assert_eq!(Some(points), cuts.last().map(|cut| cut.end), "{points}");
+            assert_eq!(Some(count), cuts.last().map(|cut| cut.end), "{count}");
+        }
+    }
+
+    #[test]
+    fn a_mesh_ends_before_the_first_point_past_the_reach_of_its_first() {
+        let points = along(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        assert_eq!(vec![0..3, 2..5, 4..7], cuts(&points, 100, 2.0));
+        assert_eq!(
+            vec![0..2, 1..3, 2..4, 3..5, 4..6, 5..7],
+            cuts(&points, 100, 1.0)
+        );
+    }
+
+    #[test]
+    fn a_segment_longer_than_the_reach_is_a_mesh_of_its_own() {
+        let points = along(&[0.0, 10.0, 20.0]);
+        assert_eq!(vec![0..2, 1..3], cuts(&points, 100, 1.0));
+    }
+
+    #[test]
+    fn the_offsets_of_a_mesh_stay_precise_in_a_long_line() {
+        let step = 1e-4;
+        let points = along(
+            &(0..50_000)
+                .map(|i| 0.4 + f64::from(i) * step)
+                .collect::<Vec<_>>(),
+        );
+        let reach = 2e-4;
+        for cut in cuts(&points, 16_384, reach) {
+            let origin = points[cut.start].world;
+            for index in cut {
+                let offset = points[index].offset_from(origin);
+                let exact = points[index].world[0] - origin[0];
+                assert!(f64::from(offset[0]).abs() <= reach + step);
+                assert!((f64::from(offset[0]) - exact).abs() < 1e-11);
+            }
         }
     }
 
@@ -302,11 +402,13 @@ mod tests {
             (0.0, 45.0, 0.0, [0; 4]),
         ]);
         let track = Track::parse(&encode(&bytes)).unwrap();
-        assert_eq!([0.5, 0.5], track.origin);
-        assert_eq!([0.25, 0.0], track.points[1].offset);
+        let first = track.points[0].world;
+        assert_eq!([0.5, 0.5], track.points[0].wrapped());
+        assert_eq!([0.25, 0.0], track.points[1].offset_from(first));
         let north = 0.5 - (core::f64::consts::FRAC_PI_4 * 1.5).tan().ln() / core::f64::consts::TAU;
-        assert!((f64::from(track.points[2].offset[1]) - (north - 0.5)).abs() < 1e-7);
-        assert_eq!(0.0, track.points[2].offset[0]);
+        let third = track.points[2].offset_from(first);
+        assert!((f64::from(third[1]) - (north - 0.5)).abs() < 1e-7);
+        assert_eq!(0.0, third[0]);
     }
 
     #[test]
@@ -317,25 +419,29 @@ mod tests {
             (179.0 + near * 360.0, 60.0, 0.0, [0; 4]),
         ]);
         let track = Track::parse(&encode(&bytes)).unwrap();
-        assert!((f64::from(track.points[1].offset[0]) - near).abs() < 1e-12);
+        let offset = track.points[1].offset_from(track.points[0].world);
+        assert!((f64::from(offset[0]) - near).abs() < 1e-12);
     }
 
     #[test]
-    fn the_origin_wraps_into_the_first_world_copy_but_the_offsets_do_not() {
+    fn a_wrapped_point_is_in_the_first_world_copy_but_the_offsets_are_not() {
         let bytes = pack(&[(179.0, 0.0, 0.0, [0; 4]), (181.0, 0.0, 0.0, [0; 4])]);
         let track = Track::parse(&encode(&bytes)).unwrap();
-        assert!((track.origin[0] - 359.0 / 360.0).abs() < 1e-12);
-        assert!((f64::from(track.points[1].offset[0]) - 2.0 / 360.0).abs() < 1e-9);
+        assert!((track.points[0].wrapped()[0] - 359.0 / 360.0).abs() < 1e-12);
+        assert!((track.points[1].wrapped()[0] - 1.0 / 360.0).abs() < 1e-12);
+        let offset = track.points[1].offset_from(track.points[0].world);
+        assert!((f64::from(offset[0]) - 2.0 / 360.0).abs() < 1e-9);
 
         let bytes = pack(&[(-181.0, 0.0, 0.0, [0; 4])]);
-        assert!((Track::parse(&encode(&bytes)).unwrap().origin[0] - 359.0 / 360.0).abs() < 1e-12);
+        let track = Track::parse(&encode(&bytes)).unwrap();
+        assert!((track.points[0].wrapped()[0] - 359.0 / 360.0).abs() < 1e-12);
     }
 
     #[test]
     fn a_latitude_past_the_projection_clamps_to_its_edge() {
         let bytes = pack(&[(0.0, 90.0, 0.0, [0; 4])]);
         let track = Track::parse(&encode(&bytes)).unwrap();
-        assert!(track.origin[1].abs() < 1e-9);
+        assert!(track.points[0].wrapped()[1].abs() < 1e-9);
     }
 
     #[test]

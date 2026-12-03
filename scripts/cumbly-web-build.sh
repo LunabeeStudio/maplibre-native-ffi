@@ -25,8 +25,8 @@ pkg="$target/c-web/$backend"
 source "$mln_rs/tools/web-build.sh"
 
 # web_build's own flags and release settings, for the packages of two workspaces. The package has
-# a target directory of its own: mln-rs's builds of the other backend write the same
-# maplibre_native_c.wasm into the shared one, and Cargo would not write ours again over it.
+# a target directory of its own: the WebGL build shares build/cargo with it, and the two builds of
+# mln-rs-c, one per backend, would take turns rebuilding it there.
 build() {
     local manifest="$1" target="$2"
     shift 2
@@ -42,6 +42,13 @@ build() {
 build "$root/cumbly/Cargo.toml" "$target/cumbly" -p cumbly-web-package --no-default-features --features webgpu
 build "$mln_rs/Cargo.toml" "$target" -p mln-rs-web-shaper
 rm -rf "$pkg"
-web_bind "$target/cumbly" "$profile" maplibre_native_c "$pkg" --strip-debug
+# wasm-bindgen names its files after the module: bind a copy under mln-rs's package name, which
+# index.js, the tile workers and the Kotlin loader use.
+dir=$([[ "$profile" == dev ]] && echo debug || echo "$profile")
+bind="$target/cumbly-bind"
+rm -rf "$bind"
+mkdir -p "$bind/wasm32-unknown-unknown/$dir"
+cp "$target/cumbly/wasm32-unknown-unknown/$dir/cumbly_web.wasm" "$bind/wasm32-unknown-unknown/$dir/maplibre_native_c.wasm"
+web_bind "$bind" "$profile" maplibre_native_c "$pkg" --strip-debug
 web_bind "$target" "$profile" mln_web_shaper "$pkg" --strip-debug
 cp "$mln_rs/ffi/c/web-package/index.js" "$root/cumbly/web-package/tile_worker.js" "$pkg/"

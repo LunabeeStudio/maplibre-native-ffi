@@ -12,11 +12,13 @@ pub(crate) const LINE_VERTEX: &str = r"
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) color: vec4<f32>,
-    // -1 and 1 at the line's two edges.
-    @location(1) side: f32,
+    // Signed distance from the line's center across it, in device pixels. It is linear on the screen, which the
+    // strip is built in, so it is not interpolated with perspective: the ends of a segment differ in depth.
+    @location(1) @interpolate(linear) across: f32,
     @location(2) fraction: f32,
     @location(3) @interpolate(flat) progress: f32,
     @location(4) @interpolate(flat) unflown_opacity: f32,
+    @location(5) @interpolate(flat) half_width: f32,
 };
 
 // Where a point of the track is in clip space.
@@ -66,10 +68,11 @@ fn main(in: VertexInput) -> VertexOutput {
             // A segment with both ends behind the camera draws nothing.
             out.position = vec4<f32>(0.0, 0.0, -1.0e9, 1.0);
             out.color = in.color;
-            out.side = 0.0;
+            out.across = 0.0;
             out.fraction = 0.0;
             out.progress = 0.0;
             out.unflown_opacity = 0.0;
+            out.half_width = 0.0;
             return out;
         }
         // The cut end takes the colour and the fraction at the crossing, and butts: the join with the next segment
@@ -120,13 +123,16 @@ fn main(in: VertexInput) -> VertexOutput {
     let normal = vec2<f32>(-tangent_out.y, tangent_out.x);
     let mitre_scale = 1.0 / max(dot(mitre, normal), MITRE_FLOOR);
 
-    let offset = mitre * (in.side * draw.half_width * mitre_scale) / half_viewport;
+    // The strip reaches one pixel past the line's edge, which the fragments fade out.
+    let reach = draw.half_width + 1.0;
+    let offset = mitre * (in.side * reach * mitre_scale) / half_viewport;
     out.position = vec4<f32>(current.xy + offset * current.w, current.z, current.w);
     out.color = color;
-    out.side = in.side;
+    out.across = in.side * reach;
     out.fraction = fraction;
     out.progress = draw.progress;
     out.unflown_opacity = draw.unflown_opacity;
+    out.half_width = draw.half_width;
     return out;
 }
 ";
@@ -134,20 +140,24 @@ fn main(in: VertexInput) -> VertexOutput {
 pub(crate) const LINE_FRAGMENT: &str = r"
 struct FragmentInput {
     @location(0) color: vec4<f32>,
-    @location(1) side: f32,
+    @location(1) @interpolate(linear) across: f32,
     @location(2) fraction: f32,
     @location(3) @interpolate(flat) progress: f32,
     @location(4) @interpolate(flat) unflown_opacity: f32,
+    @location(5) @interpolate(flat) half_width: f32,
 };
 
 @fragment
 fn main(in: FragmentInput) -> @location(0) vec4<f32> {
-    let edge = abs(in.side);
-    let feather = max(fwidth(in.side) * 1.5, 0.0001);
-    let coverage = 1.0 - smoothstep(1.0 - feather, 1.0, edge);
-    // The line is lit as a tube: brightest across its middle, with a highlight on its upper side.
+    let distance = abs(in.across);
+    // One device pixel of fade, centered on the line's edge, so that the line keeps its width at any pixel ratio.
+    let coverage = clamp(in.half_width + 0.5 - distance, 0.0, 1.0) * step(0.0001, in.half_width);
+    // The line is lit as a tube: brightest across its middle, with a highlight on its upper side. The fade
+    // past the edge takes the edge's light.
+    let side = clamp(in.across / max(in.half_width, 0.0001), -1.0, 1.0);
+    let edge = abs(side);
     let facing = sqrt(max(1.0 - edge * edge, 0.0));
-    let light = 0.55 + 0.45 * facing + 0.18 * pow(max(facing - 0.6 * in.side, 0.0), 6.0);
+    let light = 0.55 + 0.45 * facing + 0.18 * pow(max(facing - 0.6 * side, 0.0), 6.0);
     let shaded = min(in.color.rgb * light, vec3<f32>(1.0));
     let flown = select(in.unflown_opacity, 1.0, in.fraction <= in.progress);
     return vec4<f32>(shaded, 1.0) * (in.color.a * coverage * flown);

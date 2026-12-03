@@ -1,6 +1,6 @@
 ---
 issue: CUM-124
-phase: review
+phase: validated
 type: feature
 wiki: web-stack, cumbly-fork, glossary, track-layer (new)
 note:
@@ -201,7 +201,7 @@ cumbly/
     src/                  lib.rs layer.rs points.rs program.rs wgsl.rs
     tests/render_tests.rs
     render-tests/         manifest.json, tests/<case>/style.json + expected.png
-  web-package/            crate cumbly-web-package, cdylib `maplibre_native_c`
+  web-package/            crate cumbly-web-package, cdylib `cumbly_web`
     Cargo.toml            deps: mln-rs-c, mln-rs-plugin-c, cumbly-track-layer
     src/lib.rs            mlnCumblyRegistry()
     tile_worker.js        upstream's script + the registry handle
@@ -211,8 +211,11 @@ scripts/cumbly-web-build.sh
 - The plugin crate depends on `mln_plugin` only at run time, like location-puck,
   and forbids unsafe code. `points.rs` (decoding, projection, fractions, mesh
   cuts) has unit tests.
-- The cdylib keeps the lib name `maplibre_native_c`, so the package's file names
-  and the Kotlin loader do not change. It follows the pattern of
+- The cdylib's lib name is `cumbly_web` (changed in validation round 2:
+  `maplibre_native_c` is `mln-rs-c`'s own lib name, and two lib targets of one
+  name write the same `deps/maplibre_native_c.wasm`). The build script binds a
+  copy named `maplibre_native_c.wasm`, so the package's file names and the
+  Kotlin loader do not change. It follows the pattern of
   `bindings/typescript/web/Cargo.toml` (path dependencies into the submodule,
   the `wasm-bindgen` version mln-rs locks).
 - `cmake/mln_ffi_web.cmake` (upstream file) gets one small change: the `webgpu`
@@ -497,26 +500,133 @@ showing the replay position on the track
   `Target::Borrowed` (third_party), and cargo's "output filename collision" for
   `maplibre_native_c.wasm` in the web build.
 
+### Validation round 2: web specialist (autofix)
+
+- Source: the `mln-web:web-native-engineer` review (agent not loadable, its
+  brief applied by the implementer). Six findings, all checked against the code.
+- Files: `cumbly/web-package/{Cargo.toml,tile_worker.js}`,
+  `scripts/{cumbly-web-build.sh,publish-cumbly.sh}`, `cmake/mln_ffi_web.cmake`,
+  `cumbly/track-layer/src/{wgsl,layer,points}.rs`, render cases, `CLAUDE.md`,
+  wiki `track-layer`.
+- 1 (lib name): confirmed, reproduced (`output filename collision` for
+  `deps/maplibre_native_c.wasm`, from this ticket). The lib is `cumbly_web`; the
+  build script copies its wasm to
+  `$target/cumbly-bind/.../maplibre_native_c.wasm` and binds that, so the
+  package keeps `maplibre_native_c.js` and `maplibre_native_c_bg.wasm`. The
+  warning is gone; `check-exports` finds the 369 symbols; the WebGL build is
+  untouched and passes.
+- 2 (feather): confirmed. The strip reaches 1 device px past the nominal edge
+  (`half_width + 1`), and the fragment fades 1 device px centred on the edge
+  (`clamp(half_width + 0.5 - |across|, 0, 1)`, like the glider); the tube light
+  reads the clamped side, so the fade takes the edge's light. `fwidth` is gone
+  from the line. A zero width draws nothing. At pixel ratio 1 the old shader
+  drew a faint line of about 1.5 px for 3 px; the new one draws 3 px (new case
+  `static/flat/pixel-ratio-1`, 512 px at ratio 1, looked at zoomed).
+- Images changed by 2, each looked at against the old one: the line is wider and
+  has its dark tube edges at its nominal width, nothing else moved
+  (`static/flat/{altitude-0,altitude-scale-0,behind-the-camera,glider-on-the-line,mitre-joins,progress-half,two-meshes}`,
+  `static/terrain/{above-the-ground,behind-the-ridge}`). Unchanged to the pixel:
+  `glider-only`, `track-visible-false` and the three `glider-*` terrain cases
+  (no line in view). New: `pixel-ratio-1`, `mesh-reach` (see 4).
+- 3 (panic hook): confirmed (`mlnWebServeTileWorker` installs it after
+  `mlnCumblyRegistry()` ran). `tile_worker.js` calls `mlnWebSetPanicHook()`
+  after `init`; the header says so.
+- 4 (anchor): confirmed. Evidence: Cumbly's web map sets only `maxPitch`
+  (`WebMapEngine.kt:134`), so the engine's default zoom limit applies
+  (`DEFAULT_MAX_ZOOM` 22,
+  `third_party/mln-rs/crates/core/style/src/constants.rs:34`; camera cap 25.5),
+  and a wheel zoom reaches 22; a pixel is about 2 cm there. From the first point
+  of a 100 km track the matrix and offset error is about 0.3 to 0.45 px at z22
+  and moves with the camera. A mesh of a long track holds up to 16 384 points,
+  so an origin per mesh alone would not help a typical IGC (10 800 points, one
+  mesh): meshes are also cut by reach. Now `Point` holds its f64 world position,
+  a mesh ends before the first point more than `MESH_REACH` (2^-12 world units,
+  about 10 km at the equator) from its first, and each mesh has its own origin
+  (its first point), `Anchor` and `TrackDraw`. Offsets within a mesh stay under
+  2^-12, so the f32 error is about 0.03 px at z22 (unit test
+  `the_offsets_of_a_mesh_stay_precise_in_a_long_line`). A segment longer than
+  the reach is a mesh of its own. New render case `static/flat/mesh-reach` (21
+  points, about 10 meshes, no gap or step at the seams). `two-meshes` and
+  `behind-the-camera` still pass with their images: 498 and 2 channel values
+  differ, edge pixels by sub-pixel offsets.
+- 5 (stationary points): confirmed. `Track::parse` drops a point at the same
+  position as the one kept before it; its altitude and colour go with it;
+  fractions come from the kept points (a dropped point has zero length). Unit
+  tests: `a_point_at_the_position_of_the_one_before_it_is_dropped`,
+  `a_position_that_comes_back_is_kept`,
+  `a_track_of_one_position_is_one_point_without_length`.
+- 6 (wording): `publish-cumbly.sh` (header, build comment) and the WebGPU
+  `COMMENT` in `cmake/mln_ffi_web.cmake` name Cumbly's package; the WebGL
+  comment is upstream's. Docs: `CLAUDE.md` and wiki `track-layer` (lib name,
+  bound copy, panic hook, feather, dedupe, mesh reach, test command).
+- Proof: `cargo test --workspace` in `cumbly/` passes (43 unit tests, 16 render
+  cases over codecs 0 and 2, the web-package test);
+  `cargo clippy --all-targets -D warnings` and `cargo fmt --check` pass;
+  `mise -E web run build web-wasm32-webgpu` and `web-wasm32-webgl` pass, no
+  collision warning;
+  `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu` passes (66
+  tests per target, results written after the new package); `hk check --all`
+  passes except `vp-check` (TypeScript files this task does not touch);
+  `mise run check` stops at the `npm:wrangler` install (TUF network error).
+- Warnings: none new. Pre-existing: `mln-rs-c` dead-code warning on
+  `Target::Borrowed` (third_party).
+
+### Validation round 3 (autofix)
+
+- Source: the web specialist's re-verify (rounds 1 and 2 fixes confirmed). Three
+  findings, checked against the code.
+- Files: `cumbly/track-layer/src/{wgsl,points}.rs`, regenerated render images,
+  wiki `track-layer`.
+- 1 (`across` interpolation): confirmed. The strip is built on screen, so the
+  across-distance is an affine function of the screen position, and perspective
+  interpolation bends it when the two ends of a segment differ in depth. Fixed
+  with `@interpolate(linear)` on `across` in the vertex output and the fragment
+  input; colour and fraction stay perspective-correct. Seen in the old
+  `terrain/above-the-ground` image: the receding left segment had a curved edge,
+  straight now.
+- Images changed by 1, each looked at against the old one: the receding segments
+  of the pitched cases are straight and of even width, nothing else moved:
+  `static/flat/{altitude-0,altitude-scale-0,behind-the-camera}`,
+  `static/terrain/{above-the-ground,behind-the-ridge}` (all pitch 60 or the
+  near-plane case). Unchanged: `glider-*`, `mitre-joins`, `progress-half`,
+  `pixel-ratio-1`, `track-visible-false`, `mesh-reach` (1 value), `two-meshes`.
+- 2 (draws per frame): measured, not culled. The SDK gives no bounds test, only
+  `project_tile_point`; a frustum cull would need the mesh's altitude range, the
+  pitch and the near plane. Measure (temporary render-test cases, removed
+  afterwards): 300 frames, each after a `glider-position` write, a 10 800-point
+  track over 300 km at latitude 46 (about 44 meshes), pitch 60, whole track in
+  view, 512 x 256 px. Native release: one mesh (reach raised for the run) 0.52
+  to 0.56 s, 44 meshes 0.58 to 0.67 s, a 2-point track 0.38 s: about 0.3 ms more
+  per frame for about 130 draws. Native debug: 2.4 s against 4.05 s (about 5.5
+  ms per frame), which the browser's release build is not.
+- 3 (`at`): confirmed: `world` is finite and never -0.0. Now `Point::is_at`
+  compares with `==`; clippy accepts it.
+- Proof: `cargo test --workspace` (43 unit tests, 16 render cases), clippy
+  `-D warnings`, `cargo fmt --check`; `mise -E web run build web-wasm32-webgpu`;
+  `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu`;
+  `hk check --all` (only the known `vp-check`).
+
 ## Verification
 
-No app to drive (`verify.mode: off`): builds and tests are the proof.
+No app to drive (`verify.mode: off`): builds and tests are the proof. Last run
+after the web specialist round and the rebase onto `cumbly` (#6).
 
-- `cargo test --workspace` in `cumbly/` passes: 38 unit tests, 14 render cases
+- `cargo test --workspace` in `cumbly/` passes: 43 unit tests, 16 render cases
   over tile-worker codecs 0 and 2, the web-package test.
 - `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` pass.
 - `mise -E web run build web-wasm32-webgpu` passes, `check-exports` included
-  (369 symbols). `mise -E web run build web-wasm32-webgl` passes.
-- `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu` passes on the
-  final code (re-run after the near-plane change and autofix), with the 6 tests
-  of `TrackLayerTest`.
-- `scripts/publish-cumbly.sh local` published
-  `0.202612.1-1796299183-cumbly-3f1dd02-ffi-66ba86e-dirty` on the final code.
-  Its WebGPU runtime holds our `tile_worker.js`, and its `.wasm` names
+  (369 symbols), with no output filename collision.
+  `mise -E web run build web-wasm32-webgl` passes.
+- `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu` passes (66
+  tests on wasmJs and js, 6 in `TrackLayerTest`).
+- `scripts/publish-cumbly.sh local` publishes from the final commit. Its WebGPU
+  runtime holds our `tile_worker.js`, and its `.wasm` names
   `studio.lunabee.track`.
-- `hk check --all` passes except `vp-check`, which fails on TypeScript and docs
-  files this task does not touch. `mise run check` stops at the `npm:wrangler`
-  and `//docs:install` steps on network errors: not proven.
-- Not run: `publish-cumbly.sh artifactory`, which runs after the merge.
+- `hk check --all` passes except `vp-check`, which fails on TypeScript files
+  this task does not touch. `mise run check` stops at the `npm:wrangler` step on
+  a network error: not proven.
+- Not run: `publish-cumbly.sh artifactory`, which runs after the merge. The
+  tilted and terrain cases are proven natively only, not in a browser.
 
 ## Review
 
@@ -534,8 +644,31 @@ No app to drive (`verify.mode: off`): builds and tests are the proof.
   - Test renamed in `web-package`, tests use the `base64` crate, `clippy.toml`
     trimmed to what the crates use.
 - Round 2: all 9 fixed, nothing new. Verdict clean on the four lenses.
-- **Open:** the mandatory `mln-web:web-native-engineer` specialist review
-  (config: "Web specialist — mandatory") did not run: the agent is not installed
-  in this session. The verifier reviewed the WGSL, wasm package and Kotlin/Wasm
-  parts itself. Install `mln-web@lunabee-maplibre-ffi`, restart, then
-  `/wa-validate CUM-124`.
+- Specialist review: run on 2026-12-03 by `/wa-validate` (below).
+
+### validation (web specialist)
+
+- The `mln-web` plugin was installed, but this session could not load it without
+  a restart. A general agent ran the review with the plugin's
+  `web-native-engineer` definition as its instructions.
+- Round 1: 2 minor findings and 4 nits, all confirmed and fixed:
+  - The web package's lib name collided with `mln-rs-c`'s cdylib. It is now
+    `cumbly_web`, and the build binds a copy named `maplibre_native_c`.
+  - The line's edge fade sat inside its width, so a 3 px line read about 1.5 px
+    at pixel ratio 1. The strip now reaches 1 device px further and fades on the
+    edge (new case `pixel-ratio-1`).
+  - The tile worker installs the panic hook before building the registry.
+  - Each mesh has its own origin, and a mesh ends past about 10 km from its
+    first point, so a long track no longer jitters at zoom 22 (new case
+    `mesh-reach`).
+  - A point at the same position as the previous one is dropped.
+  - Comments that named mln-rs's package now name Cumbly's.
+- Round 2: the 6 fixed. 1 minor and 2 nits on the new code:
+  - `across` was interpolated with perspective, so tilted segments were drawn
+    off centre. It is now `@interpolate(linear)`. Fixed.
+  - More meshes mean more draws: withdrawn. The SDK has no view-bounds test, and
+    44 meshes cost about 0.3 ms more per frame than one (native release).
+  - `Point::is_at` compares positions with `==`. Fixed.
+- Round 3: clean on style, elegance, structure, correctness and web.
+- Not seen in a browser: the tilted and terrain images come from the native
+  render tests only.

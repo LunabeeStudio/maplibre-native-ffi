@@ -1,8 +1,8 @@
 # Cumbly's browser package: mln-rs's C library for wasm32-unknown-unknown, as
 # `ffi/c`'s own cdylib builds it, with the `studio.lunabee.track` layer in a
 # registry that the module exports (`mlnCumblyRegistry`). wasm-bindgen makes
-# the package of it (scripts/cumbly-web-build.sh), with the file names that
-# mln-rs's package has.
+# the package of it (scripts/cumbly-web-build.sh), which gives it the file names
+# that mln-rs's package has.
 [package]
 name = "cumbly-web-package"
 version.workspace = true
@@ -16,9 +16,10 @@ categories.workspace = true
 publish.workspace = true
 
 [lib]
-# The package's files are maplibre_native_c.js and maplibre_native_c_bg.wasm,
-# as mln-rs's own package has.
-name = "maplibre_native_c"
+# Not mln-rs-c's lib name, `maplibre_native_c`: two lib targets of that name
+# write the same deps/maplibre_native_c.wasm. scripts/cumbly-web-build.sh binds
+# a copy of this module under that name for the package's files.
+name = "cumbly_web"
 crate-type = ["cdylib"]
 doctest = false
 

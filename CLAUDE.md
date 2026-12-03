@@ -58,14 +58,17 @@ of any upstream workspace and depends on `third_party/mln-rs` by path.
   mln-rs's render-test harness on headless WebGPU) are the proof of its look and
   of its depth test against the relief:
   `cd cumbly && mise exec -- cargo test -p cumbly-track-layer`.
-- `web-package/` (`cumbly-web-package`): the cdylib `maplibre_native_c`,
-  mln-rs's C library plus the track layer. It exports `mlnCumblyRegistry()`,
-  which builds a registry of the built-in layer types and the track layer, and
-  returns its `mln_registry` handle. Each call builds a registry of its own,
-  because the C API cannot hand out a second reference to one. Its
-  `tile_worker.js` is upstream's, with that handle passed to
-  `mlnWebServeTileWorker`, so that a tile worker's wasm instance knows the same
-  layer types.
+- `web-package/` (`cumbly-web-package`): the cdylib `cumbly_web`, mln-rs's C
+  library plus the track layer. Its package files keep mln-rs's names
+  (`maplibre_native_c.js`, `maplibre_native_c_bg.wasm`): the build script binds
+  a copy of the module as `maplibre_native_c.wasm`, since the lib name
+  `maplibre_native_c` is mln-rs-c's own. It exports `mlnCumblyRegistry()`, which
+  builds a registry of the built-in layer types and the track layer, and returns
+  its `mln_registry` handle. Each call builds a registry of its own, because the
+  C API cannot hand out a second reference to one. Its `tile_worker.js` is
+  upstream's, with the panic hook installed after `init` and that handle passed
+  to `mlnWebServeTileWorker`, so that a tile worker's wasm instance knows the
+  same layer types.
 - `scripts/cumbly-web-build.sh` builds the package in place of mln-rs's
   `c-web/build`; `cmake/mln_ffi_web.cmake` runs it for the `webgpu` preset only,
   and watches `cumbly/`. The `webgl` package is upstream's.

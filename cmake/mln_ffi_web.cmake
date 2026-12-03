@@ -71,10 +71,12 @@ function(mln_ffi_add_web_package target)
   set(script "${MLN_FFI_MLN_RS_DIR}/.config/mise/tasks/c-web/build")
   set(package "${MLN_FFI_CARGO_TARGET_DIR}/c-web/${feature}")
   set(cumbly_sources)
+  set(comment "Building mln-rs-c's browser package for ${feature}")
   if(feature STREQUAL webgpu)
     # Cumbly's fork builds the WebGPU package from cumbly/ instead
     # (scripts/cumbly-web-build.sh).
     set(script "${PROJECT_SOURCE_DIR}/scripts/cumbly-web-build.sh")
+    set(comment "Building Cumbly's browser package for ${feature}")
     file(
       GLOB_RECURSE cumbly_sources CONFIGURE_DEPENDS
       "${PROJECT_SOURCE_DIR}/cumbly/*/src/*.rs"
@@ -110,7 +112,7 @@ function(mln_ffi_add_web_package target)
       ${sources} ${cumbly_sources} "${MLN_FFI_MLN_RS_DIR}/Cargo.toml"
       "${MLN_FFI_MLN_RS_DIR}/Cargo.lock" "${script}"
     WORKING_DIRECTORY "${MLN_FFI_MLN_RS_DIR}"
-    COMMENT "Building mln-rs-c's browser package for ${feature}"
+    COMMENT "${comment}"
     USES_TERMINAL
     VERBATIM)
   add_custom_target(

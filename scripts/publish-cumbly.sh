@@ -7,8 +7,8 @@
 # Options:
 #   --print-version   print the version a local publish would get, and exit
 #
-# It builds mln-rs's browser package with the web-wasm32-webgpu preset, then publishes, with the FFI's own
-# Gradle publishing, the browser targets (wasmJs, which Cumbly uses, and js) of:
+# It builds Cumbly's browser package (mln-rs's, with the track layer) with the web-wasm32-webgpu preset, then
+# publishes, with the FFI's own Gradle publishing, the browser targets (wasmJs, which Cumbly uses, and js) of:
 #   org.maplibre.nativeffi:maplibre-native-ffi                (the binding; KLIB artifacts ...-wasm-js, ...-js)
 #   org.maplibre.nativeffi:maplibre-native-ffi-runtime-webgpu (the browser package; KLIB artifacts ...-wasm-js, ...-js)
 #
@@ -133,7 +133,7 @@ esac
 
 echo "publishing ${group}:{${binding},${runtime}}:${version} (wasmJs, js) to ${MAVEN_REPOSITORY_URL:-Maven Local}"
 
-# The web presets' tools (wasm-bindgen, binaryen) are opt-in, with MISE_ENV=web. The build installs mln-rs's
+# The web presets' tools (wasm-bindgen, binaryen) are opt-in, with MISE_ENV=web. The build installs Cumbly's
 # browser package under share/maplibre-native-c/web, which the runtime's Gradle build bundles.
 mise -E web install
 mise -E web run //:build "$preset"

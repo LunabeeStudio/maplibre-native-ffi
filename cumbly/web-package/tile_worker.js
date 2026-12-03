@@ -9,11 +9,14 @@
 // Cumbly's copy of mln-rs's ffi/c/web-package/tile_worker.js: the instance
 // builds its own registry (mlnCumblyRegistry), once, and serves its tile
 // workers with it, so that they know the layer types of the map's registry, the
-// track layer among them. Nothing else differs.
+// track layer among them. It installs the panic hook right after `init`, since
+// building the registry can panic before `mlnWebServeTileWorker` would install
+// it. Nothing else differs.
 
 import init, {
   mlnCumblyRegistry,
   mlnWebServeTileWorker,
+  mlnWebSetPanicHook,
 } from "./maplibre_native_c.js";
 
 const ports = [];
@@ -33,7 +36,9 @@ addEventListener("unhandledrejection", (event) => fatal(event.reason));
 
 onmessage = ({ data }) => {
   ports.push(data.port);
-  ready ??= init({ module_or_path: data.module });
+  ready ??= init({ module_or_path: data.module }).then(() => {
+    mlnWebSetPanicHook();
+  });
   ready.then(() => {
     if (dead) return;
     try {
