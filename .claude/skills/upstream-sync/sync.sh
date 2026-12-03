@@ -145,9 +145,9 @@ engine_report_in() { # tmpdir, old, new, [flagged]
   total=$(wc -l <"$tmp/commits" | tr -d ' ')
 
   touch "$tmp/headers" "$tmp/web" "$tmp/webgpu"
-  for p in "${HEADER_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/headers"; done
-  for p in "${WEB_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/web"; done
-  for p in "${WEBGPU_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/webgpu"; done
+  for p in "${HEADER_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/headers" || touch "$tmp/incomplete"; done
+  for p in "${WEB_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/web" || touch "$tmp/incomplete"; done
+  for p in "${WEBGPU_PATHS[@]}"; do path_commits "$new" "$p" "$since" >>"$tmp/webgpu" || touch "$tmp/incomplete"; done
 
   awk -F'\t' -v dir="$tmp" -v only="$only" '
     function load(f, a,   l) { while ((getline l < (dir "/" f)) > 0) a[l] = 1; close(dir "/" f) }
@@ -164,8 +164,13 @@ engine_report_in() { # tmpdir, old, new, [flagged]
   ' "$tmp/commits"
   IFS=$'\t' read -r n_break n_hdr n_web n_gpu <"$tmp/counts"
   echo "  $total commits; flagged: $n_break breaking, $n_hdr touch the C headers, $n_web the web build, $n_gpu the WebGPU backend"
+  if [ -e "$tmp/incomplete" ]; then
+    echo "  warning: a GitHub path query failed, so some commits may lack their flags; the counts above are a minimum"
+  fi
   if [ "$only" = flagged ]; then
-    if [ "$n_break" -gt 0 ] || [ "$n_hdr" -gt 0 ]; then
+    if [ -e "$tmp/incomplete" ]; then
+      echo "  Following mln-rs main: no verdict, because the flags are incomplete; read the commits."
+    elif [ "$n_break" -gt 0 ] || [ "$n_hdr" -gt 0 ]; then
       echo "  Following mln-rs main: only for a need. It changes the C API or breaks, so headers and bindings change too; upstream brings it with its next release."
     elif [ "$n_web" -gt 0 ] || [ "$n_gpu" -gt 0 ]; then
       echo "  Following mln-rs main: the C API holds, but the web build or WebGPU changed. Worth it for a web fix; build the web preset after."
@@ -177,8 +182,9 @@ engine_report_in() { # tmpdir, old, new, [flagged]
 }
 
 # Shas of the commits of mln-rs reachable from $1 that touch path $2 since $3.
+# Fails when the query does, so the report can say its flags are incomplete.
 path_commits() { # new, path, since
-  gh api --paginate "repos/$MLN_RS/commits?sha=$1&path=$2&since=$3&per_page=100" --jq '.[].sha' 2>/dev/null || true
+  gh api --paginate "repos/$MLN_RS/commits?sha=$1&path=$2&since=$3&per_page=100" --jq '.[].sha' 2>/dev/null
 }
 
 # Without a pin change: how far mln-rs main is beyond the pin $1.
@@ -209,15 +215,19 @@ open_pr() { # branch, notes file (optional)
 }
 
 mode=sync ref="" engine="" branch="" notes="" report_ref=""
+set_mode() { # mode
+  [ "$mode" = sync ] || die "--finish, --engine and --report exclude each other"
+  mode=$1
+}
 while [ $# -gt 0 ]; do
   case $1 in
-    --finish) mode=finish; shift ;;
+    --finish) set_mode finish; shift ;;
     --notes) notes=${2:?--notes needs a file}; shift 2 ;;
     --ref) ref=${2:?--ref needs a ref}; shift 2 ;;
-    --engine) engine=${2:?--engine needs an mln-rs ref}; mode=engine; shift 2 ;;
+    --engine) engine=${2:?--engine needs an mln-rs ref}; set_mode engine; shift 2 ;;
     --branch) branch=${2:?--branch needs a name}; shift 2 ;;
     --report)
-      mode=report; shift
+      set_mode report; shift
       case ${1:-} in ''|--*) ;; *) report_ref=$1; shift ;; esac
       ;;
     *) die "unknown arguments: $*" ;;

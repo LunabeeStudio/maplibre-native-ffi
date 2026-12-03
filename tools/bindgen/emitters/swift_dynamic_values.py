@@ -9,7 +9,7 @@ from .swift import TEXT_ENCODINGS, camel, doc, identifier
 def dynamic(value):
     return (
         bool(value.registration)
-        or value.kind in {"buffer", "array", "reference", "union"}
+        or value.kind in {"buffer", "array", "reference", "union", "handle"}
         or any(dynamic(f.value) for f in value.fields if f.role == "value")
     )
 
@@ -39,7 +39,9 @@ def encode_throws(value):
         return (
             value.extent is None and value.length and value.length.isdigit()
         ) or encode_throws(value.element)
-    return value.kind not in {"scalar", "enum", "native_pointer"} and dynamic(value)
+    return value.kind not in {"scalar", "enum", "native_pointer", "handle"} and dynamic(
+        value
+    )
 
 
 def encode(values, value, source):
@@ -106,8 +108,11 @@ def encode(values, value, source):
             if value.length and value.length.isdigit()
             else f"arena.array({materialized})"
         )
-    if value.kind == "handle" and value.nullable:
-        return f"{source}.map {{ $0.nativeValue() }} ?? 0"
+    if value.kind == "handle":
+        # The arena keeps the owner alive until the call returns.
+        if value.nullable:
+            return f"{source}.map {{ arena.use($0.handle) }} ?? 0"
+        return f"arena.use({source}.handle)"
     return (
         source
         if value.kind == "scalar"

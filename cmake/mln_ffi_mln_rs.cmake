@@ -1,10 +1,9 @@
 # Builds the C library from mln-rs, the Rust port of MapLibre Native that the
 # third_party/mln-rs submodule vendors. Its `c` crate under ffi/ (package
-# mln-rs-c)
-# defines the C API in ffi/c/include and implements it. Cargo builds the
-# crate as a shared library and a static archive for the preset's Rust target,
-# and this file gives both the names, install names, and symbols that the
-# package has always had, so the CMake package, pkg-config, the artifact
+# mln-rs-c) defines the C API in ffi/c/include and implements it. Cargo builds
+# the crate as a shared library and a static archive for the preset's Rust
+# target, and this file gives both the names, install names, and symbols that
+# the package has always had, so the CMake package, pkg-config, the artifact
 # descriptor, and the bindings see no difference.
 #
 # A native preset builds the crate with its default features, every native

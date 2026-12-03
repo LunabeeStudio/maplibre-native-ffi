@@ -34,7 +34,7 @@ public extension MapHandle {
   ///   present to the window.
   func attach(
     target bindingArg0: RenderTarget,
-    device bindingArg1: GpuDeviceHandle?? = nil,
+    device bindingArg1: GpuDeviceHandle? = nil,
     options bindingArg2: RenderSessionAttachOptions
   ) throws -> RenderSessionHandle {
     var value0: mln_render_session = 0

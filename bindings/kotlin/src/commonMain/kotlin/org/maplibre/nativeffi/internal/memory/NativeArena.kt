@@ -5,15 +5,6 @@ import org.maplibre.nativeffi.internal.lifecycle.bindingKeepAlive
 
 /** Pointers allocated here expire when the C call returns. */
 internal open class NativeArena : AutoCloseable {
-  private var arguments: MutableList<Any>? = null
-
-  /** Returns [state]'s handle, keeping [owner] reachable until this arena closes. */
-  fun argument(owner: Any, state: HandleState): Long {
-    val retained = arguments ?: ArrayList<Any>(1).also { arguments = it }
-    retained.add(owner)
-    return state.handle
-  }
-
   private var firstBlock = 0L
   private var blocks: LongArray? = null
   private var blockCount = 0
@@ -22,6 +13,7 @@ internal open class NativeArena : AutoCloseable {
   private var scratch: ArenaScratch? = null
   private var scratchChecked = false
   private var largeUsed = false
+  private var arguments: MutableList<Any>? = null
 
   private fun scratch(): ArenaScratch? {
     if (!scratchChecked) {
@@ -33,6 +25,13 @@ internal open class NativeArena : AutoCloseable {
       }
     }
     return scratch
+  }
+
+  /** Returns [state]'s handle, keeping [owner] reachable until this arena closes. */
+  fun argument(owner: Any, state: HandleState): Long {
+    val retained = arguments ?: ArrayList<Any>(1).also { arguments = it }
+    retained.add(owner)
+    return state.handle
   }
 
   fun allocate(size: Int, alignment: Int = 8): Long = allocate(size.toLong(), alignment)

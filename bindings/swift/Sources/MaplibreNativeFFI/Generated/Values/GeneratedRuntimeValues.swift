@@ -1770,7 +1770,7 @@ public struct RuntimeOptions: Equatable, Hashable, Sendable {
     raw.size = UInt32(MemoryLayout<mln_runtime_options>.size)
     raw.asset_path = arena.view(assetPath)
     raw.cache_path = arena.view(cachePath)
-    raw.registry = registry.map { $0.nativeValue() } ?? 0
+    raw.registry = registry.map { arena.use($0.handle) } ?? 0
     return raw
   }
 }

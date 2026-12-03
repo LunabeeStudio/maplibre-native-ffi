@@ -110,7 +110,6 @@ class RenderSessionTest {
         )
         renderUntil("a tile fetch") { fetches.load().isNotEmpty() }
         assertEquals("custom", fetches.load().first().sourceId)
-        assertFalse(map.isClosed)
       }
     } finally {
       registry.release()

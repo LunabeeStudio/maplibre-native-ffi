@@ -98,7 +98,7 @@ public class NetworkTest {
     return runtime;
   }
 
-  private void network(RuntimeHandle runtime, MapHandle map) {
+  private void network(RuntimeHandle runtime) {
     // #region headers
     HttpHeaderRule authorization =
         HttpHeaderRule.of()
@@ -168,7 +168,7 @@ public class NetworkTest {
           .join();
       // The map loads nothing, so the provider that replaces the
       // test's own never sends a request to the network.
-      network(fixture.runtime, fixture.map);
+      network(fixture.runtime);
 
       assertEquals(
           NetworkStatus.ONLINE, MaplibreNative.getNetworkStatus());

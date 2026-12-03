@@ -1,6 +1,6 @@
 ---
 issue: CUM-123
-phase: review
+phase: validated
 type: refactor
 wiki:
 note:
@@ -221,6 +221,35 @@ Known gaps, left for upstream's own bump:
 - Gradle needs Java 25: `JAVA_HOME` of mise's `zulu-25`.
 
 ## Review
+
+### validation (2026-12-03)
+
+Verifier, with the `mln-web:web-native-engineer` specialist reviewer. Lenses:
+style, elegance, structure, correctness, web. Verdict: clean after one autofix
+round. 7 findings fixed, none withdrawn or disputed.
+
+- 🔴 Swift wrote `GpuDeviceHandle??` for a nullable handle parameter: fixed in
+  `swift_operations.py`. Compiling Swift then showed that a handle field of a
+  record used a missing `nativeValue()`: fixed in `swift_dynamic_values.py`,
+  which now encodes it with `arena.use(x.handle)`.
+  `swift build --target MaplibreNativeFFI` passes.
+- 🟡 `sync.sh`: a failed GitHub path query now warns that the counts are a
+  minimum, and the report gives no verdict.
+- 🟡 `sync.sh`: `--finish`, `--engine` and `--report` exclude each other.
+- 🟡 `NetworkTest.java`: `network()` no longer takes an unused `map`.
+- 🟡 `RenderSessionTest.kt`: dropped an `isClosed` assertion that could never
+  fail.
+- 🟡 `NativeArena.kt`: member order follows the file.
+- 🟡 `cmake/mln_ffi_mln_rs.cmake`: header comment re-wrapped.
+
+Tools: `hk check --all` shows 27 errors, none in a file of this diff. The
+TypeScript tests on the removed custom source API are on the known-broken list.
+The docs type errors come from `//docs:install`, which failed on a sigstore
+network error.
+
+Accepted by the user: the criterion "`bindings:test-generator` passes" is not
+met. 2 of 171 tests fail (Go emitter on `mln_registry`, stale Python sys crate),
+because only four languages are regenerated.
 
 ## Verification
 
