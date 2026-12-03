@@ -1,0 +1,29 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "On a flat map, without relief, a track of four points is drawn 3 px wide in the color of its points, with mitre joins.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "uB6F61G4jr/6fmq8dJOIvwAAAADmKCj//Knx0k1iYL/8qfHSTWKAPwAAAAD6lhT/+n5qvHSTiD/8qfHSTWJwvwAAAAAeoDz//Knx0k1ikD956SYxCKyMPwAAAAAoUOb/"
+      }
+    }
+  ]
+}

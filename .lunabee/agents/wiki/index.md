@@ -8,6 +8,8 @@ Living knowledge base for project. Pages link to each other and to tasks via
 - [[architecture]] — engine, C headers, generator, bindings, mise build model
 - [[web-stack]] — browser presets, Kotlin/Wasm and TypeScript web modules, tests
 - [[cumbly-fork]] — fork layers, sync, fork-only paths, publishing
+- [[track-layer]] — `studio.lunabee.track` plugin: registry, properties, packed
+  format
 - [[glossary]] — one word per thing, same in UI, code, tasks, PRs
 
 ## How to read

@@ -26,3 +26,5 @@ Product objects and notions users see: entities, states, roles, plans.
 | Runtime         | native lib, AAR                | `bindings/kotlin/runtimes/*`    | artifact carrying the engine for a binding            |
 | Browser package | wasm build, web lib            | `share/maplibre-native-c/web`   | mln-rs's wasm-bindgen module for a web preset         |
 | Sync            | rebase, upstream merge         | `sync/<tag>`                    | merging an upstream release tag into `cumbly`         |
+| Track layer     | ribbon, 3D line layer          | `studio.lunabee.track`          | plugin layer drawing a flight track at altitude       |
+| Glider          | cursor, puck, marker           | `glider-*`                      | disc showing the replay position on the track         |

@@ -19,8 +19,8 @@ It is built from two layers:
    `scripts/publish-cumbly.sh` to it.
 2. **Cumbly changes**, one commit each
    (`git log --no-merges <last merged tag>..cumbly`): the publish script, the
-   Maven repository that `build.gradle.kts` takes from the environment, and the
-   Claude Code setup.
+   Maven repository that `build.gradle.kts` takes from the environment, the
+   Claude Code setup, and the track layer (`cumbly/`).
 
 ### The engine
 
@@ -47,6 +47,40 @@ additions are covered by mln-rs: `mln_map_set_center_clamped_to_ground` is the
 viewport option `center_clamped_to_ground`, and mln-rs keeps the camera above
 the terrain in its engine.
 
+### The track layer (`cumbly/`)
+
+`cumbly/` is a Cargo workspace of the fork's own Rust code. It is not a member
+of any upstream workspace and depends on `third_party/mln-rs` by path.
+
+- `track-layer/` (`cumbly-track-layer`): the layer plugin `studio.lunabee.track`
+  on `mln_plugin`, which draws a flight track at altitude and a glider on it.
+  Its render tests (`render-tests/`, run by `tests/render_tests.rs` through
+  mln-rs's render-test harness on headless WebGPU) are the proof of its look and
+  of its depth test against the relief:
+  `cd cumbly && mise exec -- cargo test -p cumbly-track-layer`.
+- `web-package/` (`cumbly-web-package`): the cdylib `maplibre_native_c`,
+  mln-rs's C library plus the track layer. It exports `mlnCumblyRegistry()`,
+  which builds a registry of the built-in layer types and the track layer, and
+  returns its `mln_registry` handle. Each call builds a registry of its own,
+  because the C API cannot hand out a second reference to one. Its
+  `tile_worker.js` is upstream's, with that handle passed to
+  `mlnWebServeTileWorker`, so that a tile worker's wasm instance knows the same
+  layer types.
+- `scripts/cumbly-web-build.sh` builds the package in place of mln-rs's
+  `c-web/build`; `cmake/mln_ffi_web.cmake` runs it for the `webgpu` preset only,
+  and watches `cumbly/`. The `webgl` package is upstream's.
+
+Cumbly takes the registry with `cumblyRegistry()` (the binding's web source set,
+`org.maplibre.nativeffi`), which adopts the handle with `RegistryHandle.adopt`
+and returns it, passes it as `RuntimeOptions.registry`, then drives the layer
+through the style API only: `addStyleLayerJson`, then `setStyleLayerProperty`.
+`cumblyRegistry()` fails on the `webgl` runtime. Its tests are in
+`bindings/kotlin/src/webgpuTest`, which only a WebGPU test run compiles. Run
+them with `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu`.
+
+The property table and the packed format of `track-points` are in the wiki page
+`.lunabee/agents/wiki/track-layer.md`.
+
 ### Publishing the browser package
 
 ```bash
@@ -57,8 +91,8 @@ scripts/publish-cumbly.sh --print-version
 
 - Builds the `web-wasm32-webgpu` preset, then publishes the `wasmJs` (Cumbly's)
   and `js` targets of `org.maplibre.nativeffi:maplibre-native-ffi` (the binding)
-  and `org.maplibre.nativeffi:maplibre-native-ffi-runtime-webgpu` (mln-rs's
-  browser package).
+  and `org.maplibre.nativeffi:maplibre-native-ffi-runtime-webgpu` (the browser
+  package of `cumbly/web-package`, with the track layer).
 - Version
   `<ffi_version>-<mln-rs commit time, Unix seconds>-cumbly-<short mln-rs sha>-ffi-<short FFI sha>`,
   e.g. `0.202612.1-1796195377-cumbly-8bff004-ffi-0df3ad4`. Keep that shape: the
@@ -102,8 +136,11 @@ The agent takes the plugin prefix: `mln-web:web-native-engineer`.
   cut from `main`.
 - Keep fork-only files in paths upstream does not use (`CLAUDE.md`, `.claude/`,
   `.claude-plugin/`, `tools/claude-plugins/`, `.lunabee/`,
-  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`), so upstream
-  merges stay clean.
+  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`, `cumbly/`,
+  `scripts/cumbly-web-build.sh`), so upstream merges stay clean. Two accepted
+  exceptions sit in upstream-owned dirs: `cumblyRegistry()` in
+  `bindings/kotlin/src/webMain/.../CumblyRegistry.web.kt` and the browser tests
+  in `bindings/kotlin/src/webgpuTest/` (see the wiki's `cumbly-fork`).
 - Run `gh repo set-default LunabeeStudio/maplibre-native-ffi` once per clone.
   Otherwise `gh` and the board CLI resolve this fork to upstream.
 

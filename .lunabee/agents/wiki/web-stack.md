@@ -7,8 +7,11 @@ Browser build `cumbly` ships to Cumbly web map. Specialist agent:
 
 - Presets `web-wasm32-webgpu` (Cumbly's) and `web-wasm32-webgl`: one backend
   each, so page downloads only what it draws with.
-- Output: mln-rs's wasm-bindgen package for `wasm32-unknown-unknown`, wgpu on
-  browser WebGPU, built by mln-rs's `c-web:build` task.
+- Output: wasm-bindgen package for `wasm32-unknown-unknown`, wgpu on browser
+  WebGPU. `web-wasm32-webgl`: mln-rs's `c-web:build` task. `web-wasm32-webgpu`:
+  `scripts/cumbly-web-build.sh`, our `cumbly/web-package` (mln-rs's C API +
+  track layer, `mlnCumblyRegistry()`, own `tile_worker.js`): see
+  [[track-layer]].
 - `mise -E web run build web-wasm32-webgpu` installs it under
   `build/web-wasm32-webgpu/install/share/maplibre-native-c/web`.
 - Runs on thread that loads it. No own threads, no cross-origin isolation.
@@ -23,7 +26,9 @@ Browser build `cumbly` ships to Cumbly web map. Specialist agent:
   `org.maplibre.nativeffi:maplibre-native-ffi-runtime-webgpu`.
 - Test: `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu` runs
   Kotlin/JS and Kotlin/Wasm suites in headless Chromium (Karma,
-  `karma.config.d/`).
+  `karma.config.d/`). `src/webgpuTest/` joins `webTest` only in WebGPU run.
+- `cumblyRegistry()` (web source set) adopts package's registry as
+  `RegistryHandle`; `runtime.mjs` forwards `mlnCumblyRegistry`.
 
 ## TypeScript browser module
 

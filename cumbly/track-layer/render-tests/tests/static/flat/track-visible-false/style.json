@@ -1,0 +1,31 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "A track with track-visible false draws nothing.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "pitch": 60,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "+n5qvHSTiL/8qfHSTWKAvwAAAADmKCj//Knx0k1iYL8AAAAAAAAAAAAAAAD6lhT//Knx0k1icD/8qfHSTWKAPwAAAAAoqlD/+n5qvHSTiD/8qfHSTWJwPwAAAAAoUOb/",
+        "track-visible": false
+      }
+    }
+  ]
+}

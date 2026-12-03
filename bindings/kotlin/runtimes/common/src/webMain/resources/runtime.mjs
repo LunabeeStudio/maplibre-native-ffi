@@ -49,6 +49,7 @@ export async function instantiateFrom(bindings, options = {}) {
   module.mlnWebObjectInsert = bindings.mlnWebObjectInsert;
   module.mlnWebObjectGet = bindings.mlnWebObjectGet;
   module.mlnWebUpcallPointer = bindings.mlnWebUpcallPointer;
+  module.mlnCumblyRegistry = bindings.mlnCumblyRegistry;
   // Kotlin contains each callback's failure, and the page reports anything
   // else that escapes, which would otherwise turn the trampoline's result
   // into zero without a trace.

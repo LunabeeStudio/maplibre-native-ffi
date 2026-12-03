@@ -12,6 +12,7 @@ POLICY_TABLES = {
     "emitters/dart_values.py": {"NOTES", "NATIVE_ONLY"},
     "emitters/dotnet.py": {"NOTES"},
     "emitters/kotlin.py": {"HANDWRITTEN"},
+    "emitters/kotlin_owners.py": {"ADOPTABLE"},
 }
 
 

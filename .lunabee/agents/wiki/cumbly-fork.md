@@ -10,15 +10,23 @@ rules: `CLAUDE.md`.
    PR. Merge that PR with merge commit, never squash: `cumbly` must keep tag as
    parent, else next sync replays every upstream commit.
 2. **Cumbly commits**, one each: publish script, Maven repo from env in
-   `build.gradle.kts`, Claude Code setup, board. List:
-   `git log --no-merges <last merged tag>..cumbly`.
+   `build.gradle.kts`, Claude Code setup, board, track layer ([[track-layer]]).
+   List: `git log --no-merges <last merged tag>..cumbly`.
 
 ## Rules that bite
 
 - Put fork-only files in paths upstream not use (`CLAUDE.md`, `.claude/`,
   `.claude-plugin/`, `tools/claude-plugins/`, `.lunabee/`,
-  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`), so syncs
-  stay clean.
+  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`, `cumbly/`,
+  `scripts/cumbly-web-build.sh`), so syncs stay clean. Track layer touches few
+  upstream files: `cmake/mln_ffi_web.cmake` (webgpu branch), `runtime.mjs` (one
+  line), bindgen Kotlin emitter (`RegistryHandle.adopt`),
+  `bindings/kotlin/build.gradle.kts` (`webgpuTest`). Two accepted exceptions,
+  fork-only files inside upstream-owned dirs: `cumblyRegistry()` in
+  `bindings/kotlin/src/webMain/kotlin/org/maplibre/nativeffi/CumblyRegistry.web.kt`
+  and the browser tests in `bindings/kotlin/src/webgpuTest/`. They sit in the
+  binding because `runtimes/webgpu` has no dependency on it and no test setup
+  (brick 5), so the helper there could not be tested.
 - Ticket PRs target `cumbly`, squash-merged. Cut upstream PRs from `main`.
 - Engine change needed → first look for FFI-side fix (bindgen, runtime) the
   mln-rs C contract (`ffi/c/README.md`) allows. Unavoidable → Lunabee fork of

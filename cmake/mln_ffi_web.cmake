@@ -70,6 +70,19 @@ function(mln_ffi_add_web_package target)
   # variables, writes the package into <target dir>/c-web/<feature>.
   set(script "${MLN_FFI_MLN_RS_DIR}/.config/mise/tasks/c-web/build")
   set(package "${MLN_FFI_CARGO_TARGET_DIR}/c-web/${feature}")
+  set(cumbly_sources)
+  if(feature STREQUAL webgpu)
+    # Cumbly's fork builds the WebGPU package from cumbly/ instead
+    # (scripts/cumbly-web-build.sh).
+    set(script "${PROJECT_SOURCE_DIR}/scripts/cumbly-web-build.sh")
+    file(
+      GLOB_RECURSE cumbly_sources CONFIGURE_DEPENDS
+      "${PROJECT_SOURCE_DIR}/cumbly/*/src/*.rs"
+      "${PROJECT_SOURCE_DIR}/cumbly/*/tile_worker.js"
+      "${PROJECT_SOURCE_DIR}/cumbly/*/Cargo.toml")
+    list(APPEND cumbly_sources "${PROJECT_SOURCE_DIR}/cumbly/Cargo.toml"
+         "${PROJECT_SOURCE_DIR}/cumbly/Cargo.lock")
+  endif()
   file(
     GLOB_RECURSE
     sources
@@ -94,7 +107,7 @@ function(mln_ffi_add_web_package target)
       "${MLN_FFI_BASH}"
       "${script}"
     DEPENDS
-      ${sources} "${MLN_FFI_MLN_RS_DIR}/Cargo.toml"
+      ${sources} ${cumbly_sources} "${MLN_FFI_MLN_RS_DIR}/Cargo.toml"
       "${MLN_FFI_MLN_RS_DIR}/Cargo.lock" "${script}"
     WORKING_DIRECTORY "${MLN_FFI_MLN_RS_DIR}"
     COMMENT "Building mln-rs-c's browser package for ${feature}"

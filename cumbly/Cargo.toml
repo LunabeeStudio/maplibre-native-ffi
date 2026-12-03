@@ -1,0 +1,95 @@
+# Cumbly's fork-only Rust code, in a workspace of its own: neither
+# third_party/mln-rs's workspace nor the repository's has it as a member. The
+# crates depend on mln-rs by path, and Cargo.lock keeps mln-rs's versions of
+# what they share.
+[workspace]
+resolver = "3"
+members = ["track-layer", "web-package"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "BSD-2-Clause"
+repository = "https://github.com/LunabeeStudio/maplibre-native-ffi"
+keywords = ["maplibre", "map"]
+categories = ["graphics", "science::geo"]
+publish = false
+
+[workspace.dependencies]
+cumbly_track_layer = { package = "cumbly-track-layer", path = "track-layer" }
+# Without a render backend, which the package's `webgpu` feature turns on.
+mln_c = { package = "mln-rs-c", path = "../third_party/mln-rs/ffi/c", default-features = false }
+mln_plugin = { package = "mln-rs-plugin", path = "../third_party/mln-rs/crates/plugin-sdk" }
+mln_plugin_c = { package = "mln-rs-plugin-c", path = "../third_party/mln-rs/ffi/plugin-c" }
+render_test = { package = "mln-rs-render-test", path = "../third_party/mln-rs/tools/render-test" }
+
+# The packed points of a track, base64 in a style's property. The version that
+# mln-rs's graph already has.
+base64 = { version = "0.22.1", default-features = false, features = ["std"] }
+bytemuck = { version = "1.25.2", features = ["derive", "min_const_generics"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+# The version that mln-rs locks, which .config/mise.web.toml's wasm-bindgen
+# matches.
+wasm-bindgen = { version = "=0.2.130" }
+
+# mln-rs's lints (third_party/mln-rs/Cargo.toml), with the same exceptions.
+[workspace.lints.rust]
+unsafe_code = "deny"
+unreachable_pub = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_qualifications = "warn"
+elided_lifetimes_in_paths = "warn"
+redundant_imports = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+multiple_crate_versions = "allow"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+clone_on_ref_ptr = "warn"
+as_pointer_underscore = "warn"
+as_underscore = "warn"
+equatable_if_let = "warn"
+redundant_type_annotations = "warn"
+return_and_then = "warn"
+set_contains_or_insert = "warn"
+string_add = "warn"
+tuple_array_conversions = "warn"
+iter_with_drain = "warn"
+redundant_clone = "warn"
+redundant_test_prefix = "warn"
+significant_drop_in_scrutinee = "warn"
+str_to_string = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+float_cmp = "allow"
+manual_assert = "allow"
+fn_params_excessive_bools = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+assigning_clones = "allow"
+implicit_hasher = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+struct_field_names = "allow"
+
+# mln-rs's release profile; the browser package builds it with opt-level "s"
+# on top.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+# The patched dependency that mln-rs's own [patch.crates-io] carries, which
+# does not reach this workspace.
+[patch.crates-io]
+fsst-rs = { path = "../third_party/mln-rs/patches/fsst-rs" }

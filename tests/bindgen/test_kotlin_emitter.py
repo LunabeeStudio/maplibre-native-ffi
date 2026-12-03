@@ -187,6 +187,19 @@ class KotlinLayoutTests(unittest.TestCase):
         self.assertIn("public override val isClosed: Boolean", owner)
         self.assertIn("public override fun close() { dispose() }", owner)
 
+    def test_only_the_registry_adopts_a_handle_that_code_outside_the_binding_made(self):
+        outputs = emitted(kotlin, real_api())
+        registry = outputs[f"{GENERATED}/RegistryHandle.kt"]
+        self.assertIn(
+            "@JvmStatic public fun adopt(handle: Long): RegistryHandle = wrap(handle)",
+            registry,
+        )
+        self.assertIn("public companion object {", registry)
+        self.assertIn("mln_registry_release", registry)
+        for path, source in outputs.items():
+            if path.endswith("Handle.kt") and not path.endswith("/RegistryHandle.kt"):
+                self.assertNotIn(" fun adopt(", source, path)
+
     def test_a_drain_returns_its_slice_and_releases_its_batch(self):
         outputs = emitted(
             kotlin, parse(SLICE_DRAIN, defines=("MLN_PROTOCOL_STANDARD_TYPES",))
