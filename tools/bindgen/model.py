@@ -7,7 +7,8 @@ Source locations use paths relative to the include directory.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 
 
 @dataclass(frozen=True)
@@ -196,3 +197,75 @@ class Lowered:
     generated: list[str]
     # The support declarations that back the generated values calling them.
     support: tuple[str, ...] = ()
+
+
+NATIVE_ONLY = "native_only"
+
+
+def without_native_only(api: Api) -> Api:
+    """Leave out every declaration that `native_only=true` marks.
+
+    Native bindings expose such a declaration and managed ones skip it, and
+    every binding here is managed. The mark sits on a function, typedef, or
+    enum; a struct or union carries it on its typedef, and a typedef that names
+    a record or enum takes it along. A declaration left in that refers to one
+    left out would dangle in a binding, so that fails.
+    """
+    errors = []
+    marked: set[str] = set()
+    aggregates = {*api.records_by_name, *api.enums_by_name}
+    for item in (*api.functions, *api.typedefs, *api.enums):
+        value = item.metadata.get(NATIVE_ONLY)
+        if value is None:
+            continue
+        if value != "true":
+            errors.append(
+                f"{item.location}: {item.name}: {NATIVE_ONLY} must be true, not {value!r}"
+            )
+            continue
+        marked.add(item.name)
+        if isinstance(item, Typedef) and item.type.declaration in aggregates:
+            marked.add(item.type.declaration)
+    if not marked:
+        return api
+    left = replace(
+        api,
+        functions=tuple(f for f in api.functions if f.name not in marked),
+        records=tuple(r for r in api.records if r.name not in marked),
+        enums=tuple(e for e in api.enums if e.name not in marked),
+        typedefs=tuple(t for t in api.typedefs if t.name not in marked),
+    )
+    for function in left.functions:
+        references = [function.return_type, *(p.type for p in function.parameters)]
+        errors.extend(_dangling(function.name, function.location, references, marked))
+    for record in left.records:
+        for item in record.fields:
+            errors.extend(
+                _dangling(
+                    f"{record.name}.{item.name}", item.location, [item.type], marked
+                )
+            )
+    for typedef in left.typedefs:
+        references = [typedef.type, *(p.type for p in typedef.parameters)]
+        errors.extend(_dangling(typedef.name, typedef.location, references, marked))
+    if errors:
+        raise ModelError(errors)
+    return left
+
+
+def _dangling(
+    name: str, location: Location, types: list[CType], marked: set[str]
+) -> list[str]:
+    return [
+        f"{location}: {name}: refers to {NATIVE_ONLY} {reference}, which no binding "
+        f"generates; mark {name} {NATIVE_ONLY} too"
+        for reference in sorted({n for t in types for n in _type_names(t)} & marked)
+    ]
+
+
+def _type_names(type_: CType) -> Iterator[str]:
+    if type_.declaration:
+        yield type_.declaration
+    for inner in (type_.pointee, type_.element, type_.result, *type_.parameters):
+        if inner is not None:
+            yield from _type_names(inner)

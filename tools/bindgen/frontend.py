@@ -30,6 +30,7 @@ from .model import (
     Parameter,
     Record,
     Typedef,
+    without_native_only,
 )
 from .names import type_name
 from .protocol import C_VERSION, DELIVERY_QUEUE, DIAGNOSTIC
@@ -631,7 +632,7 @@ def extract_headers(
     if diagnostics:
         raise ModelError(diagnostics)
     extractor = Extractor(include_directory)
-    api = extractor.extract(unit)
+    api = without_native_only(extractor.extract(unit))
     api = replace(api, constants=tuple(extractor.constants(unit, filename, source)))
     if classify_interfaces:
         if C_VERSION not in api.constants_by_name:

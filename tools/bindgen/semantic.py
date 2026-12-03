@@ -1183,14 +1183,17 @@ class Binder:
                         )
                     role = item.metadata.get("kind", "value")
                     member_value = self.value(item.type, item.metadata, field_context)
+                    required = item.metadata.get("required") == "true"
+                    if (
+                        member_value.kind == "handle"
+                        and role == "value"
+                        and not required
+                    ):
+                        # Zero is the null handle, the default that an unmarked
+                        # member has, so a host may leave the handle out.
+                        member_value = replace(member_value, nullable=True)
                     fields.append(
-                        FieldPlan(
-                            item.name,
-                            member_value,
-                            presence,
-                            role,
-                            item.metadata.get("required") == "true",
-                        )
+                        FieldPlan(item.name, member_value, presence, role, required)
                     )
                 storage_roles = {}
                 if record_metadata.get("kind") == "callback_registration":

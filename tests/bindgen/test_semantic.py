@@ -17,6 +17,7 @@ from tools.bindgen.semantic import (
     bind,
     empty_variant_absent,
     empty_variant_name,
+    required_member,
 )
 
 
@@ -391,7 +392,6 @@ mln_status write_options(const options *value, mln_diagnostic *out_diagnostic);
                 "unsigned long item_count;",
                 'unsigned long item_count BIND("required=true");',
             ),
-            ("choice tag;", 'choice tag BIND("required=true");'),
             ("fields fields;", 'fields fields BIND("required=true");'),
             (
                 'double text BIND("variant=TEXT")',
@@ -405,11 +405,47 @@ mln_status write_options(const options *value, mln_diagnostic *out_diagnostic);
                 ),
             ):
                 bind(parse(source.replace(before, after)), require_complete=True)
+        tagged = bind(
+            parse(source.replace("choice tag;", 'choice tag BIND("required=true");')),
+            require_complete=True,
+        )
+        tag = next(
+            field
+            for field in tagged.operations[0].inputs[0].value.element.fields
+            if field.name == "tag"
+        )
+        self.assertFalse(tag.public)
         with self.assertRaisesRegex(ModelError, "unsupported required='false'"):
             bind(
                 parse(source.replace("required=true", "required=false")),
                 require_complete=True,
             )
+
+    def test_a_handle_member_is_optional_unless_c_requires_it(self):
+        api = bind(
+            parse("""
+typedef unsigned long long thing BIND("kind=handle;release=thing_release");
+void thing_release(thing value);
+typedef struct options {
+  unsigned size;
+  thing optional;
+  thing needed BIND("required=true");
+} options;
+mln_status write_options(const options *value, mln_diagnostic *out_diagnostic);
+"""),
+            require_complete=True,
+        )
+        options = next(
+            item.value.element
+            for operation in api.operations
+            for item in operation.inputs
+            if item.value.element
+        )
+        fields = {field.name: field for field in options.fields}
+        self.assertTrue(fields["optional"].value.nullable)
+        self.assertFalse(required_member(fields["optional"]))
+        self.assertFalse(fields["needed"].value.nullable)
+        self.assertTrue(required_member(fields["needed"]))
 
     def test_nested_registration_and_callback_context_are_resolved(self):
         api = bind(

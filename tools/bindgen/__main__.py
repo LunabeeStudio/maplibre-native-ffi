@@ -33,15 +33,23 @@ LANGUAGES = (
 )
 
 
-def render(api: Api) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+def render(
+    api: Api,
+    languages: tuple[str, ...] = LANGUAGES,
+    kept: frozenset[str] = frozenset(),
+) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     """The outputs by repository path, and each binding's unsupported
-    declarations with their reasons."""
+    declarations with their reasons.
+
+    Only `languages` lower. `kept` names the generated files of the others,
+    which stay as they are but remain in the manifest and the attributes.
+    """
     bound = compile_api(api)
     if bound.diagnostics:
         raise ModelError(list(bound.diagnostics))
     outputs = {}
     unsupported = {}
-    for language in LANGUAGES:
+    for language in languages:
         lowered = importlib.import_module(f".emitters.{language}", __package__).lower(
             bound
         )
@@ -50,7 +58,7 @@ def render(api: Api) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
             unsupported[language] = lowered.unsupported
     generated_binding_paths = {
         path.removeprefix("bindings/")
-        for path in outputs
+        for path in (*outputs, *kept)
         if path.startswith("bindings/")
     }
     generated_binding_paths.update(
@@ -63,7 +71,8 @@ def render(api: Api) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
             for path in sorted(generated_binding_paths)
         )
     )
-    outputs[MANIFEST] = json.dumps({"files": sorted(outputs)}, indent=2) + "\n"
+    manifest = sorted({*outputs, *kept} - {MANIFEST})
+    outputs[MANIFEST] = json.dumps({"files": manifest}, indent=2) + "\n"
     return outputs, unsupported
 
 
@@ -101,17 +110,24 @@ def complete(unsupported: dict[str, dict[str, str]]) -> bool:
     return not unsupported
 
 
-def generate(api: Api, root: Path = ROOT) -> int:
+def generate(
+    api: Api, root: Path = ROOT, languages: tuple[str, ...] = LANGUAGES
+) -> int:
     """Write and format the outputs under `root` and return the exit status.
 
     A file that the previous run recorded and this run no longer writes is
-    stale, and generation deletes it.
+    stale, and generation deletes it. With a subset of `languages`, only the
+    files under those bindings can be stale, and the others stay untouched.
     """
-    outputs, unsupported = render(api)
+    previous = previous_outputs(root)
+    prefixes = tuple(f"bindings/{language}/" for language in languages)
+    scope = {
+        path for path in previous if languages == LANGUAGES or path.startswith(prefixes)
+    }
+    outputs, unsupported = render(api, languages, frozenset(previous - scope))
     if not complete(unsupported):
         return 1
-    previous = previous_outputs(root)
-    for path in previous - outputs.keys():
+    for path in scope - outputs.keys():
         (root / path).unlink(missing_ok=True)
     write(outputs, root)
     format_files(list(outputs), root)
@@ -123,6 +139,12 @@ def main() -> int:
     parser.add_argument("command", choices=("generate", "render"))
     parser.add_argument(
         "--out", type=Path, help="the directory that render writes its snapshot to"
+    )
+    parser.add_argument(
+        "--language",
+        action="append",
+        choices=LANGUAGES,
+        help="lower only this binding, repeatable; the others keep their files",
     )
     parser.add_argument("--include", type=Path, default=ROOT / "include")
     parser.add_argument("--clang", default="clang")
@@ -138,9 +160,10 @@ def main() -> int:
             clang_args=tuple(args.clang_arg),
         )
         validate(api)
+        languages = tuple(args.language or LANGUAGES)
         if args.command == "generate":
-            return generate(api, ROOT)
-        outputs, unsupported = render(api)
+            return generate(api, ROOT, languages)
+        outputs, unsupported = render(api, languages)
         if not complete(unsupported):
             return 1
         write(outputs, args.out)

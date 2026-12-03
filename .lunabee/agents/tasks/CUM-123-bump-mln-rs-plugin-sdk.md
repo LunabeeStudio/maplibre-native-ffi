@@ -1,6 +1,6 @@
 ---
 issue: CUM-123
-phase: in-progress
+phase: review
 type: refactor
 wiki:
 note:
@@ -167,8 +167,79 @@ names. Creating a runtime needs no registry: a null `registry` in
 
 ## Implementation
 
+Pin: mln-rs `3f1dd02` (main, 2026-12-03), from `8bff004`. It holds #1291, #1295
+and #1296.
+
+- **upstream-sync**: `sync.sh --engine <ref> [--branch <name>]` bumps the pin
+  and commits. `sync.sh --report [<ref>]` prints the mln-rs report with no side
+  effect. Every run prints the report. `SKILL.md` has the engine mode and the
+  pin conflict rule: compare the two pins, keep the descendant, ask when they
+  diverge. The bump commit came from the engine mode.
+- **Crate move**: `cmake/mln_ffi_mln_rs.cmake`, `cmake/mln_ffi_web.cmake`,
+  `bindings/typescript/native/web.cmake`, `.mise/tasks/sync-c-headers`,
+  `tools/release/sbom.py` and the web `Cargo.toml` point at `ffi/c` and
+  `ffi/runtime`. The dependency globs add `ffi/`. The web `Cargo.lock` was
+  regenerated.
+- **bindgen**:
+  - `model.without_native_only` drops `native_only` declarations before
+    validation. A kept declaration that uses one fails with a diagnostic.
+  - `required=true` is accepted on a union tag.
+  - A handle field of a record is optional unless it says `required=true`, as
+    the mln-rs C guide defines. `RuntimeOptions.registry` is optional in Kotlin
+    (`RegistryHandle? = null`) and Swift. The mln-rs header stays unchanged.
+  - New flag `--language` (repeatable), so one can regenerate only some
+    languages.
+  - Kotlin writes a handle field as 64 bits. It wrote an address before, which
+    is 32 bits on wasm32 and cut the handle.
+  - The TypeScript generator imports the type of a handle field.
+- **Kotlin runtime**: `argument(owner, state)` moved from `NativeCall` to
+  `NativeArena`, because the generated codec of a record with a handle field
+  calls it.
+- **Regenerated**: kotlin, typescript, swift, zig. Dart, dotnet, go, gobject and
+  python keep their old generated files. Their emitters can't lower a handle
+  field in a record (`mln_runtime_options.registry`).
+- **Kotlin tests**: the custom source test is now
+  `aPluginSourceAnswersThroughTheRegistryTheRuntimeUses`, built on
+  `registerSourceType`. The `custom-source` snippet region in `Network.kt` and
+  `NetworkTest.java` shows the registry. The old check that a borrowed map
+  refuses `dispose()` is gone: plugin source callbacks don't borrow the map.
+- **check-exports**: unchanged. The wasm exports the `native_only` functions
+  too.
+- **Docs**: `AGENTS.md`, `CLAUDE.md`, `overview.mdx`, `guidelines.mdx` and the
+  `web-native-engineer` agent name `ffi/c` and `crates/backends/webgpu`.
+
+Known gaps, left for upstream's own bump:
+
+- The dart, dotnet, go, gobject and python generated files are stale. Their
+  hand-written tests, and every other binding's `network` snippet, still call
+  the removed custom layer and source API.
+  `docs/src/content/docs/guides/network.mdx` still describes it.
+- TypeScript reads `registry` as a bigint in the addon C. Passing a
+  `RegistryHandle` there fails at runtime. Omitting it works.
+- `bindings:test-generator`: 171 tests, 2 fail. The Go emitter fails on
+  `mln_registry`. `test_python_sys` fails because the Python sys crate is stale.
+- Gradle needs Java 25: `JAVA_HOME` of mise's `zulu-25`.
+
 ## Review
 
 ## Verification
+
+Manual validation: not run by agent.
+
+- `bindings:generate -- --language kotlin --language typescript --language swift --language zig`
+  run twice leaves no diff.
+- `mise -E web run build web-wasm32-webgpu` passes, `check-exports` included
+  (369 symbols).
+- `mise -E web run //bindings/kotlin:test:web web-wasm32-webgpu`: wasmJs 60/60,
+  js 60/60, headless Chromium.
+- `:bindings:kotlin:jvmTestClasses` compiles. The JVM tests were not run.
+- `scripts/publish-cumbly.sh local` published
+  `0.202612.1-1796299183-cumbly-3f1dd02-ffi-40a9077-dirty` (dirty tree before
+  the commit).
+- `sync.sh --engine 3f1dd02 --branch feature/CUM-123-bump-mln-rs-plugin-sdk`
+  committed the bump on the branch. `sync.sh --report` printed 53 commits: 3
+  breaking, 8 C headers, 5 web, 2 WebGPU.
+- Not run: Swift and Zig compiles, and text shaping through the lazy `import()`
+  of the shaper in a bundled Kotlin/Wasm app.
 
 ## Feedback

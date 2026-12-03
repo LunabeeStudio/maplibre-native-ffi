@@ -626,6 +626,9 @@ class Values:
         name = identifier(field.name)
         optional = "?" if self.member_optional(record, field) else ""
         readonly = "" if record.native in self.inputs else "readonly "
+        if field.value.kind == "handle":
+            handle = field.value.handle or self.bound.handles[field.value.native]
+            self.owners.add(owner_class(handle))
         return (
             doc(self.bound, f"{record.native}.{field.name}", "  ")
             + f"  {readonly}{name}{optional}: {self.ts(field.value)};\n"

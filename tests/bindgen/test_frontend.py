@@ -367,6 +367,40 @@ mln_status mln_resize(mln_map map, double scale, mln_diagnostic *out_diagnostic)
                 "mln_status mln_resize(mln_diagnostic *out_diagnostic, mln_map map);\n"
             )
 
+    def test_leaves_out_native_only_declarations_and_what_they_name(self):
+        api = parse("""typedef enum kept_mode { KEPT_A = 0 } kept_mode;
+typedef struct kept_info { unsigned size; kept_mode mode; } kept_info;
+mln_status kept_operation(const kept_info *info, mln_diagnostic *out_diagnostic);
+typedef enum BIND("native_only=true") native_mode { NATIVE_A = 0 } native_mode;
+typedef unsigned native_flags BIND("native_only=true");
+typedef struct native_info { unsigned size; native_mode mode; } native_info
+  BIND("native_only=true");
+typedef struct native_opaque native_opaque BIND("native_only=true");
+typedef unsigned long long native_token
+  BIND("native_only=true;kind=handle;release=native_release");
+void native_release(native_token token) BIND("native_only=true");
+mln_status native_operation(
+  native_token token, const native_info *info, mln_diagnostic *out_diagnostic
+) BIND("native_only=true");
+""")
+        declared = {
+            item.name
+            for kind in (api.functions, api.records, api.enums, api.typedefs)
+            for item in kind
+        }
+        self.assertGreaterEqual(declared, {"kept_operation", "kept_info", "kept_mode"})
+        self.assertFalse({name for name in declared if name.startswith("native_")})
+        validate(api)
+
+    def test_rejects_a_declaration_that_refers_to_a_native_only_one(self):
+        with self.assertRaisesRegex(
+            ModelError, "kept_operation: refers to native_only native_info"
+        ):
+            parse("""typedef struct native_info { unsigned size; } native_info
+  BIND("native_only=true");
+mln_status kept_operation(const native_info *info, mln_diagnostic *out_diagnostic);
+""")
+
 
 if __name__ == "__main__":
     unittest.main()

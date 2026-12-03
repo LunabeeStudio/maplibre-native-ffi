@@ -106,6 +106,8 @@ def encode(values, value, source):
             if value.length and value.length.isdigit()
             else f"arena.array({materialized})"
         )
+    if value.kind == "handle" and value.nullable:
+        return f"{source}.map {{ $0.nativeValue() }} ?? 0"
     return (
         source
         if value.kind == "scalar"
