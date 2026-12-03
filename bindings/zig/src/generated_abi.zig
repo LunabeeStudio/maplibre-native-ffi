@@ -5,21 +5,16 @@
 //! function would read each later argument from the wrong register. On
 //! LoongArch, call.zig calls these wrappers, which pass the struct as the u64
 //! that holds it.
+//!
+//! Zig also loses the second member of a two-member struct whose second
+//! member is wider than its first, such as {u32, u64} or {f32, f64}. No
+//! wrapper covers that case, so the generator rejects a function that takes
+//! such a struct.
 const std = @import("std");
 const c = @import("c.zig").raw;
 
 pub fn mln_camera_for_tile(a0: Param(c.mln_camera_for_tile, 0), a1: Param(c.mln_camera_for_tile, 1), a2: Param(c.mln_camera_for_tile, 2), a3: Param(c.mln_camera_for_tile, 3)) callconv(.c) Return(c.mln_camera_for_tile) {
     const function = @extern(*const fn (Param(c.mln_camera_for_tile, 0), u64, Param(c.mln_camera_for_tile, 2), Param(c.mln_camera_for_tile, 3)) callconv(.c) Return(c.mln_camera_for_tile), .{ .name = "mln_camera_for_tile" });
-    return function(a0, word(a1), a2, a3);
-}
-
-pub fn mln_map_resize(a0: Param(c.mln_map_resize, 0), a1: Param(c.mln_map_resize, 1), a2: Param(c.mln_map_resize, 2), a3: Param(c.mln_map_resize, 3)) callconv(.c) Return(c.mln_map_resize) {
-    const function = @extern(*const fn (Param(c.mln_map_resize, 0), u64, Param(c.mln_map_resize, 2), Param(c.mln_map_resize, 3)) callconv(.c) Return(c.mln_map_resize), .{ .name = "mln_map_resize" });
-    return function(a0, word(a1), a2, a3);
-}
-
-pub fn mln_render_session_resize(a0: Param(c.mln_render_session_resize, 0), a1: Param(c.mln_render_session_resize, 1), a2: Param(c.mln_render_session_resize, 2), a3: Param(c.mln_render_session_resize, 3)) callconv(.c) Return(c.mln_render_session_resize) {
-    const function = @extern(*const fn (Param(c.mln_render_session_resize, 0), u64, Param(c.mln_render_session_resize, 2), Param(c.mln_render_session_resize, 3)) callconv(.c) Return(c.mln_render_session_resize), .{ .name = "mln_render_session_resize" });
     return function(a0, word(a1), a2, a3);
 }
 

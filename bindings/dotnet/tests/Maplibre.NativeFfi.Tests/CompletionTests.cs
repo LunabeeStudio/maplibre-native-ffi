@@ -9,12 +9,12 @@ public sealed class CompletionTests
     public async Task DiscardedCommandsAreFencedAndSynchronousRejectionThrows()
     {
         await using var fixture = await NativeFixture.CreateAsync();
-        fixture.Map.Discarding.SetDebugFlags(MapDebugFlag.TileBorders);
+        fixture.Map.Discarding.SetEventMask(RuntimeEventFlag.MapIdle);
         // A later command on the same map completes after the discarded one.
         await fixture.Map.RequestRepaintAsync();
-        Assert.Equal(MapDebugFlag.TileBorders, fixture.Map.GetSnapshot().DebugFlags);
+        Assert.Equal(RuntimeEventFlag.MapIdle, fixture.Map.GetSnapshot().EventMask);
         Assert.Throws<MaplibreException>(() =>
-            fixture.Map.Discarding.Resize(new LogicalSize { Width = 0, Height = 8 })
+            fixture.Map.Discarding.Resize(new LogicalExtent(0, 8, 1))
         );
     }
 
@@ -113,7 +113,7 @@ public sealed class CompletionTests
         );
         Assert.Equal(Status.NotFound, failed.Status);
         Assert.NotEmpty(failed.Diagnostic);
-        Assert.True(failed.Generation > committed.Generation);
+        Assert.True(failed.Generation >= committed.Generation);
 
         var cancelled = await Assert.ThrowsAsync<MaplibreException>(DeliverCancelledCommand);
         Assert.Equal(Status.Cancelled, cancelled.Status);

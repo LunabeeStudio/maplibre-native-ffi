@@ -11,36 +11,10 @@ import {
 } from "./internal/native_registrations.ts";
 
 /**
- * How a gesture's zoom, bearing, or pitch keeps changing after release.
- *
- * See `mln_anchored_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-export interface AnchoredMomentum {
-  /**
-   * How fast the value changed at release: zoom levels per second for zoom, and
-   * degrees per second for bearing and pitch. The part moves only when this is
-   * set.
-   */
-  velocity?: number;
-  /**
-   * The screen point that the change keeps in place. Without one, the change
-   * keeps the center of the view in place.
-   */
-  anchor?: ScreenPoint;
-  decay?: MomentumDecay;
-  /**
-   * Where the part settles. Without this, it stays where the gesture and its
-   * glide leave it.
-   */
-  snap?: MomentumSnap;
-}
-
-/**
- * The Android hardware buffer of an acquired frame.
+ * The Android hardware buffer of an exported ring's acquired frame.
  *
  * See `mln_android_hardware_buffer_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 export interface AndroidHardwareBufferFrame {
   readonly width: number;
@@ -57,80 +31,26 @@ export interface AndroidHardwareBufferFrame {
 }
 
 /**
- * A ring of Android hardware buffers that the library allocates, for
- * `MapHandle.attachAndroidHardwareBufferRing()`.
+ * An Android window to present to.
  *
- * Each buffer has the map's size in pixels, `logical_size` times the map's
- * scale factor, and the format AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM. Its usage
- * is AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT,
- * AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, and the bits of `usage`.
+ * The session takes its own reference to the window, so you can release yours
+ * once the call returns. When the platform destroys the window, such as in
+ * `SurfaceHolder.Callback.surfaceDestroyed`, release the target with
+ * `RenderSessionHandle.releaseTarget()`, or give the session another window
+ * with `RenderSessionHandle.setTarget()`, without waiting for that to complete.
+ * A frame to the destroyed window finishes with `RenderResult.targetNotReady`,
+ * or with `RenderResult.rendered` if the window went away while the frame was
+ * presenting.
  *
- * See `mln_android_hardware_buffer_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * See `mln_android_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface AndroidHardwareBufferRingDescriptor {
+export interface AndroidWindowTarget {
   logicalSize: LogicalSize;
   /**
-   * How many buffers the ring has, from 1 to 8.
+   * Your `ANativeWindow*`.
    */
-  bufferCount: number;
-  /**
-   * More `AHARDWAREBUFFER_USAGE_*` bits that your reads need, such as
-   * AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, or zero.
-   */
-  usage?: bigint;
-}
-
-/**
- * An Android window to present to, for `MapHandle.attachAndroidSurface()`.
- *
- * Name the window by `window`, or by `jni_env` and `surface`. The session takes
- * its own reference to the window, so you can release yours once the call
- * returns.
- *
- * See `mln_android_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
- */
-export interface AndroidSurfaceDescriptor {
-  logicalSize: LogicalSize;
-  /**
-   * Your `ANativeWindow*`, or null to name the window by `surface`.
-   */
-  window?: bigint;
-  /**
-   * The calling thread's `JNIEnv*`, with `surface`.
-   */
-  jniEnv?: bigint;
-  /**
-   * An `android.view.Surface`, with `jni_env`.
-   */
-  surface?: bigint;
-}
-
-/**
- * A new Android window for `RenderSessionHandle.setAndroidSurfaceTarget()`.
- *
- * Name the window by `window`, or by `jni_env` and `surface`. The session takes
- * its own reference to the window, so you can release yours once the call
- * returns.
- *
- * See `mln_android_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
- */
-export interface AndroidSurfaceReplacement {
-  logicalSize: LogicalSize;
-  /**
-   * Your `ANativeWindow*`, or null to name the window by `surface`.
-   */
-  window?: bigint;
-  /**
-   * The calling thread's `JNIEnv*`, with `surface`.
-   */
-  jniEnv?: bigint;
-  /**
-   * An `android.view.Surface`, with `jni_env`.
-   */
-  surface?: bigint;
+  window: bigint;
 }
 
 /**
@@ -150,6 +70,13 @@ export interface AnimationOptions {
    * The zoom level at the peak of a fly animation.
    */
   minZoom?: number;
+  /**
+   * The longest a fly animation may take. A fly animation whose duration, set
+   * or derived from `velocity`, is longer moves the camera at once instead, and
+   * so does one too slow for the library to time, without this field. Other
+   * animations ignore it.
+   */
+  maxDurationMs?: number;
   easing?: UnitBezier;
   /**
    * An ID that `MapHandle.cancelCameraTransitionsWithId()` cancels the change
@@ -203,8 +130,9 @@ export const CacheDatabaseOperation = {
    */
   clear: 1,
   /**
-   * Keeps the ambient cache's resources, but makes maps check each one with the
-   * server before they use it again. Offline regions keep their resources as
+   * Keeps the ambient cache's resources, but makes them stale: maps check each
+   * one with the server when they next use it, and show it meanwhile unless the
+   * server requires checking it first. Offline regions keep their resources as
    * they are.
    */
   invalidate: 2,
@@ -321,6 +249,29 @@ export type CameraChangeMode =
   | (number & {});
 
 /**
+ * A part of the camera that a gesture moves, as `GestureOptions` names it.
+ *
+ * A part that a limit holds, such as the zoom at its maximum, still reports
+ * that the gesture moves it. A zoom, a rotation, or a tilt about a screen point
+ * also moves the center to keep the point in place, but reports only its own
+ * part.
+ *
+ * See `mln_camera_change_part_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
+ */
+export const CameraChangePartFlag = {
+  /**
+   * The center moves with the map's content, as a drag moves it.
+   */
+  pan: 1,
+  zoom: 2,
+  bearing: 4,
+  pitch: 8,
+} as const;
+/** A bitwise OR of CameraChangePartFlag flags. */
+export type CameraChangePartFlag = number;
+
+/**
  * What moved the camera.
  *
  * See `mln_camera_change_source` in the
@@ -333,11 +284,11 @@ export const CameraChangeSource = {
    */
   command: 0,
   /**
-   * A camera command with a gesture phase.
+   * A gesture that a gesture recognizer recognized.
    */
   gesture: 1,
   /**
-   * The momentum and bearing snap that a gesture's end started.
+   * The glide and snap after a gesture recognizer's gesture.
    */
   momentum: 2,
 } as const;
@@ -347,7 +298,7 @@ export type CameraChangeSource =
   | (number & {});
 
 /**
- * A change to the camera from where it is now, for gestures.
+ * A change to the camera from where it is now.
  *
  * See `mln_camera_delta` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -375,43 +326,53 @@ export interface CameraDelta {
    * duration.
    */
   anchor?: ScreenPoint;
-  /**
-   * How the gesture keeps moving after this delta. Only a delta in the
-   * `GesturePhase.end` phase carries it.
-   */
-  momentum?: GestureMomentum;
   animation?: AnimationOptions;
-  gesturePhase?: GesturePhase;
 }
 
 /**
  * Options for finding the camera that fits an area.
+ *
+ * The area fits inside the view inset by the camera's padding and by `margin`.
+ * Together, the left and right insets must add up to less than the map's width,
+ * and the top and bottom to less than its height.
  *
  * See `mln_camera_fit_options` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
 export interface CameraFitOptions {
   /**
-   * Space to leave between the area and each edge of the map. The left and
-   * right insets must add up to less than the map's width, and the top and
-   * bottom to less than its height.
+   * Space to leave between the area and each edge of the padded view, 0 by
+   * default. An uneven margin moves the area off the camera's center.
+   */
+  margin?: EdgeInsets;
+  /**
+   * The camera's padding. Without it, the camera keeps the padding that the
+   * map's camera animations head for, or else the map's padding.
    */
   padding?: EdgeInsets;
   /**
-   * The rotation from north, in degrees.
+   * The rotation from north, in degrees. Without it, the map's.
    */
   bearing?: number;
   /**
-   * The tilt toward the horizon, in degrees.
+   * The tilt toward the horizon, in degrees. Without it, the map's.
    */
   pitch?: number;
+  /**
+   * The highest zoom that the fit may choose, as for an area too small to fill
+   * the view. Without it, the map's maximum zoom.
+   */
+  maxZoom?: number;
 }
 
 /**
  * A camera change that fits an area, for `MapHandle.fitCameraToLatLngBounds()`
  * and the other fit commands.
  *
- * A jump uses only the end handler of `animation`, as in `CameraUpdate`.
+ * Animations of the padding, bearing, and pitch that `fit` doesn't set keep
+ * running, unless the change's center stops them, as
+ * `CameraTransitionOutcome.replaced` describes. A jump uses only the end
+ * handler of `animation`, as in `CameraUpdate`.
  *
  * See `mln_camera_fit_update` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -486,12 +447,6 @@ export interface CameraTransitionEnd {
    * the camera, or 0 when the map closed first.
    */
   readonly generation: bigint;
-  /**
-   * How fast a gesture's momentum still moved when it was cancelled, which the
-   * next gesture can add to its own release velocities. Zero for every other
-   * end.
-   */
-  readonly velocity: CameraVelocity;
 }
 
 /**
@@ -524,11 +479,10 @@ export const CameraTransitionOutcome = {
   completed: 0,
   /**
    * `MapHandle.cancelCameraTransitions()`,
-   * `MapHandle.cancelCameraTransitionsWithId()`, a gesture's
-   * `GesturePhase.begin` or `GesturePhase.cancel`,
-   * `MapHandle.setFreeCameraOptions()`, or a resize that moved the camera back
-   * inside its bounds stopped the change. A command that fails before it moves
-   * the camera also reports this.
+   * `MapHandle.cancelCameraTransitionsWithId()`, a gesture that a gesture
+   * recognizer begins or cancels, `MapHandle.setFreeCameraOptions()`, or a
+   * resize that moved the camera back inside its bounds stopped the change. A
+   * command that fails before it moves the camera also reports this.
    */
   cancelled: 1,
   /**
@@ -564,7 +518,6 @@ export interface CameraUpdate {
   mode?: CameraUpdateMode;
   camera?: CameraOptions;
   animation?: AnimationOptions;
-  gesturePhase?: GesturePhase;
 }
 
 /**
@@ -593,32 +546,6 @@ export type CameraUpdateMode =
   | (number & {});
 
 /**
- * How fast each part of a camera change moves.
- *
- * See `mln_camera_velocity` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-export interface CameraVelocity {
-  /**
-   * How fast the map's content moves on the screen, in logical pixels per
-   * second.
-   */
-  readonly pan: ScreenPoint;
-  /**
-   * In zoom levels per second.
-   */
-  readonly zoom: number;
-  /**
-   * In degrees per second.
-   */
-  readonly bearing: number;
-  /**
-   * In degrees per second.
-   */
-  readonly pitch: number;
-}
-
-/**
  * A tile's zoom level `z`, column `x`, and row `y`, with row 0 at the north.
  *
  * See `mln_canonical_tile_id` in the
@@ -629,6 +556,28 @@ export interface CanonicalTileId {
   x: number;
   y: number;
 }
+
+/**
+ * How a graphics API's clip space holds depth.
+ *
+ * See `mln_clip_depth_range` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export const ClipDepthRange = {
+  /**
+   * Clip z runs from 0 to w, as in Metal, Vulkan, WebGPU, Direct3D, and OpenGL
+   * with `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)`.
+   */
+  zeroToOne: 1,
+  /**
+   * Clip z runs from -w to w, as in OpenGL by default.
+   */
+  negativeOneToOne: 2,
+} as const;
+/** One of the ClipDepthRange values, or a value this binding does not know. */
+export type ClipDepthRange =
+  | (typeof ClipDepthRange)[keyof typeof ClipDepthRange]
+  | (number & {});
 
 /**
  * How the map keeps the camera within the world or within its bounds.
@@ -701,6 +650,58 @@ export interface CustomGeometrySourceOptions {
 }
 
 /**
+ * The callbacks of a custom layer, which draws with your own GPU commands in
+ * the map's frame.
+ *
+ * Nor does a browser WebGPU session yet: the library's WebGPU (wgpu) exposes no
+ * command encoder or render pass to hand you. Leave unset the callbacks that
+ * you don't need.
+ *
+ * Runs on the thread that runs the session's graphics work: a library thread,
+ * or yours with `RenderDriverKind.callerGraphicsThread`. It can't call the
+ * library.
+ *
+ * It can't call the library.
+ *
+ * See `mln_custom_layer_host` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+export type CustomLayerHost = NativeRegistration<"CustomLayerHost">;
+export const CustomLayerHost = {
+  /**
+   * Creates a native registration from a native function pointer for
+   * each callback, and an optional context and release. The binding
+   * copies them into the C descriptor unchanged. The first call that
+   * carries the registration consumes it: native code releases the
+   * context of a call that it accepts, and the binding releases it for
+   * any other call. A later call throws a `MaplibreError` with the
+   * invalid-state status.
+   */
+  native(
+    fields: NativeCustomLayerHostFields,
+  ): NativeRegistration<"CustomLayerHost"> {
+    return nativeRegistration("CustomLayerHost", {
+      prerender: fields.prerender,
+      render: fields.render,
+      deinitialize: fields.deinitialize,
+      contextLost: fields.contextLost,
+      userData: fields.userData ?? 0n,
+      releaseUserData: fields.releaseUserData ?? 0n,
+    });
+  },
+};
+
+/** The fields of a native {@link CustomLayerHost}, as native addresses. */
+export interface NativeCustomLayerHostFields {
+  readonly prerender: bigint;
+  readonly render: bigint;
+  readonly deinitialize: bigint;
+  readonly contextLost: bigint;
+  readonly userData?: bigint;
+  readonly releaseUserData?: bigint;
+}
+
+/**
  * The callbacks and options of a custom vector source.
  *
  * Zoom levels are whole numbers from 0 to 32.
@@ -724,10 +725,205 @@ export interface CustomVectorSourceOptions {
 }
 
 /**
+ * A D3D12 texture of a borrowed ring.
+ *
+ * See `mln_d3d12_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface D3d12BorrowedTexture {
+  /**
+   * Your `ID3D12Resource`.
+   */
+  resource: bigint;
+}
+
+/**
+ * A ring of your D3D12 textures to render into, on the D3D12 device that you
+ * attach on.
+ *
+ * `physical_width` and `physical_height` give the textures' size in pixels,
+ * which is usually `logical_size` times the map's scale factor. Each texture
+ * must be a 2D resource of the device with that size, one mip level, one array
+ * slice, one sample, `D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET`, and one typed
+ * color format that the device renders into, such as DXGI_FORMAT_R8G8B8A8_UNORM
+ * or DXGI_FORMAT_B8G8R8A8_UNORM. The ring holds up to `TEXTURE_RING_MAX_DEPTH`
+ * distinct textures, and references each.
+ *
+ * Each texture is in `state` when the session has it, and each frame leaves it
+ * there.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, renders the map's
+ * depth and stencil into it, stores them, and leaves it in `depth_state`. They
+ * must have the size of `textures`, one format of
+ * `GpuDeviceCapabilities.depthStencilFormats` (DXGI_FORMAT_D24_UNORM_S8_UINT or
+ * DXGI_FORMAT_D32_FLOAT_S8X24_UINT), one sample, and
+ * `D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL`.
+ *
+ * See `mln_d3d12_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface D3d12BorrowedTexturesTarget {
+  logicalSize: LogicalSize;
+  physicalWidth: number;
+  physicalHeight: number;
+  textures: readonly D3d12BorrowedTexture[];
+  /**
+   * The textures' `D3D12_RESOURCE_STATES`.
+   */
+  state?: number;
+  depthTextures?: readonly D3d12BorrowedTexture[];
+  /**
+   * The depth textures' `D3D12_RESOURCE_STATES`.
+   */
+  depthState?: number;
+}
+
+/**
+ * What shows a D3D12 composition swap chain.
+ *
+ * See `mln_d3d12_composition_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export const D3d12CompositionKind = {
+  /**
+   * An `IDCompositionVisual`, whose content the session sets to its swap chain.
+   */
+  visual: 1,
+  /**
+   * A XAML `SwapChainPanel`'s `ISwapChainPanelNative`, of WinUI or UWP, whose
+   * swap chain the session sets.
+   */
+  swapChainPanel: 2,
+} as const;
+/** One of the D3d12CompositionKind values, or a value this binding does not know. */
+export type D3d12CompositionKind =
+  | (typeof D3d12CompositionKind)[keyof typeof D3d12CompositionKind]
+  | (number & {});
+
+/**
+ * A composition swap chain to present to, which your DirectComposition visual
+ * or XAML `SwapChainPanel` shows.
+ *
+ * The session renders on D3D12: on the D3D12 device that you attach on, or on
+ * one that it makes without a device. It makes a flip-model swap chain for
+ * composition of `logical_size` at the map's scale factor, with premultiplied
+ * alpha, and sets it as the visual's content or the panel's swap chain. Commit
+ * your DirectComposition device once the attach completes. A panel takes its
+ * swap chain only on its UI thread: attach it there with
+ * `RenderDriverKind.callerGraphicsThread`, and service the session there. Scale
+ * the visual or the panel to show the swap chain at the display's scale. The
+ * session references `object` until a replacement or release of the target
+ * completes, or the session ends.
+ *
+ * See `mln_d3d12_composition_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface D3d12CompositionTarget {
+  logicalSize: LogicalSize;
+  kind: D3d12CompositionKind;
+  /**
+   * Your `IDCompositionVisual*` or `ISwapChainPanelNative*`.
+   */
+  object: bigint;
+}
+
+/**
+ * Your D3D12 device and direct command queue, for
+ * `GpuDeviceHandle.wrapD3d12()`.
+ *
+ * See `mln_d3d12_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface D3d12DeviceDescriptor {
+  /**
+   * Your `ID3D12Device`.
+   */
+  device: bigint;
+  /**
+   * Your `ID3D12CommandQueue` of `D3D12_COMMAND_LIST_TYPE_DIRECT` on `device`,
+   * which sessions on the device submit to. Submit your reads of a borrowed
+   * ring's textures to it for `GpuSyncKind.queueOrder`.
+   */
+  commandQueue: bigint;
+}
+
+/**
+ * The D3D12 texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for
+ * `MetalTextureFrame`. Otherwise they are zero.
+ *
+ * See `mln_d3d12_texture_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ */
+export interface D3d12TextureFrame {
+  readonly width: number;
+  readonly height: number;
+  readonly scaleFactor: number;
+  /**
+   * The texture's index in the descriptor's `textures`, or in the ring.
+   */
+  readonly slot: number;
+  /**
+   * The `ID3D12Resource`.
+   */
+  readonly resource: bigint;
+  /**
+   * The resource's `ID3D12Device`.
+   */
+  readonly device: bigint;
+  /**
+   * The resource's `DXGI_FORMAT`.
+   */
+  readonly format: number;
+  /**
+   * The `D3D12_RESOURCE_STATES` that the frame left the resource in.
+   */
+  readonly state: number;
+  /**
+   * The `ID3D12Resource` that holds the frame's depth and stencil.
+   */
+  readonly depthResource: bigint;
+  /**
+   * The depth resource's `DXGI_FORMAT`.
+   */
+  readonly depthFormat: number;
+  /**
+   * The `D3D12_RESOURCE_STATES` that the frame left the depth resource in.
+   */
+  readonly depthState: number;
+}
+
+/**
+ * A format of depth and stencil textures, as a bit in a set.
+ *
+ * See `mln_depth_stencil_format_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export const DepthStencilFormatFlag = {
+  /**
+   * 24-bit normalized depth and 8-bit stencil: VK_FORMAT_D24_UNORM_S8_UINT,
+   * MTLPixelFormatDepth24Unorm_Stencil8, GL_DEPTH24_STENCIL8, or
+   * WGPUTextureFormat_Depth24PlusStencil8 (`depth24plus-stencil8`).
+   */
+  depth24Stencil8: 1,
+  /**
+   * 32-bit float depth and 8-bit stencil: VK_FORMAT_D32_SFLOAT_S8_UINT,
+   * MTLPixelFormatDepth32Float_Stencil8, GL_DEPTH32F_STENCIL8, or
+   * WGPUTextureFormat_Depth32FloatStencil8 (`depth32float-stencil8`).
+   */
+  depth32FloatStencil8: 2,
+} as const;
+/** A bitwise OR of DepthStencilFormatFlag flags. */
+export type DepthStencilFormatFlag = number;
+
+/**
  * A DRM format and modifier that you can import.
  *
  * See `mln_dma_buf_format` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface DmaBufFormat {
   /**
@@ -741,10 +937,10 @@ export interface DmaBufFormat {
 }
 
 /**
- * The dmabuf of an acquired frame.
+ * The dmabuf of an exported ring's acquired frame.
  *
  * See `mln_dma_buf_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 export interface DmaBufFrame {
   readonly width: number;
@@ -768,7 +964,7 @@ export interface DmaBufFrame {
  * Where one plane of a dmabuf keeps its data.
  *
  * See `mln_dma_buf_plane` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 export interface DmaBufPlane {
   /**
@@ -787,36 +983,10 @@ export interface DmaBufPlane {
 }
 
 /**
- * A ring of dmabufs that the library allocates, for
- * `MapHandle.attachDmaBufRing()`.
- *
- * Each buffer has the map's size in pixels and a format and modifier from
- * `formats`. The library renders only DRM_FORMAT_ABGR8888 and
- * DRM_FORMAT_ARGB8888. A modifier can give a buffer more planes than its format
- * has, such as a plane of compression metadata, and the library takes any such
- * modifier that its GPU can render into and share.
- *
- * See `mln_dma_buf_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
- */
-export interface DmaBufRingDescriptor {
-  logicalSize: LogicalSize;
-  /**
-   * How many buffers the ring has, from 1 to 8.
-   */
-  bufferCount: number;
-  /**
-   * The formats and modifiers that your reader imports, most preferred first,
-   * such as those that eglQueryDmaBufModifiersEXT() reports.
-   */
-  formats: readonly DmaBufFormat[];
-}
-
-/**
- * The DXGI shared texture of an acquired frame.
+ * The DXGI shared texture of an exported ring's acquired frame.
  *
  * See `mln_dxgi_shared_texture_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 export interface DxgiSharedTextureFrame {
   readonly width: number;
@@ -837,25 +1007,6 @@ export interface DxgiSharedTextureFrame {
 }
 
 /**
- * A ring of DXGI shared textures that the library allocates, for
- * `MapHandle.attachDxgiSharedTextureRing()`.
- *
- * Each texture is a D3D11 2D texture with the map's size in pixels and the
- * format DXGI_FORMAT_B8G8R8A8_UNORM. It binds as a shader resource and a render
- * target, and is shared through an NT handle.
- *
- * See `mln_dxgi_shared_texture_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
- */
-export interface DxgiSharedTextureRingDescriptor {
-  logicalSize: LogicalSize;
-  /**
-   * How many textures the ring has, from 1 to 8.
-   */
-  textureCount: number;
-}
-
-/**
  * Distances in logical pixels from each edge of the map.
  *
  * See `mln_edge_insets` in the
@@ -869,32 +1020,118 @@ export interface EdgeInsets {
 }
 
 /**
- * The EGL objects that a render session makes its OpenGL context from.
+ * Your EGL context, which each session's context shares objects with.
+ *
+ * Each session makes its context on `display` with `config` and the client API
+ * and version of `share_context`.
  *
  * See `mln_egl_context_descriptor` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface EglContextDescriptor {
   /**
-   * An `EGLDisplay`.
+   * An `EGLDisplay`, which you initialized.
    */
   display: bigint;
   /**
-   * An `EGLConfig`.
+   * The `EGLConfig` of `share_context`.
    */
   config: bigint;
   /**
-   * Your `EGLContext`, for a shared context.
+   * Your `EGLContext`.
    */
-  shareContext?: bigint;
-  /**
-   * The API of a dedicated context. A shared context uses the API of yours.
-   */
-  clientApi?: OpenGlClientApi;
+  shareContext: bigint;
   /**
    * Your `eglGetProcAddress`, or null to use the system's.
    */
   getProcAddress?: bigint;
+}
+
+/**
+ * A ring of textures that the session allocates on its device and shares with
+ * you, in one of the ways that you can import.
+ *
+ * Each texture has the size in pixels of `logical_size` at the map's scale
+ * factor. `RenderSessionHandle.resize()` gives the ring textures of the new
+ * size, and a frame that you hold keeps its texture of the old size until you
+ * release or discard it.
+ *
+ * The ring shares its textures in the first kind of `export_kinds` that the
+ * device exports, in this order, and `RenderSessionCapabilities.exportKind`
+ * reports it:
+ *
+ * - `GpuExportKind.ioSurface`: IOSurfaces of the pixel format
+ *   kCVPixelFormatType_32BGRA, which Metal names MTLPixelFormatBGRA8Unorm. Get
+ *   each frame's surface with `AcquiredFrameHandle.withIoSurface()`.
+ * - `GpuExportKind.androidHardwareBuffer`: hardware buffers of the format
+ *   AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, with the usage
+ *   AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT,
+ *   AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, and the bits of
+ *   `android_hardware_buffer_usage`. Get each frame's buffer with
+ *   `AcquiredFrameHandle.withAndroidHardwareBuffer()`.
+ * - `GpuExportKind.dxgiSharedHandle`: textures of the format
+ *   DXGI_FORMAT_B8G8R8A8_UNORM on the device's GPU, which bind as shader
+ *   resources and render targets: D3D11 textures on a Vulkan device, and
+ *   committed D3D12 resources in a shared heap on a D3D12 device, which each
+ *   frame leaves in D3D12_RESOURCE_STATE_COMMON. Open them on a D3D11 or D3D12
+ *   device of the same adapter, which you pick with
+ *   `GpuDeviceOptions.adapterLuid`. Get each frame's texture with
+ *   `AcquiredFrameHandle.withDxgiSharedTexture()`, and on a D3D12 device its
+ *   resource with `AcquiredFrameHandle.withD3d12Texture()`.
+ * - `GpuExportKind.dmaBuf`: dmabufs of a format and modifier from
+ *   `dma_buf_formats`. Get each frame's buffer with
+ *   `AcquiredFrameHandle.withDmaBuf()`.
+ * - `GpuExportKind.opaqueFd`: the memory of Vulkan images, which only a Vulkan
+ *   device or an OpenGL context with GL_EXT_memory_object_fd on the same GPU
+ *   and driver imports. To pick the GPU, create the device with
+ *   `GpuDeviceOptions.adapterUuid` set to your context's GL_DEVICE_UUID_EXT.
+ *   Get each frame's memory with `AcquiredFrameHandle.withOpaqueFd()`.
+ *
+ * `GpuDeviceCapabilities.exportKinds` reports the kinds that a device exports.
+ * Attach with `RenderDriverKind.coreWorker`. Without a device, the session
+ * renders on the first of the platform's backends whose device exports one of
+ * `export_kinds`.
+ *
+ * Each frame hands over with `GpuSyncKind.cpuComplete` or with the sync kind
+ * that crosses APIs on its platform: `GpuSyncKind.metalSharedEvent` for an
+ * IOSurface, `GpuSyncKind.d3d12Fence` for a DXGI shared texture, and
+ * `GpuSyncKind.syncFd` for the others, where the device has them. For a reader
+ * that waits on neither, such as a Wayland compositor without explicit
+ * synchronization or Flutter's `copyPixelBuffer`, leave them out of
+ * `RenderSessionAttachOptions.producerSyncKinds`, so that each frame finishes
+ * before you acquire it, and release each frame only once the reader is done
+ * with its texture. Give the ring 3 textures, so the session can render while
+ * you hold two frames.
+ *
+ * See `mln_exported_ring_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface ExportedRingTarget {
+  logicalSize: LogicalSize;
+  /**
+   * How many textures the ring has, from 1 to `TEXTURE_RING_MAX_DEPTH`.
+   */
+  textureCount: number;
+  /**
+   * The ways of sharing a texture that you can import.
+   */
+  exportKinds: GpuExportKindFlag;
+  /**
+   * The dmabuf formats and modifiers that you import, most preferred first,
+   * such as those that eglQueryDmaBufModifiersEXT() reports. A ring exports
+   * dmabufs only of one of them. The library renders only DRM_FORMAT_ABGR8888
+   * and DRM_FORMAT_ARGB8888. A modifier can give a buffer more planes than its
+   * format has, such as a plane of compression metadata, and the library takes
+   * any such modifier that its GPU can render into and share. The library takes
+   * no implicit modifier: it skips DRM_FORMAT_MOD_INVALID, so a list of only
+   * that one gets no dmabuf.
+   */
+  dmaBufFormats?: readonly DmaBufFormat[];
+  /**
+   * More `AHARDWAREBUFFER_USAGE_*` bits that your reads of a hardware buffer
+   * need, such as AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, or zero.
+   */
+  androidHardwareBufferUsage?: bigint;
 }
 
 /**
@@ -977,18 +1214,95 @@ export const FrameDemandFlag = {
 export type FrameDemandFlag = number;
 
 /**
- * Options for creating a frame pacer.
+ * Options for `RenderSessionHandle.setFramePacing()`.
  *
- * See `mln_frame_pacer_options` in the
+ * See `mln_frame_pacing_options` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
  */
-export interface FramePacerOptions {
+export interface FramePacingOptions {
   /**
-   * The most frames per second that the pacer demands, greater than zero. The
-   * pacer skips display refreshes to stay within it. By default, it can demand
-   * frames at every refresh.
+   * The most frames per second that the library demands, greater than zero. It
+   * skips display refreshes to stay within it. By default, it can demand a
+   * frame at every refresh.
    */
   maximumFramesPerSecond?: number;
+  /**
+   * The `NSView*` on macOS, or the `UIView*` on iOS and tvOS, that shows the
+   * session's frames, to pace them to its window's display rather than the main
+   * one. On iOS and tvOS, set the pacing again when the scene moves to another
+   * screen, as `windowScene:didUpdateEffectiveGeometry:` reports.
+   */
+  view?: bigint;
+}
+
+/**
+ * Where a frame drew the map, and the depth that it wrote there.
+ *
+ * World coordinates are Web Mercator's. x runs from 0 at 180° west to 1 at 180°
+ * east, and on past both into the copies of the world beside the first. y runs
+ * from 0 at the north edge of the Mercator world, about 85.05° north, to 1 at
+ * its south edge. z is the altitude in meters above sea level, at the scale of
+ * the heights of the map's 3D layers, and the map draws its ground at 0.
+ *
+ * When the frame drew the map in a registered projection, such as `identity`, x
+ * and y are that projection's instead, and the world has no copies: (0, 0) is
+ * the top-left corner of the projection's tile 0/0/0, and (1, 1) its
+ * bottom-right corner. For `identity`, the tile spans -90° to 90° of longitude
+ * and of latitude.
+ *
+ * `matrix` takes a world point to the clip coordinates where the frame drew it,
+ * with the camera's padding, roll, field of view, and center altitude, and the
+ * map's viewport and projection mode. Clip y points up, as the map draws with
+ * OpenGL, Metal, and WebGPU. The map negates clip y with Vulkan, so negate it
+ * there too. At high zooms, single precision can't tell nearby world points
+ * apart: subtract an origin near your geometry from its coordinates in double
+ * precision, and fold the origin into the matrix, before you convert to float.
+ *
+ * Clip z follows `clip_depth_range`, the convention of the device's graphics
+ * API. With the API's default depth range of 0 to 1, a fragment that you draw
+ * through `matrix` gets the depth that the map's 3D layers, such as fill
+ * extrusions, wrote at the same place: 0 at `near_distance` from the camera, up
+ * to `far_depth` at `far_distance`. Depth-tested against the frame's depth,
+ * your fragments hide behind the map's 3D layers where those stand in front of
+ * them.
+ *
+ * The frame's depth starts at 1. The map's 3D layers write the depth of each of
+ * their fragments. A 2D layer below every 3D layer of the style that draws
+ * opaque fragments, such as an opaque fill, writes one depth over all of them,
+ * wherever they are: the higher the layer, the lower its depth, and every one
+ * between `far_depth` and 1. Backgrounds, translucent fragments, and the 2D
+ * layers above a 3D layer, such as labels, write no depth. So what you draw
+ * through `matrix`, even on the ground, lies in front of every 2D layer.
+ *
+ * While `globe` is true, the frame drew the map onto a globe, and its 2D layers
+ * wrote no depth. `matrix` then is the map's Mercator one, which doesn't place
+ * points on the globe.
+ *
+ * See `mln_frame_projection` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export interface FrameProjection {
+  readonly matrix: Mat4;
+  readonly clipDepthRange: ClipDepthRange;
+  /**
+   * The distance from the camera to the plane where the depth that you get
+   * through `matrix` is 0, along the camera's view. Like `far_distance`, it is
+   * in pixels of the map at the camera's zoom, where the world is 512 × 2^zoom
+   * pixels wide.
+   */
+  readonly nearDistance: number;
+  /**
+   * The distance to the plane where the depth is `far_depth`.
+   */
+  readonly farDistance: number;
+  /**
+   * The depth at `far_distance`, below 1.
+   */
+  readonly farDepth: number;
+  /**
+   * Whether the frame drew the map as a globe, alone or blending into Mercator.
+   */
+  readonly globe: boolean;
 }
 
 /**
@@ -1012,9 +1326,15 @@ export interface FreeCamera {
  */
 export interface FreeCameraOptions {
   /**
-   * The camera's position in Web Mercator units, where the world is 1 wide, (0,
-   * 0) is its northwest corner, and (1, 1) is its southeast corner. `z` is the
-   * altitude in the same units.
+   * The camera's position in the map's world, which is 1 wide: (0, 0) is its
+   * northwest corner and (1, 1) its southeast corner. `z` is the altitude in
+   * the same units.
+   *
+   * On a Mercator map these are Web Mercator units. When the map's style
+   * projection is a registered one, such as `identity`, they are that
+   * projection's, as a frame's world coordinates are: (0, 0) is the top-left
+   * corner of its tile 0/0/0, (1, 1) is its bottom-right corner, and `z` counts
+   * the projection's units as meters.
    */
   position?: Vec3;
   /**
@@ -1056,66 +1376,879 @@ export interface GeoJsonSourceOptions {
 }
 
 /**
- * How a gesture keeps moving the camera after the user lets go.
+ * The point that a gesture's zoom or rotation holds in place.
  *
- * A part moves only when its velocity is set, and each part slows on its own.
- * Every part defaults to `MomentumDecayModel.friction` with a half-life of 140
- * ms, and these other defaults:
- *
- * - Pan stops at 10 logical pixels per second, needs a release of at least 200,
- *   and counts a release faster than 10000 as 10000.
- * - Zoom stops at 0.01 levels per second and moves at most 2.5 levels. Its snap
- *   settles on the nearest whole level.
- * - Bearing stops at 1 degree per second and needs a release of at least 60.
- *   Its snap settles on north within 7 degrees.
- * - Pitch stops at 1 degree per second and needs a release of at least 5. Its
- *   snap settles flat within 7 degrees.
- *
- * See `mln_gesture_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * See `mln_gesture_anchor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
-export interface GestureMomentum {
-  pan?: PanMomentum;
-  zoom?: AnchoredMomentum;
-  bearing?: AnchoredMomentum;
-  pitch?: AnchoredMomentum;
+export const GestureAnchor = {
+  /**
+   * The gesture's focal point: pointer position, pinch midpoint, or press.
+   */
+  focalPoint: 0,
+  /**
+   * The camera's center, which the viewport's padding offsets.
+   */
+  cameraCenter: 1,
+} as const;
+/** One of the GestureAnchor values, or a value this binding does not know. */
+export type GestureAnchor =
+  | (typeof GestureAnchor)[keyof typeof GestureAnchor]
+  | (number & {});
+
+/**
+ * Camera-level rules for each part of the camera.
+ *
+ * See `mln_gesture_axes` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureAxes {
+  pan?: GesturePanOptions;
+  zoom?: GestureAxisOptions;
+  bearing?: GestureAxisOptions;
+  pitch?: GestureAxisOptions;
 }
 
 /**
- * Where a camera change falls in a gesture that the user makes.
+ * The part of the camera that a notch is on.
  *
- * `GesturePhase.begin` and `GesturePhase.update` mark a gesture in progress,
- * and `GesturePhase.end` and `GesturePhase.cancel` end it.
- *
- * See `mln_gesture_phase` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * See `mln_gesture_axis` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
-export const GesturePhase = {
+export const GestureAxis = {
+  zoom: 0,
+  bearing: 1,
+  pitch: 2,
+} as const;
+/** One of the GestureAxis values, or a value this binding does not know. */
+export type GestureAxis =
+  | (typeof GestureAxis)[keyof typeof GestureAxis]
+  | (number & {});
+
+/**
+ * How gestures move the zoom, the bearing, or the pitch.
+ *
+ * See `mln_gesture_axis_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureAxisOptions {
   /**
-   * The change isn't part of a gesture.
+   * Whether gestures move the part.
+   */
+  enabled?: boolean;
+  /**
+   * Whether a release glides on.
+   */
+  glides?: boolean;
+  momentum?: MomentumDecay;
+  /**
+   * Whether the part settles once its glide ends.
+   */
+  snaps?: boolean;
+  snap?: MomentumSnap;
+  /**
+   * Where the part reports notches while gestures, their glides, and their
+   * snaps move it, replacing the ones it had. Several notches at one value
+   * report one event, with the kind of the first in the list.
+   */
+  notches?: readonly GestureNotch[];
+}
+
+/**
+ * Per-gesture recognition and mapping rules.
+ *
+ * See `mln_gesture_behavior_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureBehaviorOptions {
+  drag?: GestureDragOptions;
+  pinch?: GesturePinchOptions;
+  tapDrag?: GestureTapDragOptions;
+  doubleTap?: GestureTapZoomOptions;
+  twoFingerTap?: GestureTapZoomOptions;
+  boxZoom?: GestureBoxZoomOptions;
+  deltas?: GestureDeltaOptions;
+}
+
+/**
+ * How a box-zoom drag zooms the camera.
+ *
+ * See `mln_gesture_box_zoom_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureBoxZoomOptions {
+  /**
+   * Whether box-zoom drags draw a box and zoom to it on release.
+   */
+  enabled?: boolean;
+  /**
+   * Ease duration in milliseconds; zero jumps immediately. Not negative.
+   */
+  durationMs?: number;
+}
+
+/**
+ * Camera movement from anything but a pointer, such as a wheel, a trackpad
+ * scroll, a dial, a crown, keys, buttons, or a pinch or a pan that the platform
+ * recognized, which the host converts into camera units. Zooms and turns hold
+ * `anchor` in place when `has_anchor` is true, or the padded camera center when
+ * false. A platform pinch that scales by `s` and turns its fingers `r` degrees
+ * clockwise is a zoom of log2(`s`) and a bearing of -`r` around its center.
+ *
+ * A continuous delta, such as a trackpad scroll or a platform pinch, applies at
+ * once. A discrete one, such as a wheel detent or a key press, eases, and a
+ * quick run of them merges into one ease that speeds up. During a pointer
+ * gesture they join it, and a pointer that goes down takes over from them. The
+ * recommended amounts are a third of a level per wheel detent, 1/300 of a level
+ * per pixel of trackpad scrolling, and, for keys, 100 logical pixels of pan, a
+ * level of zoom, 15 degrees of bearing, and 10 of pitch.
+ *
+ * See `mln_gesture_delta` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureDelta {
+  /**
+   * Whether `anchor` holds a screen point; false anchors at the padded camera
+   * center.
+   */
+  hasAnchor?: boolean;
+  anchor?: ScreenPoint;
+  discrete?: boolean;
+  /**
+   * How far the map's content moves on the screen, in logical pixels.
+   */
+  pan?: ScreenPoint;
+  /**
+   * Zoom levels to add.
+   */
+  zoom?: number;
+  /**
+   * Degrees to turn clockwise.
+   */
+  bearing?: number;
+  /**
+   * Degrees to tilt.
+   */
+  pitch?: number;
+}
+
+/**
+ * The platform ended the deltas under way, as when the fingers of a pinch or a
+ * pan it recognized lift. They glide on at `fling`, or without one at the speed
+ * their continuous deltas had over their last 100 ms, by the options' momentum.
+ * With no deltas under way, a fling starts and releases a gesture of its own,
+ * such as an Android Auto fling. Discrete deltas still easing finish their
+ * ease. During a pointer gesture it does nothing.
+ *
+ * See `mln_gesture_delta_end` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureDeltaEnd {
+  /**
+   * Whether `fling` holds the platform's speeds.
+   */
+  hasFling?: boolean;
+  fling?: GestureFling;
+}
+
+/**
+ * How discrete and continuous deltas ease and idle.
+ *
+ * See `mln_gesture_delta_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureDeltaOptions {
+  /**
+   * Ease duration for discrete deltas in milliseconds; zero applies the full
+   * delta immediately within the zoom range without stepping across frames.
+   */
+  stepDurationMs?: number;
+  /**
+   * Maximum zoom levels applied in one step for continuous deltas and eased
+   * discrete steps; not applied to immediate discrete deltas when
+   * `step_duration_ms` is zero. Finite and at least 1e-6.
+   */
+  maxStepZoom?: number;
+  /**
+   * Milliseconds after the last delta input and ease before the delta gesture
+   * ends. Not negative.
+   */
+  idleMs?: number;
+}
+
+/**
+ * What a single-pointer drag does once the pointer crosses its slop.
+ *
+ * See `mln_gesture_drag_action` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export const GestureDragAction = {
+  /**
+   * Pans the map, unless held modes override it.
+   */
+  pan: 0,
+  /**
+   * Never starts a single-pointer drag; taps, long presses, and any gestures
+   * opted into via `GesturePointerFlag` (pinch, double-tap drag) still run.
+   */
+  none: 1,
+  /**
+   * Sideways turns the map and up and down tilts it.
+   */
+  rotate: 2,
+  /**
+   * Draws a box that the map zooms to when the pointer lifts.
+   */
+  boxZoom: 3,
+} as const;
+/** One of the GestureDragAction values, or a value this binding does not know. */
+export type GestureDragAction =
+  | (typeof GestureDragAction)[keyof typeof GestureDragAction]
+  | (number & {});
+
+/**
+ * How single-pointer drags move the camera.
+ *
+ * See `mln_gesture_drag_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureDragOptions {
+  /**
+   * Whether single-pointer pan drags pan the map.
+   */
+  pan?: boolean;
+  /**
+   * Degrees of bearing per logical pixel of rightward rotate drag. Finite.
+   */
+  rotateBearingPerPx?: number;
+  /**
+   * Degrees of pitch per logical pixel of downward rotate drag; negative tilts
+   * up as the pointer drags up. Finite.
+   */
+  rotatePitchPerPx?: number;
+  /**
+   * Point held fixed while a rotate drag turns or tilts the map.
+   */
+  rotateAnchor?: GestureAnchor;
+}
+
+/**
+ * What a gesture means beyond moving the camera. Double taps and two-finger
+ * taps also zoom, as the options say.
+ *
+ * See `mln_gesture_event` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export type GestureEvent =
+  | { readonly kind: "tap"; readonly value: GestureTap }
+  | { readonly kind: "doubleTap"; readonly value: GestureTap }
+  | { readonly kind: "twoFingerTap"; readonly value: GestureTap }
+  | { readonly kind: "notch"; readonly value: GestureNotchEvent }
+  | { readonly kind: "longPress"; readonly value: GestureTap }
+  | { readonly kind: "singleTap"; readonly value: GestureTap }
+  | {
+      readonly kind: "unknown";
+      readonly tag: number;
+      readonly bytes: Uint8Array;
+    };
+
+/**
+ * The speeds of a release that the platform measured, per second in
+ * `GestureDelta`'s units. Zooms and turns hold `anchor` in place when
+ * `has_anchor` is true, or the padded camera center when false.
+ *
+ * See `mln_gesture_fling` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureFling {
+  /**
+   * Whether `anchor` holds a screen point; false anchors at the padded camera
+   * center.
+   */
+  hasAnchor?: boolean;
+  anchor?: ScreenPoint;
+  /**
+   * Logical pixels per second that the map's content moves on the screen.
+   */
+  pan?: ScreenPoint;
+  /**
+   * Zoom levels per second.
+   */
+  zoom?: number;
+  /**
+   * Degrees per second of bearing, clockwise.
+   */
+  bearing?: number;
+  /**
+   * Degrees per second of pitch.
+   */
+  pitch?: number;
+}
+
+/**
+ * One input, in logical pixels from the map's top-left corner.
+ *
+ * When the view loses focus, the host cancels the pointers it sent and sends
+ * empty modes.
+ *
+ * See `mln_gesture_input` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export type GestureInput =
+  | { readonly kind: "pointerDown"; readonly value: GesturePointerDown }
+  | { readonly kind: "pointerMove"; readonly value: GesturePointer }
+  | { readonly kind: "pointerUp"; readonly value: GesturePointer }
+  | { readonly kind: "pointerCancel"; readonly value: GesturePointer }
+  | { readonly kind: "modes"; readonly value: GestureMode }
+  | { readonly kind: "delta"; readonly value: GestureDelta }
+  | { readonly kind: "deltaEnd"; readonly value: GestureDeltaEnd }
+  | { readonly kind: "deltaCancel" };
+
+/**
+ * Platform and accessibility metrics: slops, timeouts, and multi-touch
+ * recognition thresholds. Distances are in logical pixels and times in
+ * milliseconds.
+ *
+ * See `mln_gesture_metrics` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureMetrics {
+  /**
+   * How far a touch press may move before a drag starts. Not negative.
+   */
+  touchSlop?: number;
+  /**
+   * How far a mouse or pen press may move before a drag starts. Not negative.
+   */
+  pointerSlop?: number;
+  /**
+   * Maximum distance between taps of a double tap or travel of a two-finger
+   * tap.
+   */
+  doubleTapSlop?: number;
+  /**
+   * Maximum time between the two taps of a double tap or fingers of a
+   * two-finger tap.
+   */
+  doubleTapIntervalMs?: number;
+  /**
+   * How long a press stays still to become a long press. Positive.
+   */
+  longPressMs?: number;
+  /**
+   * Zoom levels a pinch spreads or closes before zooming starts. Not negative.
+   */
+  pinchZoomThreshold?: number;
+  /**
+   * Arc pixels a twist travels before rotating starts. Not negative.
+   */
+  pinchRotateThreshold?: number;
+  /**
+   * Pixels both fingers move before two-finger pitch vs pinch is decided. Not
+   * negative.
+   */
+  pinchPitchSlop?: number;
+}
+
+/**
+ * What held keys select for `GestureDragAction.pan` drags and double taps
+ * (`GestureInput & { kind: "modes" }`). A drag reads the modes when it crosses
+ * slop and keeps them until it ends, and a double tap when it lifts; rotating
+ * wins over a box zoom.
+ *
+ * See `mln_gesture_mode` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export const GestureMode = {
+  /**
+   * Sideways turns the map and up and down tilts it.
+   */
+  rotate: 1,
+  /**
+   * Draws a box that the map zooms to when the pointer lifts.
+   */
+  boxZoom: 2,
+  /**
+   * A double tap zooms out instead of in.
+   */
+  zoomOut: 4,
+} as const;
+/** A bitwise OR of GestureMode flags. */
+export type GestureMode = number;
+
+/**
+ * When a gesture recognizer next needs `GestureRecognizerHandle.tick()`.
+ *
+ * See `mln_gesture_next_tick` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export const GestureNextTick = {
+  /**
+   * Not until the next input.
    */
   none: 0,
   /**
-   * The gesture starts. This cancels every running camera animation before the
-   * change applies.
+   * Every display frame, while a delta eases or a gesture, its glide, or its
+   * snap may reach a notch.
    */
-  begin: 1,
+  frame: 1,
   /**
-   * The gesture continues. To start a gesture that keeps the running camera
-   * animations, start it with this phase instead of `GesturePhase.begin`.
+   * At `next_tick_ms`, on the inputs' clock: when a press becomes a long press,
+   * or idle deltas end.
    */
-  update: 2,
-  end: 3,
-  /**
-   * The platform cancelled the gesture. This also cancels every running camera
-   * animation after the change applies.
-   */
-  cancel: 4,
+  at: 2,
 } as const;
-/** One of the GesturePhase values, or a value this binding does not know. */
-export type GesturePhase =
-  | (typeof GesturePhase)[keyof typeof GesturePhase]
+/** One of the GestureNextTick values, or a value this binding does not know. */
+export type GestureNextTick =
+  | (typeof GestureNextTick)[keyof typeof GestureNextTick]
   | (number & {});
+
+/**
+ * Values every `spacing` from `offset`, in the part's unit, that report an
+ * `GestureEvent & { kind: "notch" }` as a gesture moves the part to or across
+ * one, for the host to play as haptic feedback. Bearing notches lie within one
+ * turn from the offset.
+ *
+ * See `mln_gesture_notch` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureNotch {
+  /**
+   * Positive.
+   */
+  spacing?: number;
+  /**
+   * Finite.
+   */
+  offset?: number;
+  /**
+   * The host's name for the feedback, which the notch's events carry.
+   */
+  kind?: number;
+}
+
+/**
+ * A notch that a part reached.
+ *
+ * See `mln_gesture_notch_event` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureNotchEvent {
+  readonly axis: GestureAxis;
+  /**
+   * The notch's kind, from the options.
+   */
+  readonly kind: number;
+  /**
+   * In the part's unit; a bearing from 0 up to 360 degrees.
+   */
+  readonly value: number;
+}
+
+/**
+ * How a gesture recognizer moves each part of the camera, interprets gestures,
+ * and applies platform metrics.
+ *
+ * Settings whose bits aren't set keep their values. A new recognizer moves
+ * every axis and glides each by friction with a half-life of 140 ms, a minimum
+ * speed of 0, and no maximum speed or distance, with these exceptions:
+ *
+ * - Pan stops at 10 logical pixels per second, needs a release of at least 200,
+ *   and counts a release faster than 10000 as 10000.
+ * - Zoom stops at 0.01 levels per second and glides at most 2.5 levels. Its
+ *   snap, when on, settles on the nearest whole level within half a level.
+ * - Bearing stops at 1 degree per second and needs a release of at least 60. It
+ *   snaps to north within 7 degrees, and has a notch of kind 0 at north.
+ * - Pitch stops at 1 degree per second and needs a release of at least 5. Its
+ *   snap, when on, settles flat within 7 degrees.
+ *
+ * Snaps take 300 ms. Single-pointer drags pan, rotate at 0.5 degrees per pixel
+ * right and tilt at -0.5 degrees per pixel down around the camera center, and
+ * box-zoom over 500 ms. Two-finger pinches pan, zoom, rotate (including during
+ * zoom), and tilt at -0.5 degrees per pixel down, anchoring zoom and rotation
+ * at the midpoint. A double tap zooms in 1 level and a two-finger tap out 1
+ * level around the focal point; a double-tap drag zooms in 1/128 level per
+ * logical pixel down around the camera center. Discrete deltas ease over 200 ms
+ * (at most 1 level per step) and idle after 200 ms. Default metrics are 8 px
+ * touch slop, 3 px pointer slop, 40 px double-tap slop, 300 ms double-tap
+ * interval, 500 ms long press, 0.1 level pinch zoom threshold, 25 px pinch
+ * rotate threshold, and 2 px pinch pitch slop.
+ *
+ * See `mln_gesture_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureOptions {
+  axes?: GestureAxes;
+  gestures?: GestureBehaviorOptions;
+  metrics?: GestureMetrics;
+}
+
+/**
+ * How gestures move the map's content.
+ *
+ * See `mln_gesture_pan_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GesturePanOptions {
+  /**
+   * Whether gestures pan: drags, two fingers moving together, and deltas.
+   */
+  enabled?: boolean;
+  /**
+   * Whether a release glides on.
+   */
+  glides?: boolean;
+  momentum?: MomentumDecay;
+}
+
+/**
+ * How two-pointer pinch, twist, and tilt gestures move the camera.
+ *
+ * See `mln_gesture_pinch_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GesturePinchOptions {
+  /**
+   * Whether two fingers moving together pan the map.
+   */
+  pan?: boolean;
+  /**
+   * Whether spreading or closing two fingers zooms the map.
+   */
+  zoom?: boolean;
+  /**
+   * Whether twisting two fingers rotates the map.
+   */
+  rotate?: boolean;
+  /**
+   * Whether dragging two fingers vertically tilts the map.
+   */
+  pitch?: boolean;
+  /**
+   * When false, a pinch does not rotate once it starts zooming.
+   */
+  rotateDuringZoom?: boolean;
+  /**
+   * Point held fixed while a pinch zooms.
+   */
+  zoomAnchor?: GestureAnchor;
+  /**
+   * Point held fixed while a pinch rotates.
+   */
+  rotateAnchor?: GestureAnchor;
+  /**
+   * Degrees of pitch per logical pixel of downward two-finger drag; negative
+   * tilts up as fingers move up. Finite.
+   */
+  pitchPerPx?: number;
+}
+
+/**
+ * A pointer moved, went up, or was taken away.
+ *
+ * See `mln_gesture_pointer` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GesturePointer {
+  id?: number;
+  /**
+   * Unused for `GestureInput & { kind: "pointerCancel" }`.
+   */
+  position?: ScreenPoint;
+}
+
+/**
+ * A pointer went down. The host sends no pointer whose buttons mean nothing,
+ * such as a mouse's middle button.
+ *
+ * See `mln_gesture_pointer_down` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GesturePointerDown {
+  id?: number;
+  kind?: PointerKind;
+  position?: ScreenPoint;
+  dragAction?: GestureDragAction;
+  flags?: GesturePointerFlag;
+}
+
+/**
+ * Per-pointer gesture capabilities on `GestureInput & { kind: "pointerDown" }`.
+ *
+ * See `mln_gesture_pointer_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export const GesturePointerFlag = {
+  /**
+   * May join a two-pointer pinch, twist, or tilt (independent of drag_action).
+   */
+  allowPinch: 1,
+  /**
+   * May start a double-tap drag (quick zoom) when pressed right after a tap
+   * (takes precedence over drag_action, including `GestureDragAction.none`).
+   */
+  allowTapDrag: 2,
+  /**
+   * A double tap by this pointer zooms out instead of in.
+   */
+  zoomOut: 4,
+} as const;
+/** A bitwise OR of GesturePointerFlag flags. */
+export type GesturePointerFlag = number;
+
+/**
+ * What an input or a tick did.
+ *
+ * See `mln_gesture_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureResult {
+  /**
+   * Whether the recognizer used the input, so the host stops the platform's
+   * default for it. Ticks report false.
+   */
+  readonly handled: boolean;
+  readonly nextTick: GestureNextTick;
+  /**
+   * For `GestureNextTick.at`.
+   */
+  readonly nextTickMs: number;
+  /**
+   * Whether a box-zoom drag is drawing `box_zoom`, which the host shows, in
+   * logical pixels corner to corner.
+   */
+  readonly boxZoomActive: boolean;
+  readonly boxZoom: ScreenBox;
+  readonly events: readonly GestureEvent[];
+}
+
+/**
+ * A tap, at `position`, by the pointer `id`.
+ *
+ * See `mln_gesture_tap` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureTap {
+  /**
+   * Unused for `GestureEvent & { kind: "twoFingerTap" }`.
+   */
+  readonly id: number;
+  readonly position: ScreenPoint;
+}
+
+/**
+ * How a double-tap drag (quick zoom) zooms the camera.
+ *
+ * See `mln_gesture_tap_drag_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureTapDragOptions {
+  /**
+   * Whether a held second press after a tap zooms instead of panning.
+   */
+  enabled?: boolean;
+  /**
+   * Zoom levels per logical pixel downward; negative zooms in as the pointer
+   * moves up. Finite.
+   */
+  zoomPerPx?: number;
+  /**
+   * Point held fixed while zooming.
+   */
+  anchor?: GestureAnchor;
+}
+
+/**
+ * How a double tap or two-finger tap zooms the camera.
+ *
+ * See `mln_gesture_tap_zoom_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export interface GestureTapZoomOptions {
+  /**
+   * Whether the tap zooms the camera. When false, the tap still reports its
+   * event for the host to handle.
+   */
+  enabled?: boolean;
+  /**
+   * Zoom levels added on tap; negative zooms out. Finite.
+   */
+  zoomLevels?: number;
+  /**
+   * Point held fixed while zooming.
+   */
+  anchor?: GestureAnchor;
+}
+
+/**
+ * What a GPU device can do.
+ *
+ * See `mln_gpu_device_capabilities` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface GpuDeviceCapabilities {
+  readonly backend: RenderBackend;
+  /**
+   * The kinds of `RenderTarget` that sessions on the device render to.
+   */
+  readonly targetKinds: RenderTargetKindFlag;
+  /**
+   * The ways that the device can share the textures of an exported ring. A kind
+   * is here only once the device has exported a texture of it, so a driver that
+   * offers an extension but can't allocate the memory reports no kind of it.
+   */
+  readonly exportKinds: GpuExportKindFlag;
+  /**
+   * The kinds of `GpuSync` that the device can signal and wait on.
+   */
+  readonly syncKinds: GpuSyncKindFlag;
+  /**
+   * The formats of the depth textures that a borrowed ring takes.
+   */
+  readonly depthStencilFormats: DepthStencilFormatFlag;
+  /**
+   * The kinds of `export_kinds` whose rings also share each frame's depth
+   * texture, with `RenderSessionAttachOptions.keepDepth`. An IOSurface or a
+   * dmabuf holds no depth format, so only `GpuExportKind.opaqueFd` can be here.
+   */
+  readonly depthExportKinds: GpuExportKindFlag;
+}
+
+/**
+ * The D3D12 objects of a device, as `GpuDeviceHandle.getD3d12Context()` reports
+ * them.
+ *
+ * See `mln_gpu_device_d3d12_context_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface GpuDeviceD3d12ContextResult {
+  /**
+   * The `ID3D12Device`.
+   */
+  readonly device: bigint;
+  /**
+   * The direct `ID3D12CommandQueue` that sessions on the device submit to.
+   */
+  readonly commandQueue: bigint;
+}
+
+/**
+ * Options for `GpuDeviceHandle.create()`.
+ *
+ * Name the GPU by at most one of `adapter_index`, `adapter_uuid`, and
+ * `adapter_luid`. Without one, the device prefers a discrete GPU. An OpenGL
+ * device takes none of them: it renders on the GPU that the platform picks.
+ *
+ * See `mln_gpu_device_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface GpuDeviceOptions {
+  /**
+   * The backend that the device renders with. By default, the platform's own:
+   * Metal on Apple platforms, Vulkan elsewhere, then D3D12 on Windows, or
+   * OpenGL where the system has neither, and in a browser the build's one
+   * backend: WebGPU or OpenGL (WebGL2).
+   */
+  backend?: RenderBackend;
+  /**
+   * The GPU to use, as an index into the backend's list of GPUs. OpenGL's list
+   * holds one GPU: the one that its display renders on.
+   */
+  adapterIndex?: number;
+  /**
+   * The 16-byte UUID of the GPU to use: Vulkan's
+   * `VkPhysicalDeviceIDProperties.deviceUUID`. Only a Vulkan device takes one.
+   */
+  adapterUuid?: Uint8Array;
+  /**
+   * The 8-byte LUID of the GPU to use: on Windows, its DXGI adapter LUID, which
+   * Vulkan reports as `VkPhysicalDeviceIDProperties.deviceLUID` and D3D12 as
+   * `ID3D12Device::GetAdapterLuid`. Only a Vulkan or D3D12 device takes one.
+   */
+  adapterLuid?: Uint8Array;
+  /**
+   * The OpenGL API that an OpenGL device renders with. An EGL device defaults
+   * to `OpenGlClientApi.gles`, and takes `OpenGlClientApi.gl` too on Linux and
+   * FreeBSD. A WGL device takes only `OpenGlClientApi.gl`, its default, and a
+   * WebGL device only `OpenGlClientApi.gles`, its default.
+   */
+  openGlClientApi?: OpenGlClientApi;
+  /**
+   * Whether the sessions of an EGL device take turns in one OpenGL context
+   * instead of having one each.
+   */
+  openGlSingleContext?: boolean;
+  /**
+   * Your lock on a Vulkan device's queue, when you submit to the queue that
+   * `GpuDeviceHandle.getVulkanContext()` reports. Only a Vulkan device takes
+   * one.
+   */
+  queueLock?: QueueLock;
+}
+
+/**
+ * The Vulkan objects of a device, as `GpuDeviceHandle.getVulkanContext()`
+ * reports them.
+ *
+ * See `mln_gpu_device_vulkan_context_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface GpuDeviceVulkanContextResult {
+  readonly context: VulkanContextDescriptor;
+}
+
+/**
+ * A way to share a texture's memory with another API or process.
+ *
+ * See `mln_gpu_export_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export const GpuExportKind = {
+  /**
+   * The texture isn't shared.
+   */
+  none: 0,
+  /**
+   * An `IOSurfaceRef`.
+   */
+  ioSurface: 1,
+  /**
+   * A Linux dmabuf, as file descriptors with a DRM format and modifier.
+   */
+  dmaBuf: 2,
+  /**
+   * An `AHardwareBuffer*`.
+   */
+  androidHardwareBuffer: 3,
+  /**
+   * A DXGI shared texture's NT handle.
+   */
+  dxgiSharedHandle: 4,
+  /**
+   * A Vulkan or OpenGL opaque memory file descriptor.
+   */
+  opaqueFd: 5,
+} as const;
+/** One of the GpuExportKind values, or a value this binding does not know. */
+export type GpuExportKind =
+  | (typeof GpuExportKind)[keyof typeof GpuExportKind]
+  | (number & {});
+
+/**
+ * A way to share a texture's memory, as a bit in a set.
+ *
+ * See `mln_gpu_export_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export const GpuExportKindFlag = {
+  ioSurface: 1,
+  dmaBuf: 2,
+  androidHardwareBuffer: 4,
+  dxgiSharedHandle: 8,
+  opaqueFd: 16,
+} as const;
+/** A bitwise OR of GpuExportKindFlag flags. */
+export type GpuExportKindFlag = number;
 
 /**
  * A point in GPU work that the other side waits for before using a texture.
@@ -1163,7 +2296,9 @@ export const GpuSyncKind = {
    */
   vulkanTimelineSemaphore: 3,
   /**
-   * `handle` is a sync file descriptor.
+   * `handle` is a sync file descriptor. A descriptor of -1, as Vulkan exports
+   * for a semaphore that has already signaled, counts as
+   * `GpuSyncKind.cpuComplete`.
    */
   syncFd: 4,
   /**
@@ -1265,10 +2400,10 @@ export interface ImageStretch {
 }
 
 /**
- * The IOSurface of an acquired frame.
+ * The IOSurface of an exported ring's acquired frame.
  *
  * See `mln_io_surface_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 export interface IoSurfaceFrame {
   readonly width: number;
@@ -1282,29 +2417,6 @@ export interface IoSurfaceFrame {
    * The `IOSurfaceRef`.
    */
   readonly surface: bigint;
-}
-
-/**
- * A ring of IOSurfaces that the library allocates, for
- * `MapHandle.attachIoSurfaceRing()`.
- *
- * Each surface has the map's size in pixels, `logical_size` times the map's
- * scale factor, and the pixel format kCVPixelFormatType_32BGRA, which Metal
- * names MTLPixelFormatBGRA8Unorm.
- *
- * See `mln_io_surface_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
- */
-export interface IoSurfaceRingDescriptor {
-  logicalSize: LogicalSize;
-  /**
-   * How many surfaces the ring has, from 1 to 8.
-   */
-  bufferCount: number;
-  /**
-   * The MTLDevice to render with. A null device picks the system's default.
-   */
-  context?: MetalContextDescriptor;
 }
 
 /**
@@ -1441,24 +2553,6 @@ export interface LogicalSize {
 }
 
 /**
- * A debug overlay that the map draws.
- *
- * See `mln_map_debug_flag` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-export const MapDebugFlag = {
-  tileBorders: 2,
-  parseStatus: 4,
-  timestamps: 8,
-  collision: 16,
-  overdraw: 32,
-  stencilClip: 64,
-  depthBuffer: 128,
-} as const;
-/** A bitwise OR of MapDebugFlag flags. */
-export type MapDebugFlag = number;
-
-/**
  * Why a map failed to load a style.
  *
  * See `mln_map_load_error` in the
@@ -1511,8 +2605,9 @@ export type MapMode = (typeof MapMode)[keyof typeof MapMode] | (number & {});
  */
 export interface MapOptions {
   /**
-   * The map's first size, and its scale factor. The scale factor stays fixed
-   * for the map's life, and every render session of the map renders at it.
+   * The map's first size, and its scale factor. Render sessions of the map
+   * render at its scale factor. `MapHandle.resize()` changes both, or
+   * `RenderSessionHandle.resize()` while a render session is attached.
    */
   initialExtent: LogicalExtent;
   mapMode?: MapMode;
@@ -1530,6 +2625,43 @@ export interface MapOptions {
    * show again without loading. Without it, the map keeps them.
    */
   tileCacheEnabled?: boolean;
+  /**
+   * Fonts for the text that a style's own fonts don't draw. A JSON array of
+   * font files, each an object with a `url` and an optional `unicode-range`, as
+   * in a font face of a style's `font-faces`. They shape, in order, the text
+   * that glyph PBFs can't shape, such as Myanmar or Devanagari, or all the text
+   * of a style without glyph PBFs, and draw the glyphs that come from local
+   * fonts: those a style's PBFs lack, and CJK with `local_ideographs_enabled`.
+   * Empty for the system's fonts alone.
+   */
+  fallbackFontFaces?: string;
+  /**
+   * Whether the map draws from the system's fonts what the style's fonts and
+   * `fallback_font_faces` don't: fonts that the platform's font matcher picks
+   * for the font stack's names, or for the character and the user's preferred
+   * languages. It shapes with them the text that glyph PBFs can't shape, and
+   * all the text of a style without glyph PBFs. Without it, the map does. The
+   * first map that uses them waits for the matcher to load. In the browser, the
+   * browser draws those glyphs in the font stack's families, then its
+   * sans-serif font, one at a time.
+   */
+  systemFontsEnabled?: boolean;
+  /**
+   * Whether CJK ideographs, kana and hangul come from local fonts
+   * (`fallback_font_faces`, then the system's) before glyph PBFs, rather than
+   * from a glyph PBF downloaded for every few characters. Without it, they do.
+   */
+  localIdeographsEnabled?: boolean;
+  /**
+   * The terrain's skirts. Without it, `TerrainSkirtLength.auto`.
+   */
+  terrainSkirtLength?: TerrainSkirtLength;
+  /**
+   * The most GPU memory, in bytes, for the layers drawn over the terrain. Past
+   * it, the terrain farthest from the center of the view looks blurrier.
+   * Without it, there's no limit.
+   */
+  terrainDrapeMemoryLimit?: bigint;
 }
 
 /**
@@ -1543,13 +2675,30 @@ export interface MapProjectionCameraResult {
 }
 
 /**
+ * The height of the ground at a coordinate.
+ *
+ * See `mln_map_projection_terrain_elevation_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+export interface MapProjectionTerrainElevationResult {
+  /**
+   * Whether the map drew terrain at the coordinate.
+   */
+  readonly hasElevation: boolean;
+  /**
+   * Meters above sea level, with the terrain's exaggeration. 0 without
+   * `has_elevation`.
+   */
+  readonly elevationMeters: number;
+}
+
+/**
  * A map's state, as `MapHandle.getSnapshot()` reads it.
  *
  * See `mln_map_snapshot` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
 export interface MapSnapshot {
-  readonly debugFlags: MapDebugFlag;
   /**
    * Grows with each change to the map's state.
    */
@@ -1558,7 +2707,10 @@ export interface MapSnapshot {
    * Whether the style and every resource that the view needs have loaded.
    */
   readonly fullyLoaded: boolean;
-  readonly renderingStatsViewEnabled: boolean;
+  /**
+   * Whether a gesture recognizer's gesture, or the glide and snap after it,
+   * moves the camera.
+   */
   readonly gestureInProgress: boolean;
   readonly transitionInProgress: boolean;
   readonly eventMask: RuntimeEventFlag;
@@ -1570,6 +2722,10 @@ export interface MapSnapshot {
   readonly bounds: CameraBounds;
   readonly freeCamera: FreeCamera;
   readonly view: MapView;
+  /**
+   * Whether the map draws as a globe, alone or blending into Mercator.
+   */
+  readonly globeRendering: boolean;
 }
 
 /**
@@ -1640,6 +2796,10 @@ export interface MapView {
   extent: LogicalExtent;
   projectionMode: ProjectionMode;
   viewport: MapViewport;
+  /**
+   * The style's projection at the camera's zoom.
+   */
+  projection: ProjectionDefinition;
 }
 
 /**
@@ -1653,8 +2813,9 @@ export interface MapView {
 export interface MapViewport {
   northOrientation: NorthOrientation;
   constrainMode: ConstrainMode;
-  viewportMode: ViewportMode;
   frustumOffset: EdgeInsets;
+  centerClampedToGround: boolean;
+  globeFreeBearing: boolean;
 }
 
 /**
@@ -1666,125 +2827,118 @@ export interface MapViewport {
 export interface MapViewportOptions {
   northOrientation?: NorthOrientation;
   constrainMode?: ConstrainMode;
-  viewportMode?: ViewportMode;
   frustumOffset?: EdgeInsets;
+  /**
+   * Whether the camera's center stands on the terrain, in place of the center
+   * altitude it's given, the style's included. On by default.
+   */
+  centerClampedToGround?: boolean;
+  /**
+   * Whether drags and zooms on a globe turn the bearing to keep the planet's
+   * orientation, which lets a drag carry the camera over a pole. Off by
+   * default.
+   */
+  globeFreeBearing?: boolean;
+}
+
+/**
+ * A 4×4 matrix, by its columns: it takes a vector to `x` times the vector's x,
+ * plus `y` times its y, `z` times its z, and `w` times its w. In memory it is
+ * 16 doubles in column-major order, as OpenGL, Metal, Vulkan, and WebGPU
+ * shaders take a matrix.
+ *
+ * See `mln_mat4` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export interface Mat4 {
+  readonly x: Vec4;
+  readonly y: Vec4;
+  readonly z: Vec4;
+  readonly w: Vec4;
 }
 
 /**
  * A Metal texture of a borrowed ring.
  *
  * See `mln_metal_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface MetalBorrowedTexture {
   /**
-   * Your MTLTexture.
+   * Your `MTLTexture`.
    */
   texture: bigint;
 }
 
 /**
- * A ring of your Metal textures, for `MapHandle.attachMetalBorrowedTexture()`.
+ * A ring of your Metal textures to render into, on the Metal device that you
+ * attach on.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height`
- * give the textures' size in pixels, which is usually `logical_size` times the
- * map's scale factor. The textures must all have that size, one device, one
- * pixel format, one sample, and MTLTextureUsageRenderTarget. The ring holds up
- * to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ * `physical_width` and `physical_height` give the textures' size in pixels,
+ * which is usually `logical_size` times the map's scale factor. The textures
+ * must all have that size, the device's `MTLDevice`, one pixel format, one
+ * sample, and `MTLTextureUsageRenderTarget`. The ring holds up to
+ * `TEXTURE_RING_MAX_DEPTH` distinct textures.
  *
- * The session uses the textures until a replacement or release of the target
- * completes, a detach or release of the session completes, or an abandon of it
- * returns.
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, renders the map's
+ * depth and stencil into it, and stores them. They must have the size of
+ * `textures`, one pixel format of `GpuDeviceCapabilities.depthStencilFormats`,
+ * one sample, `MTLTextureUsageRenderTarget`, and a storage mode other than
+ * `MTLStorageModeMemoryless`.
  *
- * See `mln_metal_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * See `mln_metal_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface MetalBorrowedTextureDescriptor {
+export interface MetalBorrowedTexturesTarget {
   logicalSize: LogicalSize;
   physicalWidth: number;
   physicalHeight: number;
   textures: readonly MetalBorrowedTexture[];
+  depthTextures?: readonly MetalBorrowedTexture[];
+}
+
+/**
+ * Your Metal device and command queue, for `GpuDeviceHandle.wrapMetal()`.
+ *
+ * See `mln_metal_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+export interface MetalDeviceDescriptor {
   /**
-   * Your MTLCommandQueue on the textures' device, or null for a queue of the
-   * session's own. With your queue, frames can use `GpuSyncKind.queueOrder`.
+   * Your `MTLDevice`.
+   */
+  device: bigint;
+  /**
+   * Your `MTLCommandQueue` on `device`, or null for a queue of the library's.
+   * With your queue, borrowed rings can use `GpuSyncKind.queueOrder`.
    */
   commandQueue?: bigint;
 }
 
 /**
- * New Metal textures for a borrowed ring, for
- * `RenderSessionHandle.setMetalBorrowedTextureTarget()`.
+ * A `CAMetalLayer` to present to.
  *
- * The members and the textures follow the rules of
- * `MetalBorrowedTextureDescriptor`. The ring keeps its depth, device, and
- * command queue, so give it as many textures as it attached with, on the same
- * device.
+ * The session sets the layer's device, pixel format, and drawable size.
  *
- * See `mln_metal_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-export interface MetalBorrowedTextureReplacement {
-  logicalSize: LogicalSize;
-  physicalWidth: number;
-  physicalHeight: number;
-  textures: readonly MetalBorrowedTexture[];
-}
-
-/**
- * The Metal device that a render session uses.
- *
- * See `mln_metal_context_descriptor` in the
+ * See `mln_metal_layer_target` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface MetalContextDescriptor {
-  /**
-   * An `MTLDevice`.
-   */
-  device?: bigint;
-}
-
-/**
- * A Metal layer to render to, for `MapHandle.attachMetalSurface()`.
- *
- * The session sets the layer's device, pixel format, and drawable size. It uses
- * the layer until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
- *
- * See `mln_metal_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface MetalSurfaceDescriptor {
+export interface MetalLayerTarget {
   logicalSize: LogicalSize;
   /**
-   * The MTLDevice to render with. A null device picks the system's default.
-   */
-  context?: MetalContextDescriptor;
-  /**
-   * Your CAMetalLayer.
-   */
-  layer: bigint;
-}
-
-/**
- * A new Metal layer for `RenderSessionHandle.setMetalSurfaceTarget()`.
- *
- * The session renders to it with the device that it attached with. It uses the
- * layer until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
- *
- * See `mln_metal_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface MetalSurfaceReplacement {
-  logicalSize: LogicalSize;
-  /**
-   * Your CAMetalLayer.
+   * Your `CAMetalLayer*`.
    */
   layer: bigint;
 }
 
 /**
  * The Metal texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture: one of a
+ * borrowed ring's `depth_textures`, or an exported ring's with
+ * `RenderSessionAttachOptions.keepDepth`. Otherwise they are zero.
  *
  * See `mln_metal_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -1809,26 +2963,35 @@ export interface MetalTextureFrame {
    * The texture's MTLPixelFormat.
    */
   readonly pixelFormat: bigint;
+  /**
+   * The MTLTexture that holds the frame's depth and stencil.
+   */
+  readonly depthTexture: bigint;
+  /**
+   * The depth texture's MTLPixelFormat.
+   */
+  readonly depthPixelFormat: bigint;
 }
 
 /**
- * How one part of a gesture's momentum slows from its release speed.
+ * How one part of a gesture glides after release.
  *
  * Speeds and distances are in the part's unit: logical pixels for pan, zoom
- * levels for zoom, and degrees for bearing and pitch. A setting whose bit isn't
- * set takes the part's default, which `GestureMomentum` lists. `min_speed` is
- * finite and not negative, and every other number is finite and positive. A
- * friction decay can serve every release, as a preset that matches a platform's
- * scrolling. An eased glide takes its direction from the part's velocity, and
- * its distance and duration from the caller's plan.
+ * levels for zoom, and degrees for bearing and pitch, with speeds per second. A
+ * setting whose bit isn't set keeps its current value. A new `model` starts
+ * from its defaults: friction from the part's, which
+ * `MapHandle.gestureRecognizerCreate()` lists, and a curve from Android's
+ * fling. Settings of the other model are an error. `min_speed` is finite and
+ * not negative, `duration_exponent` finite and above -1, and every other number
+ * positive; the maximums may be infinite.
  *
  * See `mln_momentum_decay` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 export interface MomentumDecay {
   model?: MomentumDecayModel;
   /**
-   * For `MomentumDecayModel.friction`, how long the speed takes to halve.
+   * For `MomentumDecayModel.friction`.
    */
   halfLifeMs?: number;
   /**
@@ -1836,42 +2999,43 @@ export interface MomentumDecay {
    */
   stopSpeed?: number;
   /**
-   * Required for `MomentumDecayModel.ease`.
+   * For `MomentumDecayModel.curve`, the speed that lasts `duration_ms`.
    */
-  distance?: number;
+  referenceSpeed?: number;
   /**
-   * Required for `MomentumDecayModel.ease`.
+   * For `MomentumDecayModel.curve`.
    */
   durationMs?: number;
   /**
-   * For `MomentumDecayModel.ease`, the share of `distance` covered over the
-   * share of `duration_ms`. Its control points are between 0 and 1, so the
-   * glide never passes its distance. Defaults to (0, 0, 0.25, 1), the curve
-   * that camera animations ease along by default. Android's scroll fling
-   * follows (0.175, 0.5, 0.35, 1).
+   * For `MomentumDecayModel.curve`, how the duration grows with the speed.
+   */
+  durationExponent?: number;
+  /**
+   * For `MomentumDecayModel.curve`, the share of the glide covered over the
+   * share of its duration. Its control points are between 0 and 1, and `x1` and
+   * `y1` above 0, so the glide starts moving and never passes its end.
    */
   easing?: UnitBezier;
   /**
-   * A slower release starts no momentum.
+   * A slower release doesn't glide.
    */
   minSpeed?: number;
   /**
-   * For `MomentumDecayModel.friction`, a faster release counts as this.
+   * A faster release counts as this.
    */
   maxSpeed?: number;
   /**
-   * The farthest the part moves. A friction release that would move farther
-   * starts slower, so it ends sooner, and a planned glide moves at most this
-   * far over its duration.
+   * The farthest the part glides. A release that would glide farther counts as
+   * the speed that glides this far.
    */
   maxDistance?: number;
 }
 
 /**
- * How a part of a gesture's momentum slows from its release speed.
+ * How a part's glide unfolds from its release speed.
  *
  * See `mln_momentum_decay_model` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 export const MomentumDecayModel = {
   /**
@@ -1881,11 +3045,14 @@ export const MomentumDecayModel = {
    */
   friction: 0,
   /**
-   * The part eases `distance` over `duration_ms`, along `easing`, as a camera
-   * animation does. The caller plans the glide, for example from the platform's
-   * own fling physics, such as Android's OverScroller.
+   * The glide lasts `duration_ms` × (speed / `reference_speed`) to the power of
+   * `duration_exponent`, and follows `easing`, starting at the release speed.
+   * Its defaults are Android's OverScroller fling, in its density-independent
+   * pixels: a reference speed of 1000, 555.182 ms, an exponent of 0.7362676,
+   * the curve (0.175, 0.5, 0.35, 1), a minimum speed of 50 and a maximum of
+   * 8000.
    */
-  ease: 1,
+  curve: 1,
 } as const;
 /** One of the MomentumDecayModel values, or a value this binding does not know. */
 export type MomentumDecayModel =
@@ -1896,13 +3063,14 @@ export type MomentumDecayModel =
  * Where a part settles after a gesture that changed it.
  *
  * The targets are every `spacing` from `offset`, in the part's unit. Bearing
- * targets wrap around the circle. Once the part's glide ends, or right away
- * when it doesn't move, the part eases to the nearest target if it is within
- * `tolerance` of it, and otherwise stays where it is. A setting whose bit isn't
- * set takes the part's default, which `GestureMomentum` lists.
+ * targets lie within one turn from `offset`, and the bearing takes the shorter
+ * way around to the nearest. Once the part's glide ends, or right away when it
+ * has none, the part eases to the nearest target if it is within `tolerance` of
+ * it, and otherwise stays where it is. A setting whose bit isn't set keeps its
+ * current value.
  *
  * See `mln_momentum_snap` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 export interface MomentumSnap {
   /**
@@ -1910,7 +3078,7 @@ export interface MomentumSnap {
    */
   spacing?: number;
   /**
-   * Defaults to 0.
+   * Finite.
    */
   offset?: number;
   /**
@@ -1918,7 +3086,7 @@ export interface MomentumSnap {
    */
   tolerance?: number;
   /**
-   * Zero settles without easing. Defaults to 300.
+   * Zero settles without easing.
    */
   durationMs?: number;
 }
@@ -2010,6 +3178,37 @@ export type OfflineRegionDownloadState =
   | (number & {});
 
 /**
+ * How long the resources that an offline region holds stay usable.
+ *
+ * See `mln_offline_region_expiry` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export interface OfflineRegionExpiry {
+  /**
+   * When the first of the region's resources goes stale, which may have passed.
+   * Maps show a stale resource while they check it with the server, unless it
+   * must be checked first, and the region's download refreshes it. Without it,
+   * no resource ever goes stale.
+   */
+  readonly staleAfterUnixMs?: bigint;
+  /**
+   * When the first of the region's resources that the server requires checking
+   * once stale stops being usable without the server, which may have passed.
+   * Refresh the region before then to keep all of it usable offline. Without
+   * it, every resource stays usable offline.
+   */
+  readonly usableOfflineUntilUnixMs?: bigint;
+  /**
+   * The resources that are stale now, tiles included.
+   */
+  readonly staleResourceCount: bigint;
+  /**
+   * The stale resources that maps can't use now without the server.
+   */
+  readonly unusableResourceCount: bigint;
+}
+
+/**
  * An offline region in the runtime's cache file.
  *
  * See `mln_offline_region_info` in the
@@ -2084,93 +3283,110 @@ export interface OfflineTilePyramidRegionDefinition {
 }
 
 /**
- * The image that `MapHandle.attachOffscreen()` renders. The session renders it
- * at the map's scale factor.
+ * An image that the session allocates, renders at the map's scale factor, and
+ * reads back with `RenderSessionHandle.readTexture()`.
  *
- * See `mln_offscreen_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
+ * See `mln_offscreen_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface OffscreenDescriptor {
+export interface OffscreenTarget {
   logicalSize: LogicalSize;
 }
 
 /**
- * Options for `OffscreenDeviceHandle.create()`.
+ * An OpenHarmony window to present to.
  *
- * See `mln_offscreen_device_options` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
+ * The session takes its own reference to the window, so you can release yours
+ * once the call returns. When the platform destroys the window, such as in an
+ * `XComponent`'s `onSurfaceDestroyed` callback, release the target or give the
+ * session another window without waiting, as for an Android window.
+ *
+ * See `mln_ohos_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface OffscreenDeviceOptions {
+export interface OhosWindowTarget {
+  logicalSize: LogicalSize;
   /**
-   * The GPU to use, as an index into the platform's list of GPUs.
+   * Your `OHNativeWindow*`.
    */
-  adapterIndex?: number;
-  /**
-   * Whether the device's sessions take turns in one OpenGL context instead of
-   * having one each. Only an EGL device reads it.
-   */
-  singleContext?: boolean;
-  /**
-   * The OpenGL API that the device's sessions render with. An EGL device
-   * defaults to `OpenGlClientApi.gles`, and takes `OpenGlClientApi.gl` too on
-   * Linux and FreeBSD. A WGL device takes only `OpenGlClientApi.gl`, its
-   * default, and a WebGL device only `OpenGlClientApi.gles`, its default. Other
-   * devices take neither.
-   */
-  clientApi?: OpenGlClientApi;
+  window: bigint;
 }
 
 /**
- * An OpenHarmony window to present to, for `MapHandle.attachOhosSurface()`.
+ * The memory of an exported ring's acquired frame, as an opaque file
+ * descriptor.
  *
- * Name the window by `window` or by `surface_id`. The session takes its own
- * reference to the window, so you can release yours once the call returns.
+ * The memory holds a 2D Vulkan image of `format`, with one mip level, one
+ * layer, optimal tiling, and the usage VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+ * VK_IMAGE_USAGE_SAMPLED_BIT, and VK_IMAGE_USAGE_TRANSFER_SRC_BIT, which a
+ * Vulkan image that imports it has too. In OpenGL, import it with
+ * glImportMemoryFdEXT() and GL_HANDLE_TYPE_OPAQUE_FD_EXT, and make the texture
+ * with GL_TEXTURE_TILING_EXT set to GL_OPTIMAL_TILING_EXT and
+ * glTexStorageMem2DEXT() at offset 0. Each frame leaves the image in
+ * VK_IMAGE_LAYOUT_GENERAL, released to VK_QUEUE_FAMILY_EXTERNAL.
  *
- * See `mln_ohos_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/ohos_8h.html).
+ * With `RenderSessionAttachOptions.keepDepth`, on a device whose
+ * `GpuDeviceCapabilities.depthExportKinds` has `GpuExportKind.opaqueFd`, the
+ * depth members share the memory of the frame's depth image in the same way.
+ * Otherwise `depth_fd` is -1 and the others are zero. The depth image is 2D, of
+ * `depth_format`, with one mip level, one layer, optimal tiling, and the usage
+ * VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_USAGE_SAMPLED_BIT, and
+ * VK_IMAGE_USAGE_TRANSFER_SRC_BIT. Each frame leaves it in
+ * VK_IMAGE_LAYOUT_GENERAL, released to VK_QUEUE_FAMILY_EXTERNAL. In OpenGL,
+ * make its texture with the internal format that `DepthStencilFormatFlag` names
+ * for `depth_format`.
+ *
+ * See `mln_opaque_fd_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
-export interface OhosSurfaceDescriptor {
-  logicalSize: LogicalSize;
+export interface OpaqueFdFrame {
+  readonly width: number;
+  readonly height: number;
+  readonly scaleFactor: number;
   /**
-   * Your `OHNativeWindow*`, or null to name the window by `surface_id`.
+   * The texture's index in the ring.
    */
-  window?: bigint;
+  readonly slot: number;
   /**
-   * The surface ID of a surface in this process, such as the one that
-   * `XComponentController.getXComponentSurfaceId()` reports, or 0 to name the
-   * window by `window`.
+   * The file descriptor of the image's memory.
    */
-  surfaceId?: bigint;
-}
-
-/**
- * A new OpenHarmony window for `RenderSessionHandle.setOhosSurfaceTarget()`.
- *
- * Name the window by `window` or by `surface_id`. The session takes its own
- * reference to the window, so you can release yours once the call returns.
- *
- * See `mln_ohos_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/ohos_8h.html).
- */
-export interface OhosSurfaceReplacement {
-  logicalSize: LogicalSize;
+  readonly fd: number;
   /**
-   * Your `OHNativeWindow*`, or null to name the window by `surface_id`.
+   * The size of the memory in bytes.
    */
-  window?: bigint;
+  readonly allocationSize: bigint;
   /**
-   * The surface ID of a surface in this process, such as the one that
-   * `XComponentController.getXComponentSurfaceId()` reports, or 0 to name the
-   * window by `window`.
+   * Whether the memory is the image's own, which an import says, such as with
+   * GL_DEDICATED_MEMORY_OBJECT_EXT.
    */
-  surfaceId?: bigint;
+  readonly dedicated: boolean;
+  /**
+   * The image's `VkFormat`: VK_FORMAT_R8G8B8A8_UNORM, OpenGL's GL_RGBA8.
+   */
+  readonly format: number;
+  /**
+   * The file descriptor of the depth image's memory.
+   */
+  readonly depthFd: number;
+  /**
+   * The size of the depth image's memory in bytes.
+   */
+  readonly depthAllocationSize: bigint;
+  /**
+   * Whether the memory is the depth image's own.
+   */
+  readonly depthDedicated: boolean;
+  /**
+   * The depth image's `VkFormat`.
+   */
+  readonly depthFormat: number;
 }
 
 /**
  * An OpenGL texture of a borrowed ring.
  *
  * See `mln_open_gl_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface OpenGlBorrowedTexture {
   /**
@@ -2180,51 +3396,34 @@ export interface OpenGlBorrowedTexture {
 }
 
 /**
- * A ring of your OpenGL textures, for
- * `MapHandle.attachOpenGlBorrowedTexture()`.
+ * A ring of your OpenGL textures to render into, on an OpenGL device that
+ * `GpuDeviceHandle.wrapOpenGl()` made from your context.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height`
- * give the textures' size in pixels, which is usually `logical_size` times the
- * map's scale factor. The context must use `OpenGlContextOwnership.shared`.
- * Each texture must be in your context's share group, with storage of that
- * size. The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ * `physical_width` and `physical_height` give the textures' size in pixels,
+ * which is usually `logical_size` times the map's scale factor. Each texture
+ * must be in your context's share group, with RGBA8 storage of that size. The
+ * ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
  *
- * The session uses the textures until a replacement or release of the target
- * completes, a detach or release of the session completes, or an abandon of it
- * returns.
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, and renders the map's
+ * depth and stencil into it. They must be `GL_TEXTURE_2D` textures in the share
+ * group, with storage of the size of `textures` in a format of
+ * `GpuDeviceCapabilities.depthStencilFormats`.
  *
- * See `mln_open_gl_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * See `mln_open_gl_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface OpenGlBorrowedTextureDescriptor {
+export interface OpenGlBorrowedTexturesTarget {
   logicalSize: LogicalSize;
   physicalWidth: number;
   physicalHeight: number;
-  context: OpenGlContextDescriptor;
   textures: readonly OpenGlBorrowedTexture[];
   /**
-   * The textures' target. It must be GL_TEXTURE_2D.
+   * The textures' target. It must be `GL_TEXTURE_2D`.
    */
   target: number;
-}
-
-/**
- * New OpenGL textures for a borrowed ring, for
- * `RenderSessionHandle.setOpenGlBorrowedTextureTarget()`.
- *
- * The members and the textures follow the rules of
- * `OpenGlBorrowedTextureDescriptor`. The ring keeps its depth, context, and
- * texture target, so give it as many textures as it attached with, in the same
- * share group.
- *
- * See `mln_open_gl_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-export interface OpenGlBorrowedTextureReplacement {
-  logicalSize: LogicalSize;
-  physicalWidth: number;
-  physicalHeight: number;
-  textures: readonly OpenGlBorrowedTexture[];
+  depthTextures?: readonly OpenGlBorrowedTexture[];
 }
 
 /**
@@ -2244,50 +3443,16 @@ export type OpenGlClientApi =
   | (number & {});
 
 /**
- * How a render session gets the OpenGL context that it renders with.
- *
- * Keep the objects that it names alive until a detach or release of the session
- * completes, or an abandon of it returns.
+ * Your OpenGL context, for `GpuDeviceHandle.wrapOpenGl()`: the root of the
+ * share group that the device's sessions join.
  *
  * See `mln_open_gl_context_descriptor` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface OpenGlContextDescriptor {
-  ownership?: OpenGlContextOwnership;
-  data: OpenGlContextDescriptorData;
-}
-
-/**
- * The WGL, EGL, or WebGL part of an OpenGL context descriptor.
- *
- * See `mln_open_gl_context_descriptor_data` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-export type OpenGlContextDescriptorData =
+export type OpenGlContextDescriptor =
   | { readonly kind: "wgl"; readonly value: WglContextDescriptor }
   | { readonly kind: "egl"; readonly value: EglContextDescriptor }
   | { readonly kind: "webGl"; readonly value: WebGlContextDescriptor };
-
-/**
- * Whether a render session's OpenGL context shares objects with yours.
- *
- * See `mln_open_gl_context_ownership` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-export const OpenGlContextOwnership = {
-  /**
-   * The session's context shares objects with your `share_context`.
-   */
-  shared: 0,
-  /**
-   * The session's context shares objects with no other context.
-   */
-  dedicated: 1,
-} as const;
-/** One of the OpenGlContextOwnership values, or a value this binding does not know. */
-export type OpenGlContextOwnership =
-  | (typeof OpenGlContextOwnership)[keyof typeof OpenGlContextOwnership]
-  | (number & {});
 
 /**
  * An OpenGL context platform, as a bit in a set.
@@ -2304,45 +3469,29 @@ export const OpenGlContextProviderFlag = {
 export type OpenGlContextProviderFlag = number;
 
 /**
- * An OpenGL surface to present to, for `MapHandle.attachOpenGlSurface()`.
+ * Your OpenGL surface to present to, with the context that
+ * `GpuDeviceHandle.wrapOpenGl()` wrapped.
  *
- * The session uses the surface until a replacement or release of the target
- * completes, a detach or release of the session completes, or an abandon of it
- * returns.
+ * The session makes its context current on the surface for each frame, and
+ * swaps the surface's buffers to present.
  *
- * See `mln_open_gl_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
+ * See `mln_open_gl_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface OpenGlSurfaceDescriptor {
-  logicalSize: LogicalSize;
-  context: OpenGlContextDescriptor;
-  /**
-   * Your EGLSurface with EGL, or your HDC with WGL. WebGL doesn't use it.
-   */
-  surface?: bigint;
-}
-
-/**
- * A new OpenGL surface for `RenderSessionHandle.setOpenGlSurfaceTarget()`.
- *
- * The session presents to it with the context that it attached with. It uses
- * the surface until a replacement or release of the target completes, a detach
- * or release of the session completes, or an abandon of it returns.
- *
- * See `mln_open_gl_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface OpenGlSurfaceReplacement {
+export interface OpenGlSurfaceTarget {
   logicalSize: LogicalSize;
   /**
-   * Your EGLSurface with EGL, or your HDC with WGL. WebGL doesn't use it, so
-   * leave it null.
+   * Your `EGLSurface` on the context's display, with its config, or your `HDC`
+   * with the context's pixel format.
    */
-  surface?: bigint;
+  surface: bigint;
 }
 
 /**
  * The OpenGL texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for
+ * `MetalTextureFrame`. Otherwise they are zero.
  *
  * See `mln_open_gl_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -2357,22 +3506,35 @@ export interface OpenGlTextureFrame {
   readonly slot: number;
   readonly texture: number;
   readonly target: number;
+  /**
+   * The `GL_TEXTURE_2D` texture that holds the frame's depth and stencil.
+   */
+  readonly depthTexture: number;
+  /**
+   * The depth texture's internal format, such as GL_DEPTH24_STENCIL8, or zero
+   * for a borrowed ring's.
+   */
+  readonly depthInternalFormat: number;
 }
 
 /**
- * How a gesture's pan keeps moving the map's content after release.
+ * What kind of device a pointer is.
  *
- * See `mln_pan_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * See `mln_pointer_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
-export interface PanMomentum {
+export const PointerKind = {
+  mouse: 0,
   /**
-   * How fast the map's content moved on the screen at release, in logical
-   * pixels per second. The pan moves only when this is set.
+   * Touches use `touch_slop` and may track multiple simultaneous pointers.
    */
-  velocity?: ScreenPoint;
-  decay?: MomentumDecay;
-}
+  touch: 1,
+  pen: 2,
+} as const;
+/** One of the PointerKind values, or a value this binding does not know. */
+export type PointerKind =
+  | (typeof PointerKind)[keyof typeof PointerKind]
+  | (number & {});
 
 /**
  * An image of 8-bit RGBA pixels whose colors are multiplied by their alpha.
@@ -2406,6 +3568,24 @@ export interface ProjectedMeters {
 }
 
 /**
+ * A style's projection at one zoom: `from` turning into `to`.
+ *
+ * A zeroed definition is Mercator.
+ *
+ * See `mln_projection_definition` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export interface ProjectionDefinition {
+  from: ProjectionType;
+  to: ProjectionType;
+  /**
+   * How far `from` has turned into `to`, from 0 to 1. Ignored when `from`
+   * equals `to`. A value outside that range holds at the nearer end.
+   */
+  transition: number;
+}
+
+/**
  * A map's whole projection mode.
  *
  * Its members mean the same as those of `ProjectionModeOptions`.
@@ -2435,6 +3615,31 @@ export interface ProjectionModeOptions {
 }
 
 /**
+ * A projection that a style's
+ * &#91;projection&#93;(https://maplibre.org/maplibre-style-spec/projection/)
+ * names.
+ *
+ * See `mln_projection_type` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export const ProjectionType = {
+  mercator: 0,
+  /**
+   * Draws the map as a globe.
+   */
+  verticalPerspective: 1,
+  /**
+   * Draws the map as a globe at low zooms, and hands over to Mercator between
+   * zoom 11 and 12.
+   */
+  globe: 2,
+} as const;
+/** One of the ProjectionType values, or a value this binding does not know. */
+export type ProjectionType =
+  | (typeof ProjectionType)[keyof typeof ProjectionType]
+  | (number & {});
+
+/**
  * A rotation, as a quaternion.
  *
  * See `mln_quaternion` in the
@@ -2448,11 +3653,15 @@ export interface Quaternion {
 }
 
 /**
- * Your lock on a Vulkan queue that you and a render session both submit to.
+ * Your lock on a Vulkan queue that you and the render sessions of a GPU device
+ * all submit to.
  *
- * The session holds the lock only while it submits or presents to the queue.
- * Set both `lock` and `unlock`, or neither when you don't submit to the queue
- * yourself.
+ * A session holds the lock only while it submits or presents to the queue, or
+ * submits the empty batch that drains its work from the queue. It never holds
+ * the lock while it waits. Set both `lock` and `unlock`, or neither when you
+ * don't submit to the queue yourself.
+ *
+ * Don't hold the lock while you call the library.
  *
  * It can run on a library thread, and it can't call the library.
  *
@@ -2519,6 +3728,31 @@ export interface RenderAbandonResult {
 }
 
 /**
+ * A render backend.
+ *
+ * See `mln_render_backend` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
+ */
+export const RenderBackend = {
+  metal: 1,
+  vulkan: 2,
+  openGl: 3,
+  webGpu: 4,
+  /**
+   * D3D12, on Windows. It compiles its shaders at run time with DXC, which your
+   * app ships: `dxcompiler.dll`, 1.8.2502 or later, beside your app's
+   * executable or in another directory of the DLL search path, which doesn't
+   * take the library's own directory. Without it, the library renders on
+   * another backend.
+   */
+  d3d12: 5,
+} as const;
+/** One of the RenderBackend values, or a value this binding does not know. */
+export type RenderBackend =
+  | (typeof RenderBackend)[keyof typeof RenderBackend]
+  | (number & {});
+
+/**
  * A render backend, as a bit in a set.
  *
  * See `mln_render_backend_flag` in the
@@ -2529,6 +3763,7 @@ export const RenderBackendFlag = {
   vulkan: 2,
   openGl: 4,
   webGpu: 8,
+  d3d12: 16,
 } as const;
 /** A bitwise OR of RenderBackendFlag flags. */
 export type RenderBackendFlag = number;
@@ -2576,6 +3811,11 @@ export interface RenderFrameResult {
    * The camera and extent that a rendered frame shows.
    */
   readonly view: MapView;
+  /**
+   * Where a rendered frame drew the map, for drawing into its frame with depth.
+   * All zero for a demand that rendered nothing.
+   */
+  readonly frameProjection: FrameProjection;
   readonly mode: RenderMode;
 }
 
@@ -2640,13 +3880,20 @@ export interface RenderSessionAttachOptions {
    * The thread that runs the session's graphics work, which depends on the
    * target:
    *
-   * - `RenderDriverKind.callerGraphicsThread` for a shared or dedicated EGL or
-   *   WGL context, an existing WebGL context, or a browser's WebGPU device.
-   * - `RenderDriverKind.coreWorker` for a transferred WebGL canvas, an Android,
-   *   OpenHarmony, or Win32 window, a Wayland surface, a ring of Android
-   *   hardware buffers, dmabufs, DXGI shared textures, or IOSurfaces, or an
-   *   offscreen session.
-   * - Either one for another Metal or Vulkan target.
+   * - `RenderDriverKind.callerGraphicsThread` for a borrowed ring of WebGPU
+   *   textures.
+   * - `RenderDriverKind.coreWorker` for an offscreen target, a window, a
+   *   DirectComposition visual, or an exported ring.
+   * - `RenderDriverKind.callerGraphicsThread` for a XAML `SwapChainPanel`, on
+   *   the panel's UI thread.
+   * - Either one for a web canvas or a borrowed ring of WebGL2 textures. In a
+   *   browser both run on the thread that loaded the library:
+   *   `RenderDriverKind.coreWorker` in the library's own tasks, and
+   *   `RenderDriverKind.callerGraphicsThread` when you service the session.
+   * - Either one for a Metal layer, a Vulkan surface, an OpenGL surface, or a
+   *   borrowed ring of Metal, Vulkan, D3D12, or OpenGL textures. A build may
+   *   drive these on `RenderDriverKind.coreWorker` only, and fails an attach
+   *   with `RenderDriverKind.callerGraphicsThread` then.
    *
    * An attach with another driver fails with `Status.unsupported`.
    */
@@ -2672,13 +3919,24 @@ export interface RenderSessionAttachOptions {
   /**
    * Called when a session driven by `RenderDriverKind.callerGraphicsThread` has
    * work for `RenderSessionHandle.serviceDriverWork()`. It isn't called again
-   * until a service runs.
+   * until a service runs. It's never called on your graphics thread during a
+   * service: the service runs the work that comes while it runs, so you can
+   * call `RenderSessionHandle.serviceDriverWork()` from the wake.
    */
   driverWorkWake?: Wake;
   /**
-   * Your lock on the Vulkan queue, when you submit to it yourself.
+   * Whether an exported ring keeps the depth and stencil of each frame for you,
+   * so that you can draw into the frame depth-tested against the map, as
+   * `FrameProjection` says. The getter of the device's API, such as
+   * `AcquiredFrameHandle.withVulkanTexture()`, gets a frame's depth texture on
+   * the device, and `AcquiredFrameHandle.withOpaqueFd()` shares it across APIs
+   * when `GpuDeviceCapabilities.depthExportKinds` has the ring's kind. Keeping
+   * depth costs memory bandwidth, most on tile-based GPUs. A borrowed ring
+   * keeps depth in the textures that you give it instead, and the other targets
+   * keep none, so an attach to them with `keep_depth` fails with
+   * `Status.unsupported`.
    */
-  queueLock?: QueueLock;
+  keepDepth?: boolean;
 }
 
 /**
@@ -2704,6 +3962,11 @@ export interface RenderSessionCapabilities {
    * depend on the target and on what the device supports.
    */
   readonly consumerSyncKinds: GpuSyncKindFlag;
+  /**
+   * How an exported ring shares its textures, which says which getter gets an
+   * acquired frame's texture, or `GpuExportKind.none` for another target.
+   */
+  readonly exportKind: GpuExportKind;
 }
 
 /**
@@ -2776,6 +4039,94 @@ export const RenderSessionState = {
 export type RenderSessionState =
   | (typeof RenderSessionState)[keyof typeof RenderSessionState]
   | (number & {});
+
+/**
+ * What a render session renders into: one kind of target, and its descriptor.
+ *
+ * Every target has a size in logical pixels, which sets the map's size. The
+ * session renders it at the map's scale factor. A borrowed or exported ring
+ * hands each frame to you: acquire it with
+ * `RenderSessionHandle.acquireFrame()`, and release it with your GPU's
+ * synchronization once you have read it.
+ *
+ * The session uses the objects that the descriptor names until a replacement or
+ * release of the target completes, a detach or release of the session
+ * completes, or an abandon of it returns, except as a kind's descriptor says. A
+ * window target presents without waiting for the display, so demand at most one
+ * frame per display refresh.
+ *
+ * See `mln_render_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export type RenderTarget =
+  | { readonly kind: "offscreen"; readonly value: OffscreenTarget }
+  | { readonly kind: "metalLayer"; readonly value: MetalLayerTarget }
+  | { readonly kind: "win32Window"; readonly value: Win32WindowTarget }
+  | { readonly kind: "xlibWindow"; readonly value: XlibWindowTarget }
+  | { readonly kind: "waylandSurface"; readonly value: WaylandSurfaceTarget }
+  | { readonly kind: "androidWindow"; readonly value: AndroidWindowTarget }
+  | { readonly kind: "ohosWindow"; readonly value: OhosWindowTarget }
+  | { readonly kind: "vulkanSurface"; readonly value: VulkanSurfaceTarget }
+  | { readonly kind: "openGlSurface"; readonly value: OpenGlSurfaceTarget }
+  | {
+      readonly kind: "metalBorrowedTextures";
+      readonly value: MetalBorrowedTexturesTarget;
+    }
+  | {
+      readonly kind: "vulkanBorrowedTextures";
+      readonly value: VulkanBorrowedTexturesTarget;
+    }
+  | {
+      readonly kind: "openGlBorrowedTextures";
+      readonly value: OpenGlBorrowedTexturesTarget;
+    }
+  | {
+      readonly kind: "webGpuBorrowedTextures";
+      readonly value: WebGpuBorrowedTexturesTarget;
+    }
+  | { readonly kind: "exportedRing"; readonly value: ExportedRingTarget }
+  | { readonly kind: "webCanvas"; readonly value: WebCanvasTarget }
+  | {
+      readonly kind: "d3d12BorrowedTextures";
+      readonly value: D3d12BorrowedTexturesTarget;
+    }
+  | {
+      readonly kind: "d3d12Composition";
+      readonly value: D3d12CompositionTarget;
+    }
+  | {
+      readonly kind: "webGlBorrowedTextures";
+      readonly value: WebGlBorrowedTexturesTarget;
+    };
+
+/**
+ * A render target kind, as a bit in a set.
+ *
+ * See `mln_render_target_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export const RenderTargetKindFlag = {
+  offscreen: 1,
+  metalLayer: 2,
+  win32Window: 4,
+  xlibWindow: 8,
+  waylandSurface: 16,
+  androidWindow: 32,
+  ohosWindow: 64,
+  vulkanSurface: 512,
+  openGlSurface: 1024,
+  metalBorrowedTextures: 2048,
+  vulkanBorrowedTextures: 4096,
+  openGlBorrowedTextures: 8192,
+  webGpuBorrowedTextures: 16384,
+  exportedRing: 32768,
+  webCanvas: 65536,
+  d3d12BorrowedTextures: 131072,
+  d3d12Composition: 262144,
+  webGlBorrowedTextures: 524288,
+} as const;
+/** A bitwise OR of RenderTargetKindFlag flags. */
+export type RenderTargetKindFlag = number;
 
 /**
  * A feature that a rendered feature query found.
@@ -3060,11 +4411,15 @@ export interface ResourceResponse {
    */
   errorMessage?: string;
   /**
-   * Whether the library must request the resource again before it reuses this
-   * copy.
+   * Whether the library must not use this copy once it expires until it
+   * requests the resource again, not even while the server can't be reached, as
+   * `Cache-Control: must-revalidate` or `no-cache` says.
    */
   mustRevalidate?: boolean;
   modifiedUnixMs?: bigint;
+  /**
+   * When this copy stops being fresh. Without it, the copy never expires.
+   */
   expiresUnixMs?: bigint;
   /**
    * Empty when the resource has no ETag.
@@ -3074,6 +4429,11 @@ export interface ResourceResponse {
    * When to retry, for `ResourceResponseStatus.error`.
    */
   retryAfterUnixMs?: bigint;
+  /**
+   * Whether the library must not store this copy, as `Cache-Control: no-store`
+   * says.
+   */
+  noStore?: boolean;
 }
 
 /**
@@ -3235,6 +4595,11 @@ export interface RuntimeEvent {
 export interface RuntimeEventCameraChange {
   readonly mode: CameraChangeMode;
   readonly source: CameraChangeSource;
+  /**
+   * The parts of the camera that a gesture or its momentum moves. Empty for
+   * `CameraChangeSource.command`.
+   */
+  readonly parts: CameraChangePartFlag;
 }
 
 /**
@@ -3263,16 +4628,15 @@ export const RuntimeEventFlag = {
   mapSourceChanged: 65536n,
   offlineRegionStatusChanged: 131072n,
   offlineRegionResponseError: 262144n,
-  offlineRegionTileCountLimitExceeded: 524288n,
-  mapGlyphsRequested: 1048576n,
-  mapGlyphsLoaded: 2097152n,
-  mapGlyphsError: 4194304n,
-  mapSpriteRequested: 8388608n,
-  mapSpriteLoaded: 16777216n,
-  mapSpriteError: 33554432n,
-  allMapEvents: 66191358n,
-  allRuntimeEvents: 917504n,
-  all: 67108862n,
+  mapGlyphsRequested: 524288n,
+  mapGlyphsLoaded: 1048576n,
+  mapGlyphsError: 2097152n,
+  mapSpriteRequested: 4194304n,
+  mapSpriteLoaded: 8388608n,
+  mapSpriteError: 16777216n,
+  allMapEvents: 33161214n,
+  allRuntimeEvents: 393216n,
+  all: 33554430n,
 } as const;
 /** A bitwise OR of RuntimeEventFlag flags. */
 export type RuntimeEventFlag = bigint;
@@ -3338,21 +4702,6 @@ export interface RuntimeEventOfflineRegionStatus {
 }
 
 /**
- * The details of `RuntimeEventType.offlineRegionTileCountLimitExceeded`.
- *
- * See `mln_runtime_event_offline_region_tile_count_limit` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
- */
-export interface RuntimeEventOfflineRegionTileCountLimit {
-  readonly regionId: bigint;
-  /**
-   * The number of demo server tiles that the cache file's offline regions may
-   * hold together.
-   */
-  readonly limit: bigint;
-}
-
-/**
  * The details of an event, in the member that its `payload_type` names.
  *
  * See `mln_runtime_event_payload` in the
@@ -3378,10 +4727,6 @@ export type RuntimeEventPayload =
   | {
       readonly kind: "offlineRegionResponseError";
       readonly value: RuntimeEventOfflineRegionResponseError;
-    }
-  | {
-      readonly kind: "offlineRegionTileCountLimit";
-      readonly value: RuntimeEventOfflineRegionTileCountLimit;
     }
   | { readonly kind: "glyphs"; readonly value: RuntimeEventGlyphs }
   | { readonly kind: "sprite"; readonly value: RuntimeEventSprite }
@@ -3502,6 +4847,12 @@ export const RuntimeEventType = {
    * redraw.
    */
   mapIdle: 8,
+  /**
+   * Rendering a frame failed on the GPU, as when the device runs out of memory
+   * or the driver rejects a shader. The frame shows what did render. A map in
+   * `MapMode.continuous` raises it once for a run of failed frames, and renders
+   * again shortly in case the failure passes.
+   */
   mapRenderError: 9,
   mapRenderFrameStarted: 10,
   mapRenderFrameFinished: 11,
@@ -3524,19 +4875,12 @@ export const RuntimeEventType = {
    * A resource that the region needs failed to download.
    */
   offlineRegionResponseError: 18,
-  /**
-   * The region's download became inactive because the cache file's offline
-   * regions hold as many tiles from MapLibre's demo tile server as the limit
-   * allows. Only tiles of sources with a `maplibre://` URL count toward the
-   * limit.
-   */
-  offlineRegionTileCountLimitExceeded: 19,
-  mapGlyphsRequested: 20,
-  mapGlyphsLoaded: 21,
-  mapGlyphsError: 22,
-  mapSpriteRequested: 23,
-  mapSpriteLoaded: 24,
-  mapSpriteError: 25,
+  mapGlyphsRequested: 19,
+  mapGlyphsLoaded: 20,
+  mapGlyphsError: 21,
+  mapSpriteRequested: 22,
+  mapSpriteLoaded: 23,
+  mapSpriteError: 24,
 } as const;
 /** One of the RuntimeEventType values, or a value this binding does not know. */
 export type RuntimeEventType =
@@ -3570,8 +4914,8 @@ export interface RuntimeOptions {
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/query_8h.html).
  */
 export interface ScreenBox {
-  min?: ScreenPoint;
-  max?: ScreenPoint;
+  min: ScreenPoint;
+  max: ScreenPoint;
 }
 
 /**
@@ -3977,9 +5321,8 @@ export const StyleSourceType = {
   geoJson: 4,
   image: 5,
   video: 6,
-  annotations: 7,
-  customGeometry: 8,
-  customVector: 9,
+  customGeometry: 7,
+  customVector: 8,
 } as const;
 /** One of the StyleSourceType values, or a value this binding does not know. */
 export type StyleSourceType =
@@ -4016,6 +5359,12 @@ export interface StyleTransitionOptions {
    * Whether symbols fade in and out as the map places them.
    */
   enablePlacementTransitions?: boolean;
+  /**
+   * The share of the change that a transition shows over the share of its
+   * duration. Without it, transitions ease in and out with (0.65, 0, 0.35, 1).
+   * A style can't set it, so loading a style clears it.
+   */
+  easing?: UnitBezier;
 }
 
 /**
@@ -4031,6 +5380,27 @@ export const StyleVectorTileEncoding = {
 /** One of the StyleVectorTileEncoding values, or a value this binding does not know. */
 export type StyleVectorTileEncoding =
   | (typeof StyleVectorTileEncoding)[keyof typeof StyleVectorTileEncoding]
+  | (number & {});
+
+/**
+ * How far the skirts that hide the cracks between terrain tiles reach down.
+ *
+ * See `mln_terrain_skirt_length` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+export const TerrainSkirtLength = {
+  /**
+   * Far enough to hide the cracks.
+   */
+  auto: 0,
+  /**
+   * No skirts, so they don't show through translucent layers over the terrain.
+   */
+  none: 1,
+} as const;
+/** One of the TerrainSkirtLength values, or a value this binding does not know. */
+export type TerrainSkirtLength =
+  | (typeof TerrainSkirtLength)[keyof typeof TerrainSkirtLength]
   | (number & {});
 
 /**
@@ -4137,10 +5507,10 @@ export type TileOperation =
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
 export interface UnitBezier {
-  x1?: number;
-  y1?: number;
-  x2?: number;
-  y2?: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
 /**
@@ -4193,90 +5563,81 @@ export interface Vec3 {
 }
 
 /**
- * The vertical direction of the image that the map renders.
+ * A vector in four dimensions, such as a point in homogeneous coordinates.
  *
- * See `mln_viewport_mode` in the
+ * See `mln_vec4` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
-export const ViewportMode = {
-  default: 0,
-  /**
-   * Renders the image upside down.
-   */
-  flippedY: 1,
-} as const;
-/** One of the ViewportMode values, or a value this binding does not know. */
-export type ViewportMode =
-  | (typeof ViewportMode)[keyof typeof ViewportMode]
-  | (number & {});
+export interface Vec4 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+}
 
 /**
  * A Vulkan image of a borrowed ring.
  *
  * See `mln_vulkan_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface VulkanBorrowedTexture {
   /**
-   * Your VkImage.
+   * Your `VkImage`.
    */
   image: bigint;
   /**
-   * A 2D VkImageView of `image` with one mip level and one layer.
+   * A 2D `VkImageView` of `image` with one mip level and one layer.
    */
   imageView: bigint;
 }
 
 /**
- * A ring of your Vulkan images, for `MapHandle.attachVulkanBorrowedTexture()`.
+ * A ring of your Vulkan images to render into, on the Vulkan device that you
+ * attach on.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height`
- * give the images' size in pixels, which is usually `logical_size` times the
- * map's scale factor. Each image must have that size, `format`, and
- * VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, and belong to the context's device. The
- * ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct images.
+ * `physical_width` and `physical_height` give the images' size in pixels, which
+ * is usually `logical_size` times the map's scale factor. Each image must have
+ * that size, `format`, and `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT`, and belong to
+ * the device's `VkDevice`. The ring holds up to `TEXTURE_RING_MAX_DEPTH`
+ * distinct images.
  *
- * The session uses the images until a replacement or release of the target
- * completes, a detach or release of the session completes, or an abandon of it
- * returns.
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, renders the map's
+ * depth and stencil into it, stores them, and leaves it in
+ * `depth_final_layout`, with `owner` as for the color image. They must have the
+ * size of `textures`, `depth_format`, one sample, and
+ * `VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT`, and their views both the depth
+ * and the stencil aspect.
  *
- * See `mln_vulkan_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * See `mln_vulkan_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface VulkanBorrowedTextureDescriptor {
+export interface VulkanBorrowedTexturesTarget {
   logicalSize: LogicalSize;
   physicalWidth: number;
   physicalHeight: number;
-  context: VulkanContextDescriptor;
   textures: readonly VulkanBorrowedTexture[];
   /**
-   * The images' VkFormat.
+   * The images' `VkFormat`.
    */
   format: number;
   /**
-   * The VkImageLayout that each frame leaves its image in.
+   * The `VkImageLayout` that each frame leaves its image in.
    */
   finalLayout: number;
   owner?: VulkanImageOwner;
-}
-
-/**
- * New Vulkan images for a borrowed ring, for
- * `RenderSessionHandle.setVulkanBorrowedTextureTarget()`.
- *
- * The members and the images follow the rules of
- * `VulkanBorrowedTextureDescriptor`. The ring keeps its depth, context,
- * `format`, `final_layout`, and `owner`, so give it as many images as it
- * attached with, in that format, on the same device.
- *
- * See `mln_vulkan_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-export interface VulkanBorrowedTextureReplacement {
-  logicalSize: LogicalSize;
-  physicalWidth: number;
-  physicalHeight: number;
-  textures: readonly VulkanBorrowedTexture[];
+  depthTextures?: readonly VulkanBorrowedTexture[];
+  /**
+   * The depth images' `VkFormat`, of
+   * `GpuDeviceCapabilities.depthStencilFormats`.
+   */
+  depthFormat?: number;
+  /**
+   * The `VkImageLayout` that each frame leaves its depth image in.
+   */
+  depthFinalLayout?: number;
 }
 
 /**
@@ -4303,7 +5664,7 @@ export interface VulkanContextDescriptor {
   device: bigint;
   /**
    * A `VkQueue` from `graphics_queue_family_index` that supports graphics. If
-   * you submit to it too, set `RenderSessionAttachOptions.queueLock`.
+   * you submit to it too, give the device your `QueueLock`.
    */
   graphicsQueue: bigint;
   graphicsQueueFamilyIndex: number;
@@ -4318,39 +5679,26 @@ export interface VulkanContextDescriptor {
 }
 
 /**
- * A Vulkan device's context, as `VulkanDeviceHandle.getContext()` reports it.
+ * Your Vulkan device and queue, for `GpuDeviceHandle.wrapVulkan()`.
  *
- * See `mln_vulkan_device_context_result` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
+ * See `mln_vulkan_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
  */
-export interface VulkanDeviceContextResult {
-  readonly context: VulkanContextDescriptor;
-}
-
-/**
- * Options for `VulkanDeviceHandle.create()`.
- *
- * See `mln_vulkan_device_options` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
- */
-export interface VulkanDeviceOptions {
+export interface VulkanDeviceDescriptor {
+  context: VulkanContextDescriptor;
   /**
-   * Whether the device can present to a window. The instance then enables
-   * VK_KHR_surface and the platform's surface extensions, and the device
-   * enables VK_KHR_swapchain. Defaults to false.
+   * Your lock on `context.graphics_queue`, when you submit to it yourself. Give
+   * every device that wraps the queue the same lock.
    */
-  presentation?: boolean;
+  queueLock?: QueueLock;
   /**
-   * The 16-byte `deviceUUID` of the GPU to use, as
-   * `VkPhysicalDeviceIDProperties` reports it.
+   * The names of the device extensions that you enabled on `context.device`,
+   * such as "VK_KHR_external_semaphore_fd". Vulkan offers no way to ask a
+   * device which extensions it has, so the device offers the export kinds and
+   * `GpuSyncKind.syncFd` only when the extensions that they need are listed
+   * here, and none of them when the list is empty.
    */
-  deviceUuid?: Uint8Array;
-  /**
-   * The 8-byte `deviceLUID` of the GPU to use, as
-   * `VkPhysicalDeviceIDProperties` reports it. On Windows, this is the GPU's
-   * DXGI adapter LUID.
-   */
-  deviceLuid?: Uint8Array;
+  enabledExtensions?: readonly string[];
 }
 
 /**
@@ -4360,11 +5708,11 @@ export interface VulkanDeviceOptions {
  * image on your side before you read it. You don't need to release it back.
  *
  * See `mln_vulkan_image_owner` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export const VulkanImageOwner = {
   /**
-   * The image stays with the queue family of `graphics_queue_family_index`.
+   * The image stays with the queue family of the device's queue.
    */
   graphicsQueue: 0,
   /**
@@ -4382,48 +5730,28 @@ export type VulkanImageOwner =
   | (number & {});
 
 /**
- * A Vulkan surface to present to, for `MapHandle.attachVulkanSurface()`.
+ * Your Vulkan surface to present to.
  *
- * The device must have VK_KHR_swapchain enabled, and the queue family of
- * `graphics_queue_family_index` must support presenting to the surface. The
- * session creates the swapchain. It uses the surface until a replacement or
- * release of the target completes, a detach or release of the session
- * completes, or an abandon of it returns.
+ * Make it with the instance of the Vulkan device that you attach on. The
+ * device's queue family must support presenting to the surface. The session
+ * creates the swapchain, and destroys it but not the surface.
  *
- * See `mln_vulkan_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
+ * See `mln_vulkan_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface VulkanSurfaceDescriptor {
-  logicalSize: LogicalSize;
-  context: VulkanContextDescriptor;
-  /**
-   * Your VkSurfaceKHR.
-   */
-  surface: bigint;
-}
-
-/**
- * A new Vulkan surface for `RenderSessionHandle.setVulkanSurfaceTarget()`.
- *
- * The session presents to it with the context that it attached with, so the
- * queue family of that context's `graphics_queue_family_index` must support
- * presenting to the surface. It uses the surface until a replacement or release
- * of the target completes, a detach or release of the session completes, or an
- * abandon of it returns.
- *
- * See `mln_vulkan_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface VulkanSurfaceReplacement {
+export interface VulkanSurfaceTarget {
   logicalSize: LogicalSize;
   /**
-   * Your VkSurfaceKHR.
+   * Your `VkSurfaceKHR`.
    */
   surface: bigint;
 }
 
 /**
  * The Vulkan image of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth image, as for
+ * `MetalTextureFrame`. Otherwise they are zero.
  *
  * See `mln_vulkan_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -4456,6 +5784,22 @@ export interface VulkanTextureFrame {
    * The VkImageLayout that the frame left the image in.
    */
   readonly layout: number;
+  /**
+   * The VkImage that holds the frame's depth and stencil.
+   */
+  readonly depthImage: bigint;
+  /**
+   * A VkImageView of the depth image's depth and stencil aspects.
+   */
+  readonly depthImageView: bigint;
+  /**
+   * The depth image's VkFormat.
+   */
+  readonly depthFormat: number;
+  /**
+   * The VkImageLayout that the frame left the depth image in.
+   */
+  readonly depthLayout: number;
 }
 
 /**
@@ -4505,12 +5849,15 @@ export interface NativeWakeFields {
 }
 
 /**
- * A Wayland surface to present to, for `MapHandle.attachWaylandSurface()`.
+ * A Wayland surface to present to.
  *
- * See `mln_wayland_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
+ * Keep the display connected until the session's detach completes. On an OpenGL
+ * device, if you also use EGL on the display, initialize it before you attach.
+ *
+ * See `mln_wayland_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface WaylandSurfaceDescriptor {
+export interface WaylandSurfaceTarget {
   logicalSize: LogicalSize;
   /**
    * Your `wl_display*`.
@@ -4523,123 +5870,175 @@ export interface WaylandSurfaceDescriptor {
 }
 
 /**
- * A new Wayland surface for `RenderSessionHandle.setWaylandSurfaceTarget()`.
+ * A canvas to present to.
  *
- * See `mln_wayland_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
+ * The session makes the canvas's "webgpu" or "webgl2" context with the device's
+ * backend, and sets the canvas's size to `logical_size` at the map's scale
+ * factor. Attached without a device, it renders with the build's backend: a
+ * WebGPU build asks the browser for a device, and attaches once it has one. For
+ * an OpenGL device that wraps your WebGL2 context, the canvas must be the
+ * context's own.
+ *
+ * When the browser loses a WebGPU session's device, the session fails with
+ * `Status.targetLost`, and once you release it, you can attach a new session to
+ * the canvas. After Chromium's GPU process restarts, though, an
+ * `OffscreenCanvas` in a Web Worker shows no new frames, and the worker gets no
+ * more animation frames: the page has to load again.
+ *
+ * See `mln_web_canvas_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface WaylandSurfaceReplacement {
+export interface WebCanvasTarget {
   logicalSize: LogicalSize;
   /**
-   * Your `wl_surface*`, on the display that the session attached with.
+   * An `OffscreenCanvas`, such as one from
+   * `HTMLCanvasElement.transferControlToOffscreen()` that you posted to the
+   * library's Web Worker, or an `HTMLCanvasElement` when the library runs on
+   * the page's thread.
    */
-  surface: bigint;
+  canvas: number;
+  /**
+   * For a WebGPU device, the `GPUTextureFormat` to configure the canvas with,
+   * such as `bgra8unorm`. Empty for a format that the device's adapter prefers.
+   */
+  format?: string;
 }
 
 /**
- * The WebGL context or canvas that a render session uses.
+ * A WebGL2 texture of a borrowed ring.
+ *
+ * See `mln_web_gl_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface WebGlBorrowedTexture {
+  /**
+   * Your `WebGLTexture`.
+   */
+  texture: number;
+}
+
+/**
+ * A ring of your WebGL2 textures to render into, on an OpenGL device that
+ * `GpuDeviceHandle.wrapOpenGl()` made from your `WebGL2RenderingContext`.
+ *
+ * `physical_width` and `physical_height` give the textures' size in pixels,
+ * which is usually `logical_size` times the map's scale factor. Each texture
+ * must be a `GL_TEXTURE_2D` texture of your context with `RGBA8` storage of
+ * that size. The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, and renders the map's
+ * depth and stencil into it. They must be distinct `GL_TEXTURE_2D` textures of
+ * your context, with storage of the size of `textures` in a format of
+ * `GpuDeviceCapabilities.depthStencilFormats`.
+ *
+ * See `mln_web_gl_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+export interface WebGlBorrowedTexturesTarget {
+  logicalSize: LogicalSize;
+  physicalWidth: number;
+  physicalHeight: number;
+  textures: readonly WebGlBorrowedTexture[];
+  depthTextures?: readonly WebGlBorrowedTexture[];
+}
+
+/**
+ * The WebGL2 context that an OpenGL device wraps.
  *
  * See `mln_web_gl_context_descriptor` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface WebGlContextDescriptor {
-  kind?: WebGlContextKind;
   /**
-   * Your `EMSCRIPTEN_WEBGL_CONTEXT_HANDLE`, for an existing context.
+   * Your `WebGL2RenderingContext`.
    */
-  context?: number;
-  /**
-   * The canvas's CSS selector, for a transferred canvas.
-   */
-  canvasSelector?: string;
+  context: number;
 }
 
 /**
- * How a render session gets its WebGL context.
+ * The WebGL2 texture of an acquired frame.
  *
- * See `mln_web_gl_context_kind` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ * The depth member is set when the frame has a depth texture: one of a borrowed
+ * ring's `depth_textures`. Otherwise it is 0.
+ *
+ * See `mln_web_gl_texture_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
-export const WebGlContextKind = {
+export interface WebGlTextureFrame {
+  readonly width: number;
+  readonly height: number;
+  readonly scaleFactor: number;
   /**
-   * The session uses a context that you created with
-   * `emscripten_webgl_create_context()`.
+   * The texture's index in the descriptor's `textures`.
    */
-  existing: 0,
+  readonly slot: number;
   /**
-   * The library transfers the canvas that `canvas_selector` names to a worker
-   * and creates the context there.
+   * The `WebGLTexture`.
    */
-  transferredCanvas: 1,
-} as const;
-/** One of the WebGlContextKind values, or a value this binding does not know. */
-export type WebGlContextKind =
-  | (typeof WebGlContextKind)[keyof typeof WebGlContextKind]
-  | (number & {});
+  readonly texture: number;
+  /**
+   * The texture's target (`GL_TEXTURE_2D`).
+   */
+  readonly target: number;
+  /**
+   * The `WebGLTexture` that holds the frame's depth and stencil.
+   */
+  readonly depthTexture: number;
+}
 
 /**
  * A WebGPU texture of a borrowed ring.
  *
  * See `mln_web_gpu_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface WebGpuBorrowedTexture {
   /**
-   * Your WGPUTexture.
+   * Your `GPUTexture`.
    */
-  texture: bigint;
-  /**
-   * A WGPUTextureView of `texture`.
-   */
-  textureView: bigint;
+  texture: number;
 }
 
 /**
- * A ring of your WebGPU textures, for
- * `MapHandle.attachWebGpuBorrowedTexture()`.
+ * A ring of your WebGPU textures to render into, on a WebGPU device that wraps
+ * yours.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height`
- * give the textures' size in pixels, which is usually `logical_size` times the
- * map's scale factor. Each texture must be 2D with that size, `format`, one
- * layer, one mip level, one sample, and WGPUTextureUsage_RenderAttachment. The
- * ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ * `physical_width` and `physical_height` give the textures' size in pixels,
+ * which is usually `logical_size` times the map's scale factor. Each texture
+ * must be 2D with that size, `format`, one layer, one mip level, one sample,
+ * and `GPUTextureUsage.RENDER_ATTACHMENT`. The ring holds up to
+ * `TEXTURE_RING_MAX_DEPTH` distinct textures.
  *
- * The session uses the textures until a replacement or release of the target
- * completes, a detach or release of the session completes, or an abandon of it
- * returns.
+ * Give the ring `depth_textures` to draw into each frame depth-tested against
+ * the map, as `FrameProjection` says: one for each of `textures`, at the same
+ * index, or none. Each frame clears the one at its slot, renders the map's
+ * depth and stencil into it, and stores them. They must be 2D with the size of
+ * `textures`, `depth_format`, one layer, one mip level, one sample, and
+ * `GPUTextureUsage.RENDER_ATTACHMENT`.
  *
- * See `mln_web_gpu_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * The ring renders on a device from `GpuDeviceHandle.wrapWebGpu()`, which no
+ * build has yet: an attach with it fails with `Status.unsupported`.
+ *
+ * See `mln_web_gpu_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface WebGpuBorrowedTextureDescriptor {
-  logicalSize: LogicalSize;
-  physicalWidth: number;
-  physicalHeight: number;
-  context: WebGpuContextDescriptor;
-  textures: readonly WebGpuBorrowedTexture[];
-  /**
-   * The textures' WGPUTextureFormat.
-   */
-  format: number;
-}
-
-/**
- * New WebGPU textures for a borrowed ring, for
- * `RenderSessionHandle.setWebGpuBorrowedTextureTarget()`.
- *
- * The members and the textures follow the rules of
- * `WebGpuBorrowedTextureDescriptor`. The ring keeps its depth, context, and
- * `format`, so give it as many textures as it attached with, in that format, on
- * the same device.
- *
- * See `mln_web_gpu_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-export interface WebGpuBorrowedTextureReplacement {
+export interface WebGpuBorrowedTexturesTarget {
   logicalSize: LogicalSize;
   physicalWidth: number;
   physicalHeight: number;
   textures: readonly WebGpuBorrowedTexture[];
+  /**
+   * The textures' `GPUTextureFormat`, such as `rgba8unorm`.
+   */
+  format: string;
+  depthTextures?: readonly WebGpuBorrowedTexture[];
+  /**
+   * The depth textures' `GPUTextureFormat`, of
+   * `GpuDeviceCapabilities.depthStencilFormats`.
+   */
+  depthFormat?: string;
 }
 
 /**
@@ -4650,62 +6049,16 @@ export interface WebGpuBorrowedTextureReplacement {
  */
 export interface WebGpuContextDescriptor {
   /**
-   * A `WGPUInstance`, or null.
+   * Your `GPUDevice`. Sessions submit to its `queue`.
    */
-  instance?: bigint;
-  /**
-   * A `WGPUDevice`.
-   */
-  device: bigint;
-  /**
-   * A `WGPUQueue`, or null to use the device's queue.
-   */
-  queue?: bigint;
-}
-
-/**
- * A WebGPU surface to present to, for `MapHandle.attachWebGpuSurface()`.
- *
- * The session configures the surface. It uses the surface until a replacement
- * or release of the target completes, a detach or release of the session
- * completes, or an abandon of it returns.
- *
- * See `mln_web_gpu_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface WebGpuSurfaceDescriptor {
-  logicalSize: LogicalSize;
-  context: WebGpuContextDescriptor;
-  /**
-   * Your WGPUSurface.
-   */
-  surface: bigint;
-  /**
-   * The WGPUTextureFormat to configure the surface with.
-   */
-  format: number;
-}
-
-/**
- * A new WebGPU surface for `RenderSessionHandle.setWebGpuSurfaceTarget()`.
- *
- * The session configures it with the context and format that it attached with.
- * It uses the surface until a replacement or release of the target completes, a
- * detach or release of the session completes, or an abandon of it returns.
- *
- * See `mln_web_gpu_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-export interface WebGpuSurfaceReplacement {
-  logicalSize: LogicalSize;
-  /**
-   * Your WGPUSurface.
-   */
-  surface: bigint;
+  device: number;
 }
 
 /**
  * The WebGPU texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for
+ * `MetalTextureFrame`. Otherwise they are zero.
  *
  * See `mln_web_gpu_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -4719,38 +6072,42 @@ export interface WebGpuTextureFrame {
    */
   readonly slot: number;
   /**
-   * The WGPUTexture.
+   * The `GPUTexture`.
    */
-  readonly texture: bigint;
+  readonly texture: number;
   /**
-   * The WGPUTextureView.
+   * The texture's `GPUDevice`.
    */
-  readonly textureView: bigint;
+  readonly device: number;
   /**
-   * The texture's WGPUDevice.
+   * The texture's `GPUTextureFormat`.
    */
-  readonly device: bigint;
+  readonly format: string;
   /**
-   * The texture's WGPUTextureFormat.
+   * The `GPUTexture` that holds the frame's depth and stencil.
    */
-  readonly format: number;
+  readonly depthTexture: number;
+  /**
+   * The depth texture's `GPUTextureFormat`.
+   */
+  readonly depthFormat: string;
 }
 
 /**
- * The WGL objects that a render session makes its OpenGL context from.
+ * Your WGL context, which each session's context shares objects with.
  *
  * See `mln_wgl_context_descriptor` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 export interface WglContextDescriptor {
   /**
-   * An `HDC`.
+   * An `HDC` with the pixel format of `share_context`.
    */
   deviceContext: bigint;
   /**
-   * Your `HGLRC`, for a shared context.
+   * Your `HGLRC`.
    */
-  shareContext?: bigint;
+  shareContext: bigint;
   /**
    * Your `wglGetProcAddress`, or null to use the system's.
    */
@@ -4758,12 +6115,16 @@ export interface WglContextDescriptor {
 }
 
 /**
- * A Win32 window to present to, for `MapHandle.attachWin32Window()`.
+ * A Win32 window to present to.
  *
- * See `mln_win32_window_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
+ * On an OpenGL device, the session sets the window's pixel format, so don't set
+ * one yourself. While the window is minimized, frame demands finish with
+ * `RenderResult.targetNotReady`.
+ *
+ * See `mln_win32_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface Win32WindowDescriptor {
+export interface Win32WindowTarget {
   logicalSize: LogicalSize;
   /**
    * Your `HWND`.
@@ -4772,15 +6133,21 @@ export interface Win32WindowDescriptor {
 }
 
 /**
- * A new Win32 window for `RenderSessionHandle.setWin32WindowTarget()`.
+ * An X11 window to present to, through Xlib.
  *
- * See `mln_win32_window_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
+ * Keep the display connected until the session's detach completes.
+ *
+ * See `mln_xlib_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-export interface Win32WindowReplacement {
+export interface XlibWindowTarget {
   logicalSize: LogicalSize;
   /**
-   * Your `HWND`.
+   * Your `Display*`.
+   */
+  display: bigint;
+  /**
+   * Your `Window`, on `display`.
    */
   window: bigint;
 }
@@ -4794,13 +6161,22 @@ export interface Win32WindowReplacement {
 export const DIAGNOSTIC_MESSAGE_CAPACITY: number = 4096;
 
 /**
- * The token of the frame results that a session adds when it renders an image
- * for `MapHandle.requestStillImage()`. Your own demands can't use it.
+ * The token of the frame results of the demand that a session holds for an
+ * image of `MapHandle.requestStillImage()`, which says how that demand runs.
+ * Your own demands can't use it.
  *
  * See `MLN_FRAME_DEMAND_TOKEN_STILL_IMAGE` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
  */
 export const FRAME_DEMAND_TOKEN_STILL_IMAGE: bigint = 18446744073709551615n;
+
+/**
+ * The most events that one input or tick reports.
+ *
+ * See `MLN_GESTURE_RESULT_EVENT_CAPACITY` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+export const GESTURE_RESULT_EVENT_CAPACITY: number = 4;
 
 /**
  * The most textures that a render session's texture ring can have.

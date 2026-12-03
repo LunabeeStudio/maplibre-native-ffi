@@ -13,7 +13,12 @@ from dataclasses import replace
 from .. import docs
 from ..model import Unsupported
 from ..names import camel, pascal
-from ..semantic import conversion_doc, enum_member_prefix, required_callbacks
+from ..semantic import (
+    conversion_doc,
+    empty_variant_name,
+    enum_member_prefix,
+    required_callbacks,
+)
 from . import kotlin_java as java
 from .kotlin_abi import DATA_MODELS, Abi, LayoutError, width_expression
 
@@ -165,7 +170,7 @@ class Values:
         self.readers = {}
         self.sites = None
         # The split lowering in progress, if any: THREADED for the forms that
-        # threadedMain declares, or ASYNC for those that wasmJsMain declares.
+        # threadedMain declares, or ASYNC for those that webMain declares.
         # Each split lowering keeps the callback values that it used and the
         # writers of its split registrations.
         self.split: str | None = None
@@ -621,8 +626,8 @@ class Values:
             + variant(variant_name(v), [("value", self.public(v.value))])
             for v in union.fields
         ]
-        if union.empty_variant:
-            variants.append(f"  public data object None: {public}")
+        if (empty := empty_variant_name(union)) is not None:
+            variants.append(f"  public data object {pascal(empty)}: {public}")
         # Only a union that native returns can hold a tag this binding does not know.
         if union.native in self.bound.returned:
             variants.append(
@@ -841,6 +846,8 @@ class Values:
 
     def field_write(self, record, field, expression):
         value = field.value
+        if value.extent is not None:
+            raise Unsupported(f"{record.native}.{field.name}: inline array input")
         lines = [self.place(value, self.at("target", record, field.name), expression)]
         if value.kind == "array" or (
             value.kind == "buffer" and value.length not in {None, "nul", "1"}
@@ -894,6 +901,12 @@ class Values:
                 + "; "
                 + self.place(variant.value, union, "variant.value")
                 + " }"
+            )
+        if (empty := empty_variant_name(field.value)) is not None:
+            number = field.value.empty_variant[1]
+            lines.append(
+                f"    {public}.{pascal(empty)} -> "
+                + self.write_scalar(tag.value, tag_address, literal(number, tag_type))
             )
         if field.value.native in self.bound.returned:
             lines.append(
@@ -1021,7 +1034,16 @@ class Values:
             value.kind == "buffer" and value.length not in {None, "nul", "1"}
         ):
             count = self.read_count(record, value.length)
-            pointer = f"readAddress({address})"
+            if value.counted_inline:
+                # The count selects the elements in use, never past the extent. It
+                # compares as a signed Long, since unsigned comparison on Android
+                # needs API 26, and a count past Long.MAX_VALUE turns negative.
+                count = (
+                    f"{count}.also {{ check(it.toLong() in 0L..{value.extent}L) "
+                    '{ "native count exceeds its array" } }'
+                )
+            # An inline array's elements start at the field itself.
+            pointer = address if value.extent is not None else f"readAddress({address})"
             if value.kind == "buffer":
                 result = f"readBytes({pointer}, {count})"
                 if is_text(value):
@@ -1065,9 +1087,9 @@ class Values:
             arms.append(
                 f"{literal(number, tag_type)} -> {public}.{variant_name(variant)}({self.decode(variant.value, union)})"
             )
-        if field.value.empty_variant:
+        if (empty := empty_variant_name(field.value)) is not None:
             arms.append(
-                f"{literal(field.value.empty_variant[1], tag_type)} -> {public}.None"
+                f"{literal(field.value.empty_variant[1], tag_type)} -> {public}.{pascal(empty)}"
             )
         sizes = self.abi.size(field.value.ctype)
         arms.append(
@@ -1085,8 +1107,8 @@ class Values:
     def hidden(self):
         """What hides an internal declaration from Java, which sees it as public.
 
-        Kotlin/Wasm has no Java, and its source set can't name the annotation,
-        which is an optional expectation.
+        The browser targets have no Java, and their source set can't name the
+        annotation, which is an optional expectation.
         """
         from .kotlin_callbacks import ASYNC
 

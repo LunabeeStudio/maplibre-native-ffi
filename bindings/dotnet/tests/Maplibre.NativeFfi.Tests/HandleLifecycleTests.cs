@@ -48,7 +48,7 @@ public sealed class HandleLifecycleTests
     public async Task AHandleNamesItsIdAndWhetherItIsClosed()
     {
         await using var fixture = await NativeFixture.CreateAsync();
-        var projection = MapProjectionHandle.Create(fixture.Map.GetSnapshot().View);
+        var projection = fixture.Map.ProjectionCreate();
         var projectionId = $"0x{projection.Id:x}";
         Assert.False(projection.IsClosed);
         Assert.Equal(
@@ -97,7 +97,11 @@ public sealed class HandleLifecycleTests
             _ = runtime.ReleaseAsync();
         });
         Assert.Equal(Status.InvalidState, error.Status);
-        Assert.Contains("live or pending children", error.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains(
+            "release the runtime's maps first",
+            error.Diagnostic,
+            StringComparison.Ordinal
+        );
         await runtime.ClearResourceTransformAsync();
 
         await map.ReleaseAsync();

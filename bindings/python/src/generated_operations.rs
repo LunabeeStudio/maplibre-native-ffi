@@ -138,10 +138,6 @@ fn generated_copy_mln_camera_transition_end(
     let dict = PyDict::new(py);
     dict.set_item("outcome", generated_value(py, value.outcome)?)?;
     dict.set_item("generation", generated_value(py, value.generation)?)?;
-    dict.set_item(
-        "velocity",
-        generated_copy_mln_camera_velocity(py, &value.velocity)?,
-    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -168,18 +164,6 @@ unsafe extern "C" fn generated_callback_mln_camera_transition_handler_callback(
         },
     );
     outcome
-}
-
-fn generated_copy_mln_camera_velocity(
-    py: Python<'_>,
-    value: &sys::mln_camera_velocity,
-) -> PyResult<Py<PyAny>> {
-    let dict = PyDict::new(py);
-    dict.set_item("pan", generated_copy_mln_screen_point(py, &value.pan)?)?;
-    dict.set_item("zoom", generated_value(py, value.zoom)?)?;
-    dict.set_item("bearing", generated_value(py, value.bearing)?)?;
-    dict.set_item("pitch", generated_value(py, value.pitch)?)?;
-    Ok(dict.into_any().unbind())
 }
 
 fn generated_copy_mln_canonical_tile_id(
@@ -285,6 +269,28 @@ unsafe extern "C" fn generated_callback_mln_custom_vector_source_options_cancel_
     outcome
 }
 
+fn generated_copy_mln_d3d12_texture_frame(
+    py: Python<'_>,
+    value: &sys::mln_d3d12_texture_frame,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("width", generated_value(py, value.width)?)?;
+    dict.set_item("height", generated_value(py, value.height)?)?;
+    dict.set_item("scale_factor", generated_value(py, value.scale_factor)?)?;
+    dict.set_item("slot", generated_value(py, value.slot)?)?;
+    dict.set_item("resource", generated_value(py, value.resource as usize)?)?;
+    dict.set_item("device", generated_value(py, value.device as usize)?)?;
+    dict.set_item("format", generated_value(py, value.format)?)?;
+    dict.set_item("state", generated_value(py, value.state)?)?;
+    dict.set_item(
+        "depth_resource",
+        generated_value(py, value.depth_resource as usize)?,
+    )?;
+    dict.set_item("depth_format", generated_value(py, value.depth_format)?)?;
+    dict.set_item("depth_state", generated_value(py, value.depth_state)?)?;
+    Ok(dict.into_any().unbind())
+}
+
 fn generated_copy_mln_dma_buf_frame(
     py: Python<'_>,
     value: &sys::mln_dma_buf_frame,
@@ -341,6 +347,23 @@ fn generated_copy_mln_edge_insets(
     dict.set_item("left", generated_value(py, value.left)?)?;
     dict.set_item("bottom", generated_value(py, value.bottom)?)?;
     dict.set_item("right", generated_value(py, value.right)?)?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_frame_projection(
+    py: Python<'_>,
+    value: &sys::mln_frame_projection,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("matrix", generated_copy_mln_mat4(py, &value.matrix)?)?;
+    dict.set_item(
+        "clip_depth_range",
+        generated_value(py, value.clip_depth_range)?,
+    )?;
+    dict.set_item("near_distance", generated_value(py, value.near_distance)?)?;
+    dict.set_item("far_distance", generated_value(py, value.far_distance)?)?;
+    dict.set_item("far_depth", generated_value(py, value.far_depth)?)?;
+    dict.set_item("globe", generated_value(py, value.globe)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -437,6 +460,144 @@ fn generated_copy_mln_geo_json_source_options(
             value.fields & sys::MLN_GEO_JSON_SOURCE_OPTION_CLUSTER != 0,
             || generated_value(py, value.cluster),
         )?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gesture_event(
+    py: Python<'_>,
+    value: &sys::mln_gesture_event,
+) -> PyResult<Py<PyAny>> {
+    Ok(match value.type_ {
+        sys::MLN_GESTURE_EVENT_TAP => generated_variant(
+            py,
+            "tap",
+            generated_copy_mln_gesture_tap(py, &(unsafe { value.data.tap }))?,
+        )?,
+        sys::MLN_GESTURE_EVENT_DOUBLE_TAP => generated_variant(
+            py,
+            "double_tap",
+            generated_copy_mln_gesture_tap(py, &(unsafe { value.data.double_tap }))?,
+        )?,
+        sys::MLN_GESTURE_EVENT_TWO_FINGER_TAP => generated_variant(
+            py,
+            "two_finger_tap",
+            generated_copy_mln_gesture_tap(py, &(unsafe { value.data.two_finger_tap }))?,
+        )?,
+        sys::MLN_GESTURE_EVENT_NOTCH => generated_variant(
+            py,
+            "notch",
+            generated_copy_mln_gesture_notch_event(py, &(unsafe { value.data.notch }))?,
+        )?,
+        sys::MLN_GESTURE_EVENT_LONG_PRESS => generated_variant(
+            py,
+            "long_press",
+            generated_copy_mln_gesture_tap(py, &(unsafe { value.data.long_press }))?,
+        )?,
+        sys::MLN_GESTURE_EVENT_SINGLE_TAP => generated_variant(
+            py,
+            "single_tap",
+            generated_copy_mln_gesture_tap(py, &(unsafe { value.data.single_tap }))?,
+        )?,
+        tag => generated_unknown_variant(py, tag)?,
+    })
+}
+
+fn generated_copy_mln_gesture_notch_event(
+    py: Python<'_>,
+    value: &sys::mln_gesture_notch_event,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("axis", generated_value(py, value.axis)?)?;
+    dict.set_item("kind", generated_value(py, value.kind)?)?;
+    dict.set_item("value", generated_value(py, value.value)?)?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gesture_result(
+    py: Python<'_>,
+    value: &sys::mln_gesture_result,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("handled", generated_value(py, value.handled)?)?;
+    dict.set_item("next_tick", generated_value(py, value.next_tick)?)?;
+    dict.set_item("next_tick_ms", generated_value(py, value.next_tick_ms)?)?;
+    dict.set_item(
+        "box_zoom_active",
+        generated_value(py, value.box_zoom_active)?,
+    )?;
+    dict.set_item(
+        "box_zoom",
+        generated_copy_mln_screen_box(py, &value.box_zoom)?,
+    )?;
+    dict.set_item(
+        "events",
+        generated_list(
+            py,
+            value
+                .events
+                .get(..generated_count(value.event_count)?)
+                .ok_or_else(|| native_error("native count exceeds its array"))?,
+            |element| generated_copy_mln_gesture_event(py, element),
+        )?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gesture_tap(
+    py: Python<'_>,
+    value: &sys::mln_gesture_tap,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("id", generated_value(py, value.id)?)?;
+    dict.set_item(
+        "position",
+        generated_copy_mln_screen_point(py, &value.position)?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gpu_device_capabilities(
+    py: Python<'_>,
+    value: &sys::mln_gpu_device_capabilities,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("backend", generated_value(py, value.backend)?)?;
+    dict.set_item("target_kinds", generated_value(py, value.target_kinds)?)?;
+    dict.set_item("export_kinds", generated_value(py, value.export_kinds)?)?;
+    dict.set_item("sync_kinds", generated_value(py, value.sync_kinds)?)?;
+    dict.set_item(
+        "depth_stencil_formats",
+        generated_value(py, value.depth_stencil_formats)?,
+    )?;
+    dict.set_item(
+        "depth_export_kinds",
+        generated_value(py, value.depth_export_kinds)?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gpu_device_d3d12_context_result(
+    py: Python<'_>,
+    value: &sys::mln_gpu_device_d3d12_context_result,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("device", generated_value(py, value.device as usize)?)?;
+    dict.set_item(
+        "command_queue",
+        generated_value(py, value.command_queue as usize)?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_gpu_device_vulkan_context_result(
+    py: Python<'_>,
+    value: &sys::mln_gpu_device_vulkan_context_result,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item(
+        "context",
+        generated_copy_mln_vulkan_context_descriptor(py, &value.context)?,
     )?;
     Ok(dict.into_any().unbind())
 }
@@ -552,18 +713,26 @@ fn generated_copy_mln_map_projection_camera_result(
     Ok(dict.into_any().unbind())
 }
 
+fn generated_copy_mln_map_projection_terrain_elevation_result(
+    py: Python<'_>,
+    value: &sys::mln_map_projection_terrain_elevation_result,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("has_elevation", generated_value(py, value.has_elevation)?)?;
+    dict.set_item(
+        "elevation_meters",
+        generated_value(py, value.elevation_meters)?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
 fn generated_copy_mln_map_snapshot(
     py: Python<'_>,
     value: &sys::mln_map_snapshot,
 ) -> PyResult<Py<PyAny>> {
     let dict = PyDict::new(py);
-    dict.set_item("debug_flags", generated_value(py, value.debug_flags)?)?;
     dict.set_item("generation", generated_value(py, value.generation)?)?;
     dict.set_item("fully_loaded", generated_value(py, value.fully_loaded)?)?;
-    dict.set_item(
-        "rendering_stats_view_enabled",
-        generated_value(py, value.rendering_stats_view_enabled)?,
-    )?;
     dict.set_item(
         "gesture_in_progress",
         generated_value(py, value.gesture_in_progress)?,
@@ -590,6 +759,10 @@ fn generated_copy_mln_map_snapshot(
         generated_copy_mln_free_camera(py, &value.free_camera)?,
     )?;
     dict.set_item("view", generated_copy_mln_map_view(py, &value.view)?)?;
+    dict.set_item(
+        "globe_rendering",
+        generated_value(py, value.globe_rendering)?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -628,6 +801,10 @@ fn generated_copy_mln_map_view(py: Python<'_>, value: &sys::mln_map_view) -> PyR
         "viewport",
         generated_copy_mln_map_viewport(py, &value.viewport)?,
     )?;
+    dict.set_item(
+        "projection",
+        generated_copy_mln_projection_definition(py, &value.projection)?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -641,11 +818,27 @@ fn generated_copy_mln_map_viewport(
         generated_value(py, value.north_orientation)?,
     )?;
     dict.set_item("constrain_mode", generated_value(py, value.constrain_mode)?)?;
-    dict.set_item("viewport_mode", generated_value(py, value.viewport_mode)?)?;
     dict.set_item(
         "frustum_offset",
         generated_copy_mln_edge_insets(py, &value.frustum_offset)?,
     )?;
+    dict.set_item(
+        "center_clamped_to_ground",
+        generated_value(py, value.center_clamped_to_ground)?,
+    )?;
+    dict.set_item(
+        "globe_free_bearing",
+        generated_value(py, value.globe_free_bearing)?,
+    )?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_mat4(py: Python<'_>, value: &sys::mln_mat4) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("x", generated_copy_mln_vec4(py, &value.x)?)?;
+    dict.set_item("y", generated_copy_mln_vec4(py, &value.y)?)?;
+    dict.set_item("z", generated_copy_mln_vec4(py, &value.z)?)?;
+    dict.set_item("w", generated_copy_mln_vec4(py, &value.w)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -661,6 +854,14 @@ fn generated_copy_mln_metal_texture_frame(
     dict.set_item("texture", generated_value(py, value.texture as usize)?)?;
     dict.set_item("device", generated_value(py, value.device as usize)?)?;
     dict.set_item("pixel_format", generated_value(py, value.pixel_format)?)?;
+    dict.set_item(
+        "depth_texture",
+        generated_value(py, value.depth_texture as usize)?,
+    )?;
+    dict.set_item(
+        "depth_pixel_format",
+        generated_value(py, value.depth_pixel_format)?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -704,6 +905,38 @@ fn generated_copy_mln_offline_region_definition(
         )?,
         tag => generated_unknown_variant(py, tag)?,
     })
+}
+
+fn generated_copy_mln_offline_region_expiry(
+    py: Python<'_>,
+    value: &sys::mln_offline_region_expiry,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item(
+        "stale_after_unix_ms",
+        generated_optional(
+            py,
+            value.fields & sys::MLN_OFFLINE_REGION_EXPIRY_STALE_AFTER != 0,
+            || generated_value(py, value.stale_after_unix_ms),
+        )?,
+    )?;
+    dict.set_item(
+        "usable_offline_until_unix_ms",
+        generated_optional(
+            py,
+            value.fields & sys::MLN_OFFLINE_REGION_EXPIRY_USABLE_OFFLINE_UNTIL != 0,
+            || generated_value(py, value.usable_offline_until_unix_ms),
+        )?,
+    )?;
+    dict.set_item(
+        "stale_resource_count",
+        generated_value(py, value.stale_resource_count)?,
+    )?;
+    dict.set_item(
+        "unusable_resource_count",
+        generated_value(py, value.unusable_resource_count)?,
+    )?;
+    Ok(dict.into_any().unbind())
 }
 
 fn generated_copy_mln_offline_region_info(
@@ -780,6 +1013,35 @@ fn generated_copy_mln_offline_tile_pyramid_region_definition(
     Ok(dict.into_any().unbind())
 }
 
+fn generated_copy_mln_opaque_fd_frame(
+    py: Python<'_>,
+    value: &sys::mln_opaque_fd_frame,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("width", generated_value(py, value.width)?)?;
+    dict.set_item("height", generated_value(py, value.height)?)?;
+    dict.set_item("scale_factor", generated_value(py, value.scale_factor)?)?;
+    dict.set_item("slot", generated_value(py, value.slot)?)?;
+    dict.set_item("fd", generated_value(py, value.fd)?)?;
+    dict.set_item(
+        "allocation_size",
+        generated_value(py, value.allocation_size)?,
+    )?;
+    dict.set_item("dedicated", generated_value(py, value.dedicated)?)?;
+    dict.set_item("format", generated_value(py, value.format)?)?;
+    dict.set_item("depth_fd", generated_value(py, value.depth_fd)?)?;
+    dict.set_item(
+        "depth_allocation_size",
+        generated_value(py, value.depth_allocation_size)?,
+    )?;
+    dict.set_item(
+        "depth_dedicated",
+        generated_value(py, value.depth_dedicated)?,
+    )?;
+    dict.set_item("depth_format", generated_value(py, value.depth_format)?)?;
+    Ok(dict.into_any().unbind())
+}
+
 fn generated_copy_mln_open_gl_texture_frame(
     py: Python<'_>,
     value: &sys::mln_open_gl_texture_frame,
@@ -791,6 +1053,11 @@ fn generated_copy_mln_open_gl_texture_frame(
     dict.set_item("slot", generated_value(py, value.slot)?)?;
     dict.set_item("texture", generated_value(py, value.texture)?)?;
     dict.set_item("target", generated_value(py, value.target)?)?;
+    dict.set_item("depth_texture", generated_value(py, value.depth_texture)?)?;
+    dict.set_item(
+        "depth_internal_format",
+        generated_value(py, value.depth_internal_format)?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -801,6 +1068,17 @@ fn generated_copy_mln_projected_meters(
     let dict = PyDict::new(py);
     dict.set_item("northing", generated_value(py, value.northing)?)?;
     dict.set_item("easting", generated_value(py, value.easting)?)?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_projection_definition(
+    py: Python<'_>,
+    value: &sys::mln_projection_definition,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("from_", generated_value(py, value.from)?)?;
+    dict.set_item("to", generated_value(py, value.to)?)?;
+    dict.set_item("transition", generated_value(py, value.transition)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -858,6 +1136,10 @@ fn generated_copy_mln_render_frame_result(
     )?;
     dict.set_item("needs_repaint", generated_value(py, value.needs_repaint)?)?;
     dict.set_item("view", generated_copy_mln_map_view(py, &value.view)?)?;
+    dict.set_item(
+        "frame_projection",
+        generated_copy_mln_frame_projection(py, &value.frame_projection)?,
+    )?;
     dict.set_item("mode", generated_value(py, value.mode)?)?;
     Ok(dict.into_any().unbind())
 }
@@ -881,6 +1163,7 @@ fn generated_copy_mln_render_session_capabilities(
         "consumer_sync_kinds",
         generated_value(py, value.consumer_sync_kinds)?,
     )?;
+    dict.set_item("export_kind", generated_value(py, value.export_kind)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1165,14 +1448,6 @@ fn generated_copy_mln_runtime_event(
                     &(unsafe { value.payload.offline_region_response_error }),
                 )?,
             )?,
-            sys::MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_TILE_COUNT_LIMIT => generated_variant(
-                py,
-                "offline_region_tile_count_limit",
-                generated_copy_mln_runtime_event_offline_region_tile_count_limit(
-                    py,
-                    &(unsafe { value.payload.offline_region_tile_count_limit }),
-                )?,
-            )?,
             sys::MLN_RUNTIME_EVENT_PAYLOAD_GLYPHS => generated_variant(
                 py,
                 "glyphs",
@@ -1196,6 +1471,7 @@ fn generated_copy_mln_runtime_event_camera_change(
     let dict = PyDict::new(py);
     dict.set_item("mode", generated_value(py, value.mode)?)?;
     dict.set_item("source", generated_value(py, value.source)?)?;
+    dict.set_item("parts", generated_value(py, value.parts)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1285,16 +1561,6 @@ fn generated_copy_mln_runtime_event_offline_region_status(
     Ok(dict.into_any().unbind())
 }
 
-fn generated_copy_mln_runtime_event_offline_region_tile_count_limit(
-    py: Python<'_>,
-    value: &sys::mln_runtime_event_offline_region_tile_count_limit,
-) -> PyResult<Py<PyAny>> {
-    let dict = PyDict::new(py);
-    dict.set_item("region_id", generated_value(py, value.region_id)?)?;
-    dict.set_item("limit", generated_value(py, value.limit)?)?;
-    Ok(dict.into_any().unbind())
-}
-
 fn generated_copy_mln_runtime_event_render_frame(
     py: Python<'_>,
     value: &sys::mln_runtime_event_render_frame,
@@ -1349,6 +1615,16 @@ fn generated_copy_mln_runtime_event_tile_action(
     dict.set_item("source_id", generated_text(py, value.source_id)?)?;
     dict.set_item("operation", generated_value(py, value.operation)?)?;
     dict.set_item("tile_id", generated_copy_mln_tile_id(py, &value.tile_id)?)?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_screen_box(
+    py: Python<'_>,
+    value: &sys::mln_screen_box,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("min", generated_copy_mln_screen_point(py, &value.min)?)?;
+    dict.set_item("max", generated_copy_mln_screen_point(py, &value.max)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1569,6 +1845,14 @@ fn generated_copy_mln_style_transition_options(
             || generated_value(py, value.enable_placement_transitions),
         )?,
     )?;
+    dict.set_item(
+        "easing",
+        generated_optional(
+            py,
+            value.fields & sys::MLN_STYLE_TRANSITION_OPTION_EASING != 0,
+            || generated_copy_mln_unit_bezier(py, &value.easing),
+        )?,
+    )?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1607,11 +1891,32 @@ fn generated_copy_mln_tile_id(py: Python<'_>, value: &sys::mln_tile_id) -> PyRes
     Ok(dict.into_any().unbind())
 }
 
+fn generated_copy_mln_unit_bezier(
+    py: Python<'_>,
+    value: &sys::mln_unit_bezier,
+) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("x1", generated_value(py, value.x1)?)?;
+    dict.set_item("y1", generated_value(py, value.y1)?)?;
+    dict.set_item("x2", generated_value(py, value.x2)?)?;
+    dict.set_item("y2", generated_value(py, value.y2)?)?;
+    Ok(dict.into_any().unbind())
+}
+
 fn generated_copy_mln_vec3(py: Python<'_>, value: &sys::mln_vec3) -> PyResult<Py<PyAny>> {
     let dict = PyDict::new(py);
     dict.set_item("x", generated_value(py, value.x)?)?;
     dict.set_item("y", generated_value(py, value.y)?)?;
     dict.set_item("z", generated_value(py, value.z)?)?;
+    Ok(dict.into_any().unbind())
+}
+
+fn generated_copy_mln_vec4(py: Python<'_>, value: &sys::mln_vec4) -> PyResult<Py<PyAny>> {
+    let dict = PyDict::new(py);
+    dict.set_item("x", generated_value(py, value.x)?)?;
+    dict.set_item("y", generated_value(py, value.y)?)?;
+    dict.set_item("z", generated_value(py, value.z)?)?;
+    dict.set_item("w", generated_value(py, value.w)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1645,18 +1950,6 @@ fn generated_copy_mln_vulkan_context_descriptor(
     Ok(dict.into_any().unbind())
 }
 
-fn generated_copy_mln_vulkan_device_context_result(
-    py: Python<'_>,
-    value: &sys::mln_vulkan_device_context_result,
-) -> PyResult<Py<PyAny>> {
-    let dict = PyDict::new(py);
-    dict.set_item(
-        "context",
-        generated_copy_mln_vulkan_context_descriptor(py, &value.context)?,
-    )?;
-    Ok(dict.into_any().unbind())
-}
-
 fn generated_copy_mln_vulkan_texture_frame(
     py: Python<'_>,
     value: &sys::mln_vulkan_texture_frame,
@@ -1671,6 +1964,13 @@ fn generated_copy_mln_vulkan_texture_frame(
     dict.set_item("device", generated_value(py, value.device as usize)?)?;
     dict.set_item("format", generated_value(py, value.format)?)?;
     dict.set_item("layout", generated_value(py, value.layout)?)?;
+    dict.set_item("depth_image", generated_value(py, value.depth_image)?)?;
+    dict.set_item(
+        "depth_image_view",
+        generated_value(py, value.depth_image_view)?,
+    )?;
+    dict.set_item("depth_format", generated_value(py, value.depth_format)?)?;
+    dict.set_item("depth_layout", generated_value(py, value.depth_layout)?)?;
     Ok(dict.into_any().unbind())
 }
 
@@ -1688,63 +1988,13 @@ unsafe extern "C" fn generated_callback_mln_wake_callback(user_data: *mut std::f
     outcome
 }
 
-fn generated_input_mln_anchored_momentum<'py>(
+fn generated_input_mln_android_window_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_anchored_momentum> {
-    let mut raw: sys::mln_anchored_momentum = unsafe { std::mem::zeroed() };
-    raw.fields = 0;
-    if let Some(field) = generated_present(value, "velocity")? {
-        raw.velocity = field.extract::<f64>()?;
-        raw.fields |= sys::MLN_ANCHORED_MOMENTUM_VELOCITY;
-    }
-    if let Some(field) = generated_present(value, "anchor")? {
-        raw.anchor = generated_input_mln_screen_point(&field, storage)?;
-        raw.fields |= sys::MLN_ANCHORED_MOMENTUM_ANCHOR;
-    }
-    raw.decay = generated_input_mln_momentum_decay(&value.getattr("decay")?, storage)?;
-    if let Some(field) = generated_present(value, "snap")? {
-        raw.snap = generated_input_mln_momentum_snap(&field, storage)?;
-        raw.fields |= sys::MLN_ANCHORED_MOMENTUM_SNAP;
-    }
-    Ok(raw)
-}
-
-fn generated_input_mln_android_hardware_buffer_ring_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_android_hardware_buffer_ring_descriptor> {
-    let mut raw: sys::mln_android_hardware_buffer_ring_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_android_hardware_buffer_ring_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.buffer_count = value.getattr("buffer_count")?.extract::<u32>()?;
-    raw.usage = value.getattr("usage")?.extract::<u64>()?;
-    Ok(raw)
-}
-
-fn generated_input_mln_android_surface_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_android_surface_descriptor> {
-    let mut raw: sys::mln_android_surface_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_android_surface_descriptor>() as _;
+) -> PyResult<sys::mln_android_window_target> {
+    let mut raw: sys::mln_android_window_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.window = value.getattr("window")?.extract::<usize>()? as _;
-    raw.jni_env = value.getattr("jni_env")?.extract::<usize>()? as _;
-    raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
-    Ok(raw)
-}
-
-fn generated_input_mln_android_surface_replacement<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_android_surface_replacement> {
-    let mut raw: sys::mln_android_surface_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_android_surface_replacement>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.window = value.getattr("window")?.extract::<usize>()? as _;
-    raw.jni_env = value.getattr("jni_env")?.extract::<usize>()? as _;
-    raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
     Ok(raw)
 }
 
@@ -1765,6 +2015,10 @@ fn generated_input_mln_animation_options<'py>(
     if let Some(field) = generated_present(value, "min_zoom")? {
         raw.min_zoom = field.extract::<f64>()?;
         raw.fields |= sys::MLN_ANIMATION_OPTION_MIN_ZOOM;
+    }
+    if let Some(field) = generated_present(value, "max_duration_ms")? {
+        raw.max_duration_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_ANIMATION_OPTION_MAX_DURATION;
     }
     if let Some(field) = generated_present(value, "easing")? {
         raw.easing = generated_input_mln_unit_bezier(&field, storage)?;
@@ -1836,7 +2090,6 @@ fn generated_input_mln_camera_delta<'py>(
     let mut raw: sys::mln_camera_delta = unsafe { std::mem::zeroed() };
     raw.size = std::mem::size_of::<sys::mln_camera_delta>() as _;
     raw.fields = 0;
-    raw.reserved = 0;
     if let Some(field) = generated_present(value, "offset")? {
         raw.offset = generated_input_mln_screen_point(&field, storage)?;
         raw.fields |= sys::MLN_CAMERA_DELTA_OFFSET;
@@ -1857,14 +2110,7 @@ fn generated_input_mln_camera_delta<'py>(
         raw.anchor = generated_input_mln_screen_point(&field, storage)?;
         raw.fields |= sys::MLN_CAMERA_DELTA_ANCHOR;
     }
-    if let Some(field) = generated_present(value, "momentum")? {
-        raw.momentum = generated_input_mln_gesture_momentum(&field, storage)?;
-        raw.fields |= sys::MLN_CAMERA_DELTA_MOMENTUM;
-    }
     raw.animation = generated_input_mln_animation_options(&value.getattr("animation")?, storage)?;
-    raw.gesture_phase = value
-        .getattr("gesture_phase")?
-        .extract::<sys::mln_gesture_phase>()?;
     Ok(raw)
 }
 
@@ -1875,6 +2121,10 @@ fn generated_input_mln_camera_fit_options<'py>(
     let mut raw: sys::mln_camera_fit_options = unsafe { std::mem::zeroed() };
     raw.size = std::mem::size_of::<sys::mln_camera_fit_options>() as _;
     raw.fields = 0;
+    if let Some(field) = generated_present(value, "margin")? {
+        raw.margin = generated_input_mln_edge_insets(&field, storage)?;
+        raw.fields |= sys::MLN_CAMERA_FIT_OPTION_MARGIN;
+    }
     if let Some(field) = generated_present(value, "padding")? {
         raw.padding = generated_input_mln_edge_insets(&field, storage)?;
         raw.fields |= sys::MLN_CAMERA_FIT_OPTION_PADDING;
@@ -1886,6 +2136,10 @@ fn generated_input_mln_camera_fit_options<'py>(
     if let Some(field) = generated_present(value, "pitch")? {
         raw.pitch = field.extract::<f64>()?;
         raw.fields |= sys::MLN_CAMERA_FIT_OPTION_PITCH;
+    }
+    if let Some(field) = generated_present(value, "max_zoom")? {
+        raw.max_zoom = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_CAMERA_FIT_OPTION_MAX_ZOOM;
     }
     Ok(raw)
 }
@@ -1976,15 +2230,11 @@ fn generated_input_mln_camera_update<'py>(
 ) -> PyResult<sys::mln_camera_update> {
     let mut raw: sys::mln_camera_update = unsafe { std::mem::zeroed() };
     raw.size = std::mem::size_of::<sys::mln_camera_update>() as _;
-    raw.reserved = 0;
     raw.mode = value
         .getattr("mode")?
         .extract::<sys::mln_camera_update_mode>()?;
     raw.camera = generated_input_mln_camera_options(&value.getattr("camera")?, storage)?;
     raw.animation = generated_input_mln_animation_options(&value.getattr("animation")?, storage)?;
-    raw.gesture_phase = value
-        .getattr("gesture_phase")?
-        .extract::<sys::mln_gesture_phase>()?;
     Ok(raw)
 }
 
@@ -2058,6 +2308,24 @@ fn generated_input_mln_custom_geometry_source_options<'py>(
     Ok(raw)
 }
 
+fn generated_input_mln_custom_layer_host<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_custom_layer_host> {
+    let mut raw: sys::mln_custom_layer_host = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_custom_layer_host>() as _;
+    if let Some(native) = storage.native_registration(value, "mln_custom_layer_host")? {
+        raw.user_data = native.user_data as _;
+        raw.release_user_data = unsafe { std::mem::transmute::<usize, _>(native.release) };
+        raw.prerender = unsafe { std::mem::transmute::<usize, _>(native.callbacks[0]) };
+        raw.render = unsafe { std::mem::transmute::<usize, _>(native.callbacks[1]) };
+        raw.deinitialize = unsafe { std::mem::transmute::<usize, _>(native.callbacks[2]) };
+        raw.context_lost = unsafe { std::mem::transmute::<usize, _>(native.callbacks[3]) };
+        return Ok(raw);
+    }
+    Ok(raw)
+}
+
 fn generated_input_mln_custom_vector_source_options<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
@@ -2096,6 +2364,68 @@ fn generated_input_mln_custom_vector_source_options<'py>(
     Ok(raw)
 }
 
+fn generated_input_mln_d3d12_borrowed_texture<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_d3d12_borrowed_texture> {
+    let _ = storage;
+    let mut raw: sys::mln_d3d12_borrowed_texture = unsafe { std::mem::zeroed() };
+    raw.resource = value.getattr("resource")?.extract::<usize>()? as _;
+    Ok(raw)
+}
+
+fn generated_input_mln_d3d12_borrowed_textures_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_d3d12_borrowed_textures_target> {
+    let mut raw: sys::mln_d3d12_borrowed_textures_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
+    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
+    raw.textures = {
+        let items = generated_items(&value.getattr("textures")?, |item| {
+            generated_input_mln_d3d12_borrowed_texture(&item, storage)
+        })?;
+        raw.texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.state = value.getattr("state")?.extract::<u32>()?;
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
+            generated_input_mln_d3d12_borrowed_texture(&item, storage)
+        })?;
+        raw.depth_texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.depth_state = value.getattr("depth_state")?.extract::<u32>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_d3d12_composition_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_d3d12_composition_target> {
+    let mut raw: sys::mln_d3d12_composition_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.kind = value
+        .getattr("kind")?
+        .extract::<sys::mln_d3d12_composition_kind>()?;
+    raw.object = value.getattr("object")?.extract::<usize>()? as _;
+    Ok(raw)
+}
+
+fn generated_input_mln_d3d12_device_descriptor<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_d3d12_device_descriptor> {
+    let _ = storage;
+    let mut raw: sys::mln_d3d12_device_descriptor = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_d3d12_device_descriptor>() as _;
+    raw.device = value.getattr("device")?.extract::<usize>()? as _;
+    raw.command_queue = value.getattr("command_queue")?.extract::<usize>()? as _;
+    Ok(raw)
+}
+
 fn generated_input_mln_dma_buf_format<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
@@ -2104,35 +2434,6 @@ fn generated_input_mln_dma_buf_format<'py>(
     let mut raw: sys::mln_dma_buf_format = unsafe { std::mem::zeroed() };
     raw.fourcc = value.getattr("fourcc")?.extract::<u32>()?;
     raw.modifier = value.getattr("modifier")?.extract::<u64>()?;
-    Ok(raw)
-}
-
-fn generated_input_mln_dma_buf_ring_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_dma_buf_ring_descriptor> {
-    let mut raw: sys::mln_dma_buf_ring_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_dma_buf_ring_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.buffer_count = value.getattr("buffer_count")?.extract::<u32>()?;
-    raw.formats = {
-        let items = generated_items(&value.getattr("formats")?, |item| {
-            generated_input_mln_dma_buf_format(&item, storage)
-        })?;
-        raw.format_count = generated_length(items.len())?;
-        storage.keep_array(items)
-    };
-    Ok(raw)
-}
-
-fn generated_input_mln_dxgi_shared_texture_ring_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_dxgi_shared_texture_ring_descriptor> {
-    let mut raw: sys::mln_dxgi_shared_texture_ring_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_dxgi_shared_texture_ring_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.texture_count = value.getattr("texture_count")?.extract::<u32>()?;
     Ok(raw)
 }
 
@@ -2158,10 +2459,30 @@ fn generated_input_mln_egl_context_descriptor<'py>(
     raw.display = value.getattr("display")?.extract::<usize>()? as _;
     raw.config = value.getattr("config")?.extract::<usize>()? as _;
     raw.share_context = value.getattr("share_context")?.extract::<usize>()? as _;
-    raw.client_api = value
-        .getattr("client_api")?
-        .extract::<sys::mln_open_gl_client_api>()?;
     raw.get_proc_address = value.getattr("get_proc_address")?.extract::<usize>()? as _;
+    Ok(raw)
+}
+
+fn generated_input_mln_exported_ring_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_exported_ring_target> {
+    let mut raw: sys::mln_exported_ring_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.texture_count = value.getattr("texture_count")?.extract::<u32>()?;
+    raw.export_kinds = value
+        .getattr("export_kinds")?
+        .extract::<sys::mln_gpu_export_kind_flags>()?;
+    raw.dma_buf_formats = {
+        let items = generated_items(&value.getattr("dma_buf_formats")?, |item| {
+            generated_input_mln_dma_buf_format(&item, storage)
+        })?;
+        raw.dma_buf_format_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.android_hardware_buffer_usage = value
+        .getattr("android_hardware_buffer_usage")?
+        .extract::<u64>()?;
     Ok(raw)
 }
 
@@ -2222,17 +2543,21 @@ fn generated_input_mln_frame_demand<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_frame_pacer_options<'py>(
+fn generated_input_mln_frame_pacing_options<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_frame_pacer_options> {
+) -> PyResult<sys::mln_frame_pacing_options> {
     let _ = storage;
-    let mut raw: sys::mln_frame_pacer_options = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_frame_pacer_options>() as _;
+    let mut raw: sys::mln_frame_pacing_options = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_frame_pacing_options>() as _;
     raw.fields = 0;
     if let Some(field) = generated_present(value, "maximum_frames_per_second")? {
         raw.maximum_frames_per_second = field.extract::<u32>()?;
-        raw.fields |= sys::MLN_FRAME_PACER_OPTION_MAXIMUM_FRAMES_PER_SECOND;
+        raw.fields |= sys::MLN_FRAME_PACING_OPTION_MAXIMUM_FRAMES_PER_SECOND;
+    }
+    if let Some(field) = generated_present(value, "view")? {
+        raw.view = field.extract::<usize>()? as _;
+        raw.fields |= sys::MLN_FRAME_PACING_OPTION_VIEW;
     }
     Ok(raw)
 }
@@ -2302,15 +2627,457 @@ fn generated_input_mln_geo_json_source_options<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_gesture_momentum<'py>(
+fn generated_input_mln_gesture_axes<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_gesture_momentum> {
-    let mut raw: sys::mln_gesture_momentum = unsafe { std::mem::zeroed() };
-    raw.pan = generated_input_mln_pan_momentum(&value.getattr("pan")?, storage)?;
-    raw.zoom = generated_input_mln_anchored_momentum(&value.getattr("zoom")?, storage)?;
-    raw.bearing = generated_input_mln_anchored_momentum(&value.getattr("bearing")?, storage)?;
-    raw.pitch = generated_input_mln_anchored_momentum(&value.getattr("pitch")?, storage)?;
+) -> PyResult<sys::mln_gesture_axes> {
+    let mut raw: sys::mln_gesture_axes = unsafe { std::mem::zeroed() };
+    raw.pan = generated_input_mln_gesture_pan_options(&value.getattr("pan")?, storage)?;
+    raw.zoom = generated_input_mln_gesture_axis_options(&value.getattr("zoom")?, storage)?;
+    raw.bearing = generated_input_mln_gesture_axis_options(&value.getattr("bearing")?, storage)?;
+    raw.pitch = generated_input_mln_gesture_axis_options(&value.getattr("pitch")?, storage)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_axis_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_axis_options> {
+    let mut raw: sys::mln_gesture_axis_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "enabled")? {
+        raw.enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "glides")? {
+        raw.glides = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_GLIDES;
+    }
+    if let Some(field) = generated_present(value, "momentum")? {
+        raw.momentum = generated_input_mln_momentum_decay(&field, storage)?;
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_MOMENTUM;
+    }
+    if let Some(field) = generated_present(value, "snaps")? {
+        raw.snaps = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_SNAPS;
+    }
+    if let Some(field) = generated_present(value, "snap")? {
+        raw.snap = generated_input_mln_momentum_snap(&field, storage)?;
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_SNAP;
+    }
+    if let Some(field) = generated_present(value, "notches")? {
+        raw.notches = {
+            let items = generated_items(&field, |item| {
+                generated_input_mln_gesture_notch(&item, storage)
+            })?;
+            raw.notch_count = generated_length(items.len())?;
+            storage.keep_array(items)
+        };
+        raw.fields |= sys::MLN_GESTURE_AXIS_OPTION_NOTCHES;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_behavior_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_behavior_options> {
+    let mut raw: sys::mln_gesture_behavior_options = unsafe { std::mem::zeroed() };
+    raw.drag = generated_input_mln_gesture_drag_options(&value.getattr("drag")?, storage)?;
+    raw.pinch = generated_input_mln_gesture_pinch_options(&value.getattr("pinch")?, storage)?;
+    raw.tap_drag =
+        generated_input_mln_gesture_tap_drag_options(&value.getattr("tap_drag")?, storage)?;
+    raw.double_tap =
+        generated_input_mln_gesture_tap_zoom_options(&value.getattr("double_tap")?, storage)?;
+    raw.two_finger_tap =
+        generated_input_mln_gesture_tap_zoom_options(&value.getattr("two_finger_tap")?, storage)?;
+    raw.box_zoom =
+        generated_input_mln_gesture_box_zoom_options(&value.getattr("box_zoom")?, storage)?;
+    raw.deltas = generated_input_mln_gesture_delta_options(&value.getattr("deltas")?, storage)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_box_zoom_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_box_zoom_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_box_zoom_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "enabled")? {
+        raw.enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_BOX_ZOOM_OPTION_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "duration_ms")? {
+        raw.duration_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_BOX_ZOOM_OPTION_DURATION_MS;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_delta<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_delta> {
+    let mut raw: sys::mln_gesture_delta = unsafe { std::mem::zeroed() };
+    raw.has_anchor = value.getattr("has_anchor")?.extract::<bool>()?;
+    raw.anchor = generated_input_mln_screen_point(&value.getattr("anchor")?, storage)?;
+    raw.discrete = value.getattr("discrete")?.extract::<bool>()?;
+    raw.pan = generated_input_mln_screen_point(&value.getattr("pan")?, storage)?;
+    raw.zoom = value.getattr("zoom")?.extract::<f64>()?;
+    raw.bearing = value.getattr("bearing")?.extract::<f64>()?;
+    raw.pitch = value.getattr("pitch")?.extract::<f64>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_delta_end<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_delta_end> {
+    let mut raw: sys::mln_gesture_delta_end = unsafe { std::mem::zeroed() };
+    raw.has_fling = value.getattr("has_fling")?.extract::<bool>()?;
+    raw.fling = generated_input_mln_gesture_fling(&value.getattr("fling")?, storage)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_delta_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_delta_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_delta_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "step_duration_ms")? {
+        raw.step_duration_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_DELTA_OPTION_STEP_DURATION_MS;
+    }
+    if let Some(field) = generated_present(value, "max_step_zoom")? {
+        raw.max_step_zoom = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_DELTA_OPTION_MAX_STEP_ZOOM;
+    }
+    if let Some(field) = generated_present(value, "idle_ms")? {
+        raw.idle_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_DELTA_OPTION_IDLE_MS;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_drag_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_drag_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_drag_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "pan")? {
+        raw.pan = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_DRAG_OPTION_PAN;
+    }
+    if let Some(field) = generated_present(value, "rotate_bearing_per_px")? {
+        raw.rotate_bearing_per_px = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_DRAG_OPTION_ROTATE_BEARING_PER_PX;
+    }
+    if let Some(field) = generated_present(value, "rotate_pitch_per_px")? {
+        raw.rotate_pitch_per_px = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_DRAG_OPTION_ROTATE_PITCH_PER_PX;
+    }
+    if let Some(field) = generated_present(value, "rotate_anchor")? {
+        raw.rotate_anchor = field.extract::<sys::mln_gesture_anchor>()?;
+        raw.fields |= sys::MLN_GESTURE_DRAG_OPTION_ROTATE_ANCHOR;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_fling<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_fling> {
+    let mut raw: sys::mln_gesture_fling = unsafe { std::mem::zeroed() };
+    raw.has_anchor = value.getattr("has_anchor")?.extract::<bool>()?;
+    raw.anchor = generated_input_mln_screen_point(&value.getattr("anchor")?, storage)?;
+    raw.pan = generated_input_mln_screen_point(&value.getattr("pan")?, storage)?;
+    raw.zoom = value.getattr("zoom")?.extract::<f64>()?;
+    raw.bearing = value.getattr("bearing")?.extract::<f64>()?;
+    raw.pitch = value.getattr("pitch")?.extract::<f64>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_input<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_input> {
+    let mut raw: sys::mln_gesture_input = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_gesture_input>() as _;
+    let field = value;
+    let tag = field.getattr("_tag")?.extract::<u32>()?;
+    match tag {
+        sys::MLN_GESTURE_INPUT_POINTER_DOWN => {
+            raw.data.pointer_down =
+                generated_input_mln_gesture_pointer_down(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_GESTURE_INPUT_POINTER_MOVE => {
+            raw.data.pointer_move =
+                generated_input_mln_gesture_pointer(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_GESTURE_INPUT_POINTER_UP => {
+            raw.data.pointer_up =
+                generated_input_mln_gesture_pointer(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_GESTURE_INPUT_POINTER_CANCEL => {
+            raw.data.pointer_cancel =
+                generated_input_mln_gesture_pointer(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_GESTURE_INPUT_MODES => {
+            raw.data.modes = field
+                .getattr("value")?
+                .extract::<sys::mln_gesture_modes>()?;
+        }
+        sys::MLN_GESTURE_INPUT_DELTA => {
+            raw.data.delta = generated_input_mln_gesture_delta(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_GESTURE_INPUT_DELTA_END => {
+            raw.data.delta_end =
+                generated_input_mln_gesture_delta_end(&field.getattr("value")?, storage)?;
+        }
+        _ => {}
+    }
+    raw.type_ = tag;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_metrics<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_metrics> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_metrics = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "touch_slop")? {
+        raw.touch_slop = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_TOUCH_SLOP;
+    }
+    if let Some(field) = generated_present(value, "pointer_slop")? {
+        raw.pointer_slop = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_POINTER_SLOP;
+    }
+    if let Some(field) = generated_present(value, "double_tap_slop")? {
+        raw.double_tap_slop = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_DOUBLE_TAP_SLOP;
+    }
+    if let Some(field) = generated_present(value, "double_tap_interval_ms")? {
+        raw.double_tap_interval_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_DOUBLE_TAP_INTERVAL_MS;
+    }
+    if let Some(field) = generated_present(value, "long_press_ms")? {
+        raw.long_press_ms = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_LONG_PRESS_MS;
+    }
+    if let Some(field) = generated_present(value, "pinch_zoom_threshold")? {
+        raw.pinch_zoom_threshold = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_PINCH_ZOOM_THRESHOLD;
+    }
+    if let Some(field) = generated_present(value, "pinch_rotate_threshold")? {
+        raw.pinch_rotate_threshold = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_PINCH_ROTATE_THRESHOLD;
+    }
+    if let Some(field) = generated_present(value, "pinch_pitch_slop")? {
+        raw.pinch_pitch_slop = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_METRIC_PINCH_PITCH_SLOP;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_notch<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_notch> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_notch = unsafe { std::mem::zeroed() };
+    raw.spacing = value.getattr("spacing")?.extract::<f64>()?;
+    raw.offset = value.getattr("offset")?.extract::<f64>()?;
+    raw.kind = value.getattr("kind")?.extract::<u32>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_options> {
+    let mut raw: sys::mln_gesture_options = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_gesture_options>() as _;
+    raw.axes = generated_input_mln_gesture_axes(&value.getattr("axes")?, storage)?;
+    raw.gestures =
+        generated_input_mln_gesture_behavior_options(&value.getattr("gestures")?, storage)?;
+    raw.metrics = generated_input_mln_gesture_metrics(&value.getattr("metrics")?, storage)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_pan_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_pan_options> {
+    let mut raw: sys::mln_gesture_pan_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "enabled")? {
+        raw.enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PAN_OPTION_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "glides")? {
+        raw.glides = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PAN_OPTION_GLIDES;
+    }
+    if let Some(field) = generated_present(value, "momentum")? {
+        raw.momentum = generated_input_mln_momentum_decay(&field, storage)?;
+        raw.fields |= sys::MLN_GESTURE_PAN_OPTION_MOMENTUM;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_pinch_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_pinch_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_pinch_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "pan")? {
+        raw.pan = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_PAN;
+    }
+    if let Some(field) = generated_present(value, "zoom")? {
+        raw.zoom = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_ZOOM;
+    }
+    if let Some(field) = generated_present(value, "rotate")? {
+        raw.rotate = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_ROTATE;
+    }
+    if let Some(field) = generated_present(value, "pitch")? {
+        raw.pitch = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_PITCH;
+    }
+    if let Some(field) = generated_present(value, "rotate_during_zoom")? {
+        raw.rotate_during_zoom = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_ROTATE_DURING_ZOOM;
+    }
+    if let Some(field) = generated_present(value, "zoom_anchor")? {
+        raw.zoom_anchor = field.extract::<sys::mln_gesture_anchor>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_ZOOM_ANCHOR;
+    }
+    if let Some(field) = generated_present(value, "rotate_anchor")? {
+        raw.rotate_anchor = field.extract::<sys::mln_gesture_anchor>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_ROTATE_ANCHOR;
+    }
+    if let Some(field) = generated_present(value, "pitch_per_px")? {
+        raw.pitch_per_px = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_PINCH_OPTION_PITCH_PER_PX;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_pointer<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_pointer> {
+    let mut raw: sys::mln_gesture_pointer = unsafe { std::mem::zeroed() };
+    raw.id = value.getattr("id")?.extract::<u32>()?;
+    raw.position = generated_input_mln_screen_point(&value.getattr("position")?, storage)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_pointer_down<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_pointer_down> {
+    let mut raw: sys::mln_gesture_pointer_down = unsafe { std::mem::zeroed() };
+    raw.id = value.getattr("id")?.extract::<u32>()?;
+    raw.kind = value.getattr("kind")?.extract::<sys::mln_pointer_kind>()?;
+    raw.position = generated_input_mln_screen_point(&value.getattr("position")?, storage)?;
+    raw.drag_action = value
+        .getattr("drag_action")?
+        .extract::<sys::mln_gesture_drag_action>()?;
+    raw.flags = value
+        .getattr("flags")?
+        .extract::<sys::mln_gesture_pointer_flags>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_tap_drag_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_tap_drag_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_tap_drag_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "enabled")? {
+        raw.enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_DRAG_OPTION_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "zoom_per_px")? {
+        raw.zoom_per_px = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_DRAG_OPTION_ZOOM_PER_PX;
+    }
+    if let Some(field) = generated_present(value, "anchor")? {
+        raw.anchor = field.extract::<sys::mln_gesture_anchor>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_DRAG_OPTION_ANCHOR;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gesture_tap_zoom_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gesture_tap_zoom_options> {
+    let _ = storage;
+    let mut raw: sys::mln_gesture_tap_zoom_options = unsafe { std::mem::zeroed() };
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "enabled")? {
+        raw.enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_ZOOM_OPTION_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "zoom_levels")? {
+        raw.zoom_levels = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_ZOOM_OPTION_ZOOM_LEVELS;
+    }
+    if let Some(field) = generated_present(value, "anchor")? {
+        raw.anchor = field.extract::<sys::mln_gesture_anchor>()?;
+        raw.fields |= sys::MLN_GESTURE_TAP_ZOOM_OPTION_ANCHOR;
+    }
+    Ok(raw)
+}
+
+fn generated_input_mln_gpu_device_options<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_gpu_device_options> {
+    let mut raw: sys::mln_gpu_device_options = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_gpu_device_options>() as _;
+    raw.fields = 0;
+    if let Some(field) = generated_present(value, "backend")? {
+        raw.backend = field.extract::<sys::mln_render_backend>()?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_BACKEND;
+    }
+    if let Some(field) = generated_present(value, "adapter_index")? {
+        raw.adapter_index = field.extract::<u32>()?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_ADAPTER_INDEX;
+    }
+    if let Some(field) = generated_present(value, "adapter_uuid")? {
+        raw.adapter_uuid = storage.buffer(field, false)?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_ADAPTER_UUID;
+    }
+    if let Some(field) = generated_present(value, "adapter_luid")? {
+        raw.adapter_luid = storage.buffer(field, false)?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_ADAPTER_LUID;
+    }
+    if let Some(field) = generated_present(value, "open_gl_client_api")? {
+        raw.open_gl_client_api = field.extract::<sys::mln_open_gl_client_api>()?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_OPEN_GL_CLIENT_API;
+    }
+    if let Some(field) = generated_present(value, "open_gl_single_context")? {
+        raw.open_gl_single_context = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_GPU_DEVICE_OPTION_OPEN_GL_SINGLE_CONTEXT;
+    }
+    raw.queue_lock = generated_input_mln_queue_lock(&value.getattr("queue_lock")?, storage)?;
     Ok(raw)
 }
 
@@ -2397,19 +3164,6 @@ fn generated_input_mln_image_stretch<'py>(
     let mut raw: sys::mln_image_stretch = unsafe { std::mem::zeroed() };
     raw.from = value.getattr("from_")?.extract::<f32>()?;
     raw.to = value.getattr("to")?.extract::<f32>()?;
-    Ok(raw)
-}
-
-fn generated_input_mln_io_surface_ring_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_io_surface_ring_descriptor> {
-    let mut raw: sys::mln_io_surface_ring_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_io_surface_ring_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.buffer_count = value.getattr("buffer_count")?.extract::<u32>()?;
-    raw.context =
-        generated_input_mln_metal_context_descriptor(&value.getattr("context")?, storage)?;
     Ok(raw)
 }
 
@@ -2500,6 +3254,23 @@ fn generated_input_mln_map_options<'py>(
         raw.tile_cache_enabled = field.extract::<bool>()?;
         raw.fields |= sys::MLN_MAP_OPTION_TILE_CACHE_ENABLED;
     }
+    raw.fallback_font_faces = storage.buffer(value.getattr("fallback_font_faces")?, true)?;
+    if let Some(field) = generated_present(value, "system_fonts_enabled")? {
+        raw.system_fonts_enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_MAP_OPTION_SYSTEM_FONTS_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "local_ideographs_enabled")? {
+        raw.local_ideographs_enabled = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_MAP_OPTION_LOCAL_IDEOGRAPHS_ENABLED;
+    }
+    if let Some(field) = generated_present(value, "terrain_skirt_length")? {
+        raw.terrain_skirt_length = field.extract::<sys::mln_terrain_skirt_length>()?;
+        raw.fields |= sys::MLN_MAP_OPTION_TERRAIN_SKIRT_LENGTH;
+    }
+    if let Some(field) = generated_present(value, "terrain_drape_memory_limit")? {
+        raw.terrain_drape_memory_limit = field.extract::<u64>()?;
+        raw.fields |= sys::MLN_MAP_OPTION_TERRAIN_DRAPE_MEMORY_LIMIT;
+    }
     Ok(raw)
 }
 
@@ -2549,6 +3320,8 @@ fn generated_input_mln_map_view<'py>(
     raw.projection_mode =
         generated_input_mln_projection_mode(&value.getattr("projection_mode")?, storage)?;
     raw.viewport = generated_input_mln_map_viewport(&value.getattr("viewport")?, storage)?;
+    raw.projection =
+        generated_input_mln_projection_definition(&value.getattr("projection")?, storage)?;
     Ok(raw)
 }
 
@@ -2563,11 +3336,12 @@ fn generated_input_mln_map_viewport<'py>(
     raw.constrain_mode = value
         .getattr("constrain_mode")?
         .extract::<sys::mln_constrain_mode>()?;
-    raw.viewport_mode = value
-        .getattr("viewport_mode")?
-        .extract::<sys::mln_viewport_mode>()?;
     raw.frustum_offset =
         generated_input_mln_edge_insets(&value.getattr("frustum_offset")?, storage)?;
+    raw.center_clamped_to_ground = value
+        .getattr("center_clamped_to_ground")?
+        .extract::<bool>()?;
+    raw.globe_free_bearing = value.getattr("globe_free_bearing")?.extract::<bool>()?;
     Ok(raw)
 }
 
@@ -2586,13 +3360,17 @@ fn generated_input_mln_map_viewport_options<'py>(
         raw.constrain_mode = field.extract::<sys::mln_constrain_mode>()?;
         raw.fields |= sys::MLN_MAP_VIEWPORT_OPTION_CONSTRAIN_MODE;
     }
-    if let Some(field) = generated_present(value, "viewport_mode")? {
-        raw.viewport_mode = field.extract::<sys::mln_viewport_mode>()?;
-        raw.fields |= sys::MLN_MAP_VIEWPORT_OPTION_VIEWPORT_MODE;
-    }
     if let Some(field) = generated_present(value, "frustum_offset")? {
         raw.frustum_offset = generated_input_mln_edge_insets(&field, storage)?;
         raw.fields |= sys::MLN_MAP_VIEWPORT_OPTION_FRUSTUM_OFFSET;
+    }
+    if let Some(field) = generated_present(value, "center_clamped_to_ground")? {
+        raw.center_clamped_to_ground = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_MAP_VIEWPORT_OPTION_CENTER_CLAMPED_TO_GROUND;
+    }
+    if let Some(field) = generated_present(value, "globe_free_bearing")? {
+        raw.globe_free_bearing = field.extract::<bool>()?;
+        raw.fields |= sys::MLN_MAP_VIEWPORT_OPTION_GLOBE_FREE_BEARING;
     }
     Ok(raw)
 }
@@ -2607,12 +3385,11 @@ fn generated_input_mln_metal_borrowed_texture<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_metal_borrowed_texture_descriptor<'py>(
+fn generated_input_mln_metal_borrowed_textures_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_metal_borrowed_texture_descriptor> {
-    let mut raw: sys::mln_metal_borrowed_texture_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_metal_borrowed_texture_descriptor>() as _;
+) -> PyResult<sys::mln_metal_borrowed_textures_target> {
+    let mut raw: sys::mln_metal_borrowed_textures_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
     raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
@@ -2623,58 +3400,33 @@ fn generated_input_mln_metal_borrowed_texture_descriptor<'py>(
         raw.texture_count = generated_length(items.len())?;
         storage.keep_array(items)
     };
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
+            generated_input_mln_metal_borrowed_texture(&item, storage)
+        })?;
+        raw.depth_texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    Ok(raw)
+}
+
+fn generated_input_mln_metal_device_descriptor<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_metal_device_descriptor> {
+    let _ = storage;
+    let mut raw: sys::mln_metal_device_descriptor = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_metal_device_descriptor>() as _;
+    raw.device = value.getattr("device")?.extract::<usize>()? as _;
     raw.command_queue = value.getattr("command_queue")?.extract::<usize>()? as _;
     Ok(raw)
 }
 
-fn generated_input_mln_metal_borrowed_texture_replacement<'py>(
+fn generated_input_mln_metal_layer_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_metal_borrowed_texture_replacement> {
-    let mut raw: sys::mln_metal_borrowed_texture_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_metal_borrowed_texture_replacement>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
-    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
-    raw.textures = {
-        let items = generated_items(&value.getattr("textures")?, |item| {
-            generated_input_mln_metal_borrowed_texture(&item, storage)
-        })?;
-        raw.texture_count = generated_length(items.len())?;
-        storage.keep_array(items)
-    };
-    Ok(raw)
-}
-
-fn generated_input_mln_metal_context_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_metal_context_descriptor> {
-    let _ = storage;
-    let mut raw: sys::mln_metal_context_descriptor = unsafe { std::mem::zeroed() };
-    raw.device = value.getattr("device")?.extract::<usize>()? as _;
-    Ok(raw)
-}
-
-fn generated_input_mln_metal_surface_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_metal_surface_descriptor> {
-    let mut raw: sys::mln_metal_surface_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_metal_surface_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.context =
-        generated_input_mln_metal_context_descriptor(&value.getattr("context")?, storage)?;
-    raw.layer = value.getattr("layer")?.extract::<usize>()? as _;
-    Ok(raw)
-}
-
-fn generated_input_mln_metal_surface_replacement<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_metal_surface_replacement> {
-    let mut raw: sys::mln_metal_surface_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_metal_surface_replacement>() as _;
+) -> PyResult<sys::mln_metal_layer_target> {
+    let mut raw: sys::mln_metal_layer_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.layer = value.getattr("layer")?.extract::<usize>()? as _;
     Ok(raw)
@@ -2698,13 +3450,17 @@ fn generated_input_mln_momentum_decay<'py>(
         raw.stop_speed = field.extract::<f64>()?;
         raw.fields |= sys::MLN_MOMENTUM_DECAY_STOP_SPEED;
     }
-    if let Some(field) = generated_present(value, "distance")? {
-        raw.distance = field.extract::<f64>()?;
-        raw.fields |= sys::MLN_MOMENTUM_DECAY_DISTANCE;
+    if let Some(field) = generated_present(value, "reference_speed")? {
+        raw.reference_speed = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_MOMENTUM_DECAY_REFERENCE_SPEED;
     }
     if let Some(field) = generated_present(value, "duration_ms")? {
         raw.duration_ms = field.extract::<f64>()?;
         raw.fields |= sys::MLN_MOMENTUM_DECAY_DURATION_MS;
+    }
+    if let Some(field) = generated_present(value, "duration_exponent")? {
+        raw.duration_exponent = field.extract::<f64>()?;
+        raw.fields |= sys::MLN_MOMENTUM_DECAY_DURATION_EXPONENT;
     }
     if let Some(field) = generated_present(value, "easing")? {
         raw.easing = generated_input_mln_unit_bezier(&field, storage)?;
@@ -2806,36 +3562,22 @@ fn generated_input_mln_offline_tile_pyramid_region_definition<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_offscreen_descriptor<'py>(
+fn generated_input_mln_offscreen_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_offscreen_descriptor> {
-    let mut raw: sys::mln_offscreen_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_offscreen_descriptor>() as _;
+) -> PyResult<sys::mln_offscreen_target> {
+    let mut raw: sys::mln_offscreen_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     Ok(raw)
 }
 
-fn generated_input_mln_offscreen_device_options<'py>(
+fn generated_input_mln_ohos_window_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_offscreen_device_options> {
-    let _ = storage;
-    let mut raw: sys::mln_offscreen_device_options = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_offscreen_device_options>() as _;
-    raw.fields = 0;
-    if let Some(field) = generated_present(value, "adapter_index")? {
-        raw.adapter_index = field.extract::<u32>()?;
-        raw.fields |= sys::MLN_OFFSCREEN_DEVICE_OPTION_ADAPTER_INDEX;
-    }
-    if let Some(field) = generated_present(value, "single_context")? {
-        raw.single_context = field.extract::<bool>()?;
-        raw.fields |= sys::MLN_OFFSCREEN_DEVICE_OPTION_SINGLE_CONTEXT;
-    }
-    if let Some(field) = generated_present(value, "client_api")? {
-        raw.client_api = field.extract::<sys::mln_open_gl_client_api>()?;
-        raw.fields |= sys::MLN_OFFSCREEN_DEVICE_OPTION_CLIENT_API;
-    }
+) -> PyResult<sys::mln_ohos_window_target> {
+    let mut raw: sys::mln_ohos_window_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.window = value.getattr("window")?.extract::<usize>()? as _;
     Ok(raw)
 }
 
@@ -2849,17 +3591,14 @@ fn generated_input_mln_open_gl_borrowed_texture<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_open_gl_borrowed_texture_descriptor<'py>(
+fn generated_input_mln_open_gl_borrowed_textures_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_open_gl_borrowed_texture_descriptor> {
-    let mut raw: sys::mln_open_gl_borrowed_texture_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_open_gl_borrowed_texture_descriptor>() as _;
+) -> PyResult<sys::mln_open_gl_borrowed_textures_target> {
+    let mut raw: sys::mln_open_gl_borrowed_textures_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
     raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
-    raw.context =
-        generated_input_mln_open_gl_context_descriptor(&value.getattr("context")?, storage)?;
     raw.textures = {
         let items = generated_items(&value.getattr("textures")?, |item| {
             generated_input_mln_open_gl_borrowed_texture(&item, storage)
@@ -2868,23 +3607,11 @@ fn generated_input_mln_open_gl_borrowed_texture_descriptor<'py>(
         storage.keep_array(items)
     };
     raw.target = value.getattr("target")?.extract::<u32>()?;
-    Ok(raw)
-}
-
-fn generated_input_mln_open_gl_borrowed_texture_replacement<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_open_gl_borrowed_texture_replacement> {
-    let mut raw: sys::mln_open_gl_borrowed_texture_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_open_gl_borrowed_texture_replacement>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
-    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
-    raw.textures = {
-        let items = generated_items(&value.getattr("textures")?, |item| {
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
             generated_input_mln_open_gl_borrowed_texture(&item, storage)
         })?;
-        raw.texture_count = generated_length(items.len())?;
+        raw.depth_texture_count = generated_length(items.len())?;
         storage.keep_array(items)
     };
     Ok(raw)
@@ -2895,10 +3622,7 @@ fn generated_input_mln_open_gl_context_descriptor<'py>(
     storage: &mut GeneratedInputStorage<'py>,
 ) -> PyResult<sys::mln_open_gl_context_descriptor> {
     let mut raw: sys::mln_open_gl_context_descriptor = unsafe { std::mem::zeroed() };
-    raw.ownership = value
-        .getattr("ownership")?
-        .extract::<sys::mln_open_gl_context_ownership>()?;
-    let field = value.getattr("data")?;
+    let field = value;
     let tag = field.getattr("_tag")?.extract::<u32>()?;
     match tag {
         sys::MLN_OPEN_GL_CONTEXT_PLATFORM_WGL => {
@@ -2919,41 +3643,13 @@ fn generated_input_mln_open_gl_context_descriptor<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_open_gl_surface_descriptor<'py>(
+fn generated_input_mln_open_gl_surface_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_open_gl_surface_descriptor> {
-    let mut raw: sys::mln_open_gl_surface_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_open_gl_surface_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.context =
-        generated_input_mln_open_gl_context_descriptor(&value.getattr("context")?, storage)?;
-    raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
-    Ok(raw)
-}
-
-fn generated_input_mln_open_gl_surface_replacement<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_open_gl_surface_replacement> {
-    let mut raw: sys::mln_open_gl_surface_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_open_gl_surface_replacement>() as _;
+) -> PyResult<sys::mln_open_gl_surface_target> {
+    let mut raw: sys::mln_open_gl_surface_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
-    Ok(raw)
-}
-
-fn generated_input_mln_pan_momentum<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_pan_momentum> {
-    let mut raw: sys::mln_pan_momentum = unsafe { std::mem::zeroed() };
-    raw.fields = 0;
-    if let Some(field) = generated_present(value, "velocity")? {
-        raw.velocity = generated_input_mln_screen_point(&field, storage)?;
-        raw.fields |= sys::MLN_PAN_MOMENTUM_VELOCITY;
-    }
-    raw.decay = generated_input_mln_momentum_decay(&value.getattr("decay")?, storage)?;
     Ok(raw)
 }
 
@@ -2982,6 +3678,20 @@ fn generated_input_mln_projected_meters<'py>(
     let mut raw: sys::mln_projected_meters = unsafe { std::mem::zeroed() };
     raw.northing = value.getattr("northing")?.extract::<f64>()?;
     raw.easting = value.getattr("easting")?.extract::<f64>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_projection_definition<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_projection_definition> {
+    let _ = storage;
+    let mut raw: sys::mln_projection_definition = unsafe { std::mem::zeroed() };
+    raw.from = value
+        .getattr("from_")?
+        .extract::<sys::mln_projection_type>()?;
+    raw.to = value.getattr("to")?.extract::<sys::mln_projection_type>()?;
+    raw.transition = value.getattr("transition")?.extract::<f64>()?;
     Ok(raw)
 }
 
@@ -3063,7 +3773,110 @@ fn generated_input_mln_render_session_attach_options<'py>(
     raw.frame_wake = generated_input_mln_wake(&value.getattr("frame_wake")?, storage)?;
     raw.redraw_wake = generated_input_mln_wake(&value.getattr("redraw_wake")?, storage)?;
     raw.driver_work_wake = generated_input_mln_wake(&value.getattr("driver_work_wake")?, storage)?;
-    raw.queue_lock = generated_input_mln_queue_lock(&value.getattr("queue_lock")?, storage)?;
+    raw.keep_depth = value.getattr("keep_depth")?.extract::<bool>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_render_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_render_target> {
+    let mut raw: sys::mln_render_target = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_render_target>() as _;
+    let field = value;
+    let tag = field.getattr("_tag")?.extract::<u32>()?;
+    match tag {
+        sys::MLN_RENDER_TARGET_KIND_OFFSCREEN => {
+            raw.data.offscreen =
+                generated_input_mln_offscreen_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_METAL_LAYER => {
+            raw.data.metal_layer =
+                generated_input_mln_metal_layer_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_WIN32_WINDOW => {
+            raw.data.win32_window =
+                generated_input_mln_win32_window_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_XLIB_WINDOW => {
+            raw.data.xlib_window =
+                generated_input_mln_xlib_window_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_WAYLAND_SURFACE => {
+            raw.data.wayland_surface =
+                generated_input_mln_wayland_surface_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_ANDROID_WINDOW => {
+            raw.data.android_window =
+                generated_input_mln_android_window_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_OHOS_WINDOW => {
+            raw.data.ohos_window =
+                generated_input_mln_ohos_window_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_VULKAN_SURFACE => {
+            raw.data.vulkan_surface =
+                generated_input_mln_vulkan_surface_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_OPEN_GL_SURFACE => {
+            raw.data.open_gl_surface =
+                generated_input_mln_open_gl_surface_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_METAL_BORROWED_TEXTURES => {
+            raw.data.metal_borrowed_textures = generated_input_mln_metal_borrowed_textures_target(
+                &field.getattr("value")?,
+                storage,
+            )?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_VULKAN_BORROWED_TEXTURES => {
+            raw.data.vulkan_borrowed_textures =
+                generated_input_mln_vulkan_borrowed_textures_target(
+                    &field.getattr("value")?,
+                    storage,
+                )?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_OPEN_GL_BORROWED_TEXTURES => {
+            raw.data.open_gl_borrowed_textures =
+                generated_input_mln_open_gl_borrowed_textures_target(
+                    &field.getattr("value")?,
+                    storage,
+                )?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_WEB_GPU_BORROWED_TEXTURES => {
+            raw.data.web_gpu_borrowed_textures =
+                generated_input_mln_web_gpu_borrowed_textures_target(
+                    &field.getattr("value")?,
+                    storage,
+                )?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_EXPORTED_RING => {
+            raw.data.exported_ring =
+                generated_input_mln_exported_ring_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_WEB_CANVAS => {
+            raw.data.web_canvas =
+                generated_input_mln_web_canvas_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_D3D12_BORROWED_TEXTURES => {
+            raw.data.d3d12_borrowed_textures = generated_input_mln_d3d12_borrowed_textures_target(
+                &field.getattr("value")?,
+                storage,
+            )?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_D3D12_COMPOSITION => {
+            raw.data.d3d12_composition =
+                generated_input_mln_d3d12_composition_target(&field.getattr("value")?, storage)?;
+        }
+        sys::MLN_RENDER_TARGET_KIND_WEB_GL_BORROWED_TEXTURES => {
+            raw.data.web_gl_borrowed_textures =
+                generated_input_mln_web_gl_borrowed_textures_target(
+                    &field.getattr("value")?,
+                    storage,
+                )?;
+        }
+        _ => {}
+    }
+    raw.kind = tag;
     Ok(raw)
 }
 
@@ -3193,6 +4006,7 @@ fn generated_input_mln_resource_response<'py>(
         raw.retry_after_unix_ms = field.extract::<i64>()?;
         raw.fields |= sys::MLN_RESOURCE_RESPONSE_RETRY_AFTER;
     }
+    raw.no_store = value.getattr("no_store")?.extract::<bool>()?;
     Ok(raw)
 }
 
@@ -3488,7 +4302,6 @@ fn generated_input_mln_style_transition_options<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
 ) -> PyResult<sys::mln_style_transition_options> {
-    let _ = storage;
     let mut raw: sys::mln_style_transition_options = unsafe { std::mem::zeroed() };
     raw.size = std::mem::size_of::<sys::mln_style_transition_options>() as _;
     raw.fields = 0;
@@ -3503,6 +4316,10 @@ fn generated_input_mln_style_transition_options<'py>(
     if let Some(field) = generated_present(value, "enable_placement_transitions")? {
         raw.enable_placement_transitions = field.extract::<bool>()?;
         raw.fields |= sys::MLN_STYLE_TRANSITION_OPTION_ENABLE_PLACEMENT_TRANSITIONS;
+    }
+    if let Some(field) = generated_present(value, "easing")? {
+        raw.easing = generated_input_mln_unit_bezier(&field, storage)?;
+        raw.fields |= sys::MLN_STYLE_TRANSITION_OPTION_EASING;
     }
     Ok(raw)
 }
@@ -3553,17 +4370,14 @@ fn generated_input_mln_vulkan_borrowed_texture<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_vulkan_borrowed_texture_descriptor<'py>(
+fn generated_input_mln_vulkan_borrowed_textures_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_vulkan_borrowed_texture_descriptor> {
-    let mut raw: sys::mln_vulkan_borrowed_texture_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_vulkan_borrowed_texture_descriptor>() as _;
+) -> PyResult<sys::mln_vulkan_borrowed_textures_target> {
+    let mut raw: sys::mln_vulkan_borrowed_textures_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
     raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
-    raw.context =
-        generated_input_mln_vulkan_context_descriptor(&value.getattr("context")?, storage)?;
     raw.textures = {
         let items = generated_items(&value.getattr("textures")?, |item| {
             generated_input_mln_vulkan_borrowed_texture(&item, storage)
@@ -3576,25 +4390,15 @@ fn generated_input_mln_vulkan_borrowed_texture_descriptor<'py>(
     raw.owner = value
         .getattr("owner")?
         .extract::<sys::mln_vulkan_image_owner>()?;
-    Ok(raw)
-}
-
-fn generated_input_mln_vulkan_borrowed_texture_replacement<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_vulkan_borrowed_texture_replacement> {
-    let mut raw: sys::mln_vulkan_borrowed_texture_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_vulkan_borrowed_texture_replacement>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
-    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
-    raw.textures = {
-        let items = generated_items(&value.getattr("textures")?, |item| {
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
             generated_input_mln_vulkan_borrowed_texture(&item, storage)
         })?;
-        raw.texture_count = generated_length(items.len())?;
+        raw.depth_texture_count = generated_length(items.len())?;
         storage.keep_array(items)
     };
+    raw.depth_format = value.getattr("depth_format")?.extract::<u32>()?;
+    raw.depth_final_layout = value.getattr("depth_final_layout")?.extract::<u32>()?;
     Ok(raw)
 }
 
@@ -3618,47 +4422,30 @@ fn generated_input_mln_vulkan_context_descriptor<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_vulkan_device_options<'py>(
+fn generated_input_mln_vulkan_device_descriptor<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_vulkan_device_options> {
-    let mut raw: sys::mln_vulkan_device_options = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_vulkan_device_options>() as _;
-    raw.fields = 0;
-    if let Some(field) = generated_present(value, "presentation")? {
-        raw.presentation = field.extract::<bool>()?;
-        raw.fields |= sys::MLN_VULKAN_DEVICE_OPTION_PRESENTATION;
-    }
-    if let Some(field) = generated_present(value, "device_uuid")? {
-        raw.device_uuid = storage.buffer(field, false)?;
-        raw.fields |= sys::MLN_VULKAN_DEVICE_OPTION_DEVICE_UUID;
-    }
-    if let Some(field) = generated_present(value, "device_luid")? {
-        raw.device_luid = storage.buffer(field, false)?;
-        raw.fields |= sys::MLN_VULKAN_DEVICE_OPTION_DEVICE_LUID;
-    }
-    Ok(raw)
-}
-
-fn generated_input_mln_vulkan_surface_descriptor<'py>(
-    value: &Bound<'py, PyAny>,
-    storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_vulkan_surface_descriptor> {
-    let mut raw: sys::mln_vulkan_surface_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_vulkan_surface_descriptor>() as _;
-    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+) -> PyResult<sys::mln_vulkan_device_descriptor> {
+    let mut raw: sys::mln_vulkan_device_descriptor = unsafe { std::mem::zeroed() };
+    raw.size = std::mem::size_of::<sys::mln_vulkan_device_descriptor>() as _;
     raw.context =
         generated_input_mln_vulkan_context_descriptor(&value.getattr("context")?, storage)?;
-    raw.surface = value.getattr("surface")?.extract::<u64>()?;
+    raw.queue_lock = generated_input_mln_queue_lock(&value.getattr("queue_lock")?, storage)?;
+    raw.enabled_extensions = {
+        let items = generated_items(&value.getattr("enabled_extensions")?, |item| {
+            storage.buffer(item, true)
+        })?;
+        raw.enabled_extension_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
     Ok(raw)
 }
 
-fn generated_input_mln_vulkan_surface_replacement<'py>(
+fn generated_input_mln_vulkan_surface_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_vulkan_surface_replacement> {
-    let mut raw: sys::mln_vulkan_surface_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_vulkan_surface_replacement>() as _;
+) -> PyResult<sys::mln_vulkan_surface_target> {
+    let mut raw: sys::mln_vulkan_surface_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.surface = value.getattr("surface")?.extract::<u64>()?;
     Ok(raw)
@@ -3690,26 +4477,60 @@ fn generated_input_mln_wake<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_wayland_surface_descriptor<'py>(
+fn generated_input_mln_wayland_surface_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_wayland_surface_descriptor> {
-    let mut raw: sys::mln_wayland_surface_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_wayland_surface_descriptor>() as _;
+) -> PyResult<sys::mln_wayland_surface_target> {
+    let mut raw: sys::mln_wayland_surface_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.display = value.getattr("display")?.extract::<usize>()? as _;
     raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
     Ok(raw)
 }
 
-fn generated_input_mln_wayland_surface_replacement<'py>(
+fn generated_input_mln_web_canvas_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_wayland_surface_replacement> {
-    let mut raw: sys::mln_wayland_surface_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_wayland_surface_replacement>() as _;
+) -> PyResult<sys::mln_web_canvas_target> {
+    let mut raw: sys::mln_web_canvas_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.surface = value.getattr("surface")?.extract::<usize>()? as _;
+    raw.canvas = value.getattr("canvas")?.extract::<u32>()?;
+    raw.format = storage.buffer(value.getattr("format")?, true)?;
+    Ok(raw)
+}
+
+fn generated_input_mln_web_gl_borrowed_texture<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_web_gl_borrowed_texture> {
+    let _ = storage;
+    let mut raw: sys::mln_web_gl_borrowed_texture = unsafe { std::mem::zeroed() };
+    raw.texture = value.getattr("texture")?.extract::<u32>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_web_gl_borrowed_textures_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_web_gl_borrowed_textures_target> {
+    let mut raw: sys::mln_web_gl_borrowed_textures_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
+    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
+    raw.textures = {
+        let items = generated_items(&value.getattr("textures")?, |item| {
+            generated_input_mln_web_gl_borrowed_texture(&item, storage)
+        })?;
+        raw.texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
+            generated_input_mln_web_gl_borrowed_texture(&item, storage)
+        })?;
+        raw.depth_texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
     Ok(raw)
 }
 
@@ -3717,12 +4538,46 @@ fn generated_input_mln_web_gl_context_descriptor<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
 ) -> PyResult<sys::mln_web_gl_context_descriptor> {
+    let _ = storage;
     let mut raw: sys::mln_web_gl_context_descriptor = unsafe { std::mem::zeroed() };
-    raw.kind = value
-        .getattr("kind")?
-        .extract::<sys::mln_web_gl_context_kind>()?;
-    raw.context = value.getattr("context")?.extract::<i32>()?;
-    raw.canvas_selector = storage.buffer(value.getattr("canvas_selector")?, true)?;
+    raw.context = value.getattr("context")?.extract::<u32>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_web_gpu_borrowed_texture<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_web_gpu_borrowed_texture> {
+    let _ = storage;
+    let mut raw: sys::mln_web_gpu_borrowed_texture = unsafe { std::mem::zeroed() };
+    raw.texture = value.getattr("texture")?.extract::<u32>()?;
+    Ok(raw)
+}
+
+fn generated_input_mln_web_gpu_borrowed_textures_target<'py>(
+    value: &Bound<'py, PyAny>,
+    storage: &mut GeneratedInputStorage<'py>,
+) -> PyResult<sys::mln_web_gpu_borrowed_textures_target> {
+    let mut raw: sys::mln_web_gpu_borrowed_textures_target = unsafe { std::mem::zeroed() };
+    raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
+    raw.physical_width = value.getattr("physical_width")?.extract::<u32>()?;
+    raw.physical_height = value.getattr("physical_height")?.extract::<u32>()?;
+    raw.textures = {
+        let items = generated_items(&value.getattr("textures")?, |item| {
+            generated_input_mln_web_gpu_borrowed_texture(&item, storage)
+        })?;
+        raw.texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.format = storage.buffer(value.getattr("format")?, true)?;
+    raw.depth_textures = {
+        let items = generated_items(&value.getattr("depth_textures")?, |item| {
+            generated_input_mln_web_gpu_borrowed_texture(&item, storage)
+        })?;
+        raw.depth_texture_count = generated_length(items.len())?;
+        storage.keep_array(items)
+    };
+    raw.depth_format = storage.buffer(value.getattr("depth_format")?, true)?;
     Ok(raw)
 }
 
@@ -3738,25 +4593,24 @@ fn generated_input_mln_wgl_context_descriptor<'py>(
     Ok(raw)
 }
 
-fn generated_input_mln_win32_window_descriptor<'py>(
+fn generated_input_mln_win32_window_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_win32_window_descriptor> {
-    let mut raw: sys::mln_win32_window_descriptor = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_win32_window_descriptor>() as _;
+) -> PyResult<sys::mln_win32_window_target> {
+    let mut raw: sys::mln_win32_window_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
     raw.window = value.getattr("window")?.extract::<usize>()? as _;
     Ok(raw)
 }
 
-fn generated_input_mln_win32_window_replacement<'py>(
+fn generated_input_mln_xlib_window_target<'py>(
     value: &Bound<'py, PyAny>,
     storage: &mut GeneratedInputStorage<'py>,
-) -> PyResult<sys::mln_win32_window_replacement> {
-    let mut raw: sys::mln_win32_window_replacement = unsafe { std::mem::zeroed() };
-    raw.size = std::mem::size_of::<sys::mln_win32_window_replacement>() as _;
+) -> PyResult<sys::mln_xlib_window_target> {
+    let mut raw: sys::mln_xlib_window_target = unsafe { std::mem::zeroed() };
     raw.logical_size = generated_input_mln_logical_size(&value.getattr("logical_size")?, storage)?;
-    raw.window = value.getattr("window")?.extract::<usize>()? as _;
+    raw.display = value.getattr("display")?.extract::<usize>()? as _;
+    raw.window = value.getattr("window")?.extract::<u64>()?;
     Ok(raw)
 }
 
@@ -3766,10 +4620,17 @@ unsafe extern "C" fn generated_dispose_mln_acquired_frame(
     unsafe { sys::mln_acquired_frame_discard(handle, std::ptr::null_mut()) }
 }
 
-unsafe extern "C" fn generated_dispose_mln_frame_pacer(
-    handle: sys::mln_frame_pacer,
+unsafe extern "C" fn generated_dispose_mln_gesture_recognizer(
+    handle: sys::mln_gesture_recognizer,
 ) -> sys::mln_status {
-    unsafe { sys::mln_frame_pacer_release(handle) };
+    unsafe { sys::mln_gesture_recognizer_release(handle) };
+    sys::MLN_STATUS_OK
+}
+
+unsafe extern "C" fn generated_dispose_mln_gpu_device(
+    handle: sys::mln_gpu_device,
+) -> sys::mln_status {
+    unsafe { sys::mln_gpu_device_release(handle) };
     sys::MLN_STATUS_OK
 }
 
@@ -3781,13 +4642,6 @@ unsafe extern "C" fn generated_dispose_mln_map_projection(
     handle: sys::mln_map_projection,
 ) -> sys::mln_status {
     unsafe { sys::mln_map_projection_release(handle) };
-    sys::MLN_STATUS_OK
-}
-
-unsafe extern "C" fn generated_dispose_mln_offscreen_device(
-    handle: sys::mln_offscreen_device,
-) -> sys::mln_status {
-    unsafe { sys::mln_offscreen_device_release(handle) };
     sys::MLN_STATUS_OK
 }
 
@@ -3829,13 +4683,6 @@ unsafe extern "C" fn generated_dispose_mln_style_expression(
     sys::MLN_STATUS_OK
 }
 
-unsafe extern "C" fn generated_dispose_mln_vulkan_device(
-    handle: sys::mln_vulkan_device,
-) -> sys::mln_status {
-    unsafe { sys::mln_vulkan_device_release(handle) };
-    sys::MLN_STATUS_OK
-}
-
 #[pymethods]
 impl AcquiredFrameHandle {
     #[pyo3(signature = ())]
@@ -3865,6 +4712,19 @@ impl AcquiredFrameHandle {
             })
         }?;
         generated_copy_mln_android_hardware_buffer_frame(py, &out_frame)
+    }
+    #[pyo3(signature = ())]
+    fn d3d12_texture(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_frame: sys::mln_d3d12_texture_frame = unsafe { std::mem::zeroed() };
+        out_frame.size = std::mem::size_of::<sys::mln_d3d12_texture_frame>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_acquired_frame_get_d3d12_texture(handle, &mut out_frame, diagnostic)
+            })
+        }?;
+        generated_copy_mln_d3d12_texture_frame(py, &out_frame)
     }
     #[pyo3(signature = ())]
     fn dma_buf(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
@@ -3917,6 +4777,19 @@ impl AcquiredFrameHandle {
             })
         }?;
         generated_copy_mln_metal_texture_frame(py, &out_frame)
+    }
+    #[pyo3(signature = ())]
+    fn opaque_fd(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_frame: sys::mln_opaque_fd_frame = unsafe { std::mem::zeroed() };
+        out_frame.size = std::mem::size_of::<sys::mln_opaque_fd_frame>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_acquired_frame_get_opaque_fd(handle, &mut out_frame, diagnostic)
+            })
+        }?;
+        generated_copy_mln_opaque_fd_frame(py, &out_frame)
     }
     #[pyo3(signature = ())]
     fn open_gl_texture(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
@@ -3995,7 +4868,33 @@ impl AcquiredFrameHandle {
 }
 
 #[pymethods]
-impl FramePacerHandle {
+impl GestureRecognizerHandle {
+    #[pyo3(signature = (input, time_ms))]
+    fn handle(
+        &self,
+        py: Python<'_>,
+        input: &Bound<'_, PyAny>,
+        time_ms: f64,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let input_value = generated_input_mln_gesture_input(&input.clone(), storage)?;
+        let handle = self.input();
+        let mut out_result: sys::mln_gesture_result = unsafe { std::mem::zeroed() };
+        out_result.size = std::mem::size_of::<sys::mln_gesture_result>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gesture_recognizer_handle(
+                    handle,
+                    &input_value,
+                    time_ms,
+                    &mut out_result,
+                    diagnostic,
+                )
+            })
+        }?;
+        generated_copy_mln_gesture_result(py, &out_result)
+    }
     #[pyo3(signature = ())]
     fn _dispose(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
@@ -4003,7 +4902,7 @@ impl FramePacerHandle {
             return Ok(py.None());
         };
         let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_frame_pacer_release(handle)) };
+        unsafe { call.run(|| sys::mln_gesture_recognizer_release(handle)) };
         reservation.commit();
         Ok(py.None())
     }
@@ -4014,14 +4913,216 @@ impl FramePacerHandle {
             return Ok(py.None());
         };
         let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_frame_pacer_release(handle)) };
+        unsafe { call.run(|| sys::mln_gesture_recognizer_release(handle)) };
         reservation.commit();
         Ok(py.None())
+    }
+    #[pyo3(signature = (options))]
+    fn set_options(&self, py: Python<'_>, options: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let options_value = generated_input_mln_gesture_options(&options.clone(), storage)?;
+        let handle = self.input();
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gesture_recognizer_set_options(handle, &options_value, diagnostic)
+            })
+        }?;
+        Ok(py.None())
+    }
+    #[pyo3(signature = (time_ms))]
+    fn tick(&self, py: Python<'_>, time_ms: f64) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_result: sys::mln_gesture_result = unsafe { std::mem::zeroed() };
+        out_result.size = std::mem::size_of::<sys::mln_gesture_result>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gesture_recognizer_tick(handle, time_ms, &mut out_result, diagnostic)
+            })
+        }?;
+        generated_copy_mln_gesture_result(py, &out_result)
+    }
+}
+
+#[pymethods]
+impl GpuDeviceHandle {
+    #[staticmethod]
+    #[pyo3(signature = (options=None))]
+    fn create(py: Python<'_>, options: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let options = options.unwrap_or_else(|| py.None().into_bound(py));
+        let options_value = generated_maybe(&options, |options| {
+            generated_input_mln_gpu_device_options(&options, storage)
+        })?;
+        let mut out_device: sys::mln_gpu_device = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_create(
+                    generated_pointer(&options_value),
+                    &mut out_device,
+                    diagnostic,
+                )
+            })
+        }?;
+        let callback_roots = call.accept_callbacks();
+        unsafe { GpuDeviceHandle::adopt(py, out_device, callback_roots.clone()) }
+    }
+    #[pyo3(signature = ())]
+    fn get_capabilities(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_capabilities: sys::mln_gpu_device_capabilities = unsafe { std::mem::zeroed() };
+        out_capabilities.size = std::mem::size_of::<sys::mln_gpu_device_capabilities>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_get_capabilities(handle, &mut out_capabilities, diagnostic)
+            })
+        }?;
+        generated_copy_mln_gpu_device_capabilities(py, &out_capabilities)
+    }
+    #[pyo3(signature = ())]
+    fn get_d3d12_context(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_result: sys::mln_gpu_device_d3d12_context_result =
+            unsafe { std::mem::zeroed() };
+        out_result.size = std::mem::size_of::<sys::mln_gpu_device_d3d12_context_result>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_get_d3d12_context(handle, &mut out_result, diagnostic)
+            })
+        }?;
+        generated_copy_mln_gpu_device_d3d12_context_result(py, &out_result)
+    }
+    #[pyo3(signature = ())]
+    fn get_vulkan_context(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let mut out_result: sys::mln_gpu_device_vulkan_context_result =
+            unsafe { std::mem::zeroed() };
+        out_result.size = std::mem::size_of::<sys::mln_gpu_device_vulkan_context_result>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_get_vulkan_context(handle, &mut out_result, diagnostic)
+            })
+        }?;
+        generated_copy_mln_gpu_device_vulkan_context_result(py, &out_result)
+    }
+    #[pyo3(signature = ())]
+    fn _dispose(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let Some(mut reservation) = self.reserve(true)? else {
+            return Ok(py.None());
+        };
+        let handle = reservation.handle();
+        unsafe { call.run(|| sys::mln_gpu_device_release(handle)) };
+        reservation.commit();
+        Ok(py.None())
+    }
+    #[pyo3(signature = ())]
+    fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let Some(mut reservation) = self.reserve(true)? else {
+            return Ok(py.None());
+        };
+        let handle = reservation.handle();
+        unsafe { call.run(|| sys::mln_gpu_device_release(handle)) };
+        reservation.commit();
+        Ok(py.None())
+    }
+    #[staticmethod]
+    #[pyo3(signature = (descriptor))]
+    fn wrap_d3d12(py: Python<'_>, descriptor: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let descriptor_value =
+            generated_input_mln_d3d12_device_descriptor(&descriptor.clone(), storage)?;
+        let mut out_device: sys::mln_gpu_device = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_wrap_d3d12(&descriptor_value, &mut out_device, diagnostic)
+            })
+        }?;
+        unsafe { GpuDeviceHandle::adopt(py, out_device, Vec::new()) }
+    }
+    #[staticmethod]
+    #[pyo3(signature = (descriptor))]
+    fn wrap_metal(py: Python<'_>, descriptor: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let descriptor_value =
+            generated_input_mln_metal_device_descriptor(&descriptor.clone(), storage)?;
+        let mut out_device: sys::mln_gpu_device = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_wrap_metal(&descriptor_value, &mut out_device, diagnostic)
+            })
+        }?;
+        unsafe { GpuDeviceHandle::adopt(py, out_device, Vec::new()) }
+    }
+    #[staticmethod]
+    #[pyo3(signature = (context))]
+    fn wrap_open_gl(py: Python<'_>, context: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let context_value =
+            generated_input_mln_open_gl_context_descriptor(&context.clone(), storage)?;
+        let mut out_device: sys::mln_gpu_device = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_wrap_open_gl(&context_value, &mut out_device, diagnostic)
+            })
+        }?;
+        unsafe { GpuDeviceHandle::adopt(py, out_device, Vec::new()) }
+    }
+    #[staticmethod]
+    #[pyo3(signature = (descriptor))]
+    fn wrap_vulkan(py: Python<'_>, descriptor: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let descriptor_value =
+            generated_input_mln_vulkan_device_descriptor(&descriptor.clone(), storage)?;
+        let mut out_device: sys::mln_gpu_device = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gpu_device_wrap_vulkan(&descriptor_value, &mut out_device, diagnostic)
+            })
+        }?;
+        let callback_roots = call.accept_callbacks();
+        unsafe { GpuDeviceHandle::adopt(py, out_device, callback_roots.clone()) }
     }
 }
 
 #[pymethods]
 impl MapHandle {
+    #[pyo3(signature = (options=None))]
+    fn gesture_recognizer_create(
+        &self,
+        py: Python<'_>,
+        options: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let options = options.unwrap_or_else(|| py.None().into_bound(py));
+        let options_value = generated_maybe(&options, |options| {
+            generated_input_mln_gesture_options(&options, storage)
+        })?;
+        let handle = self.input();
+        let mut out_recognizer: sys::mln_gesture_recognizer = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_gesture_recognizer_create(
+                    handle,
+                    generated_pointer(&options_value),
+                    &mut out_recognizer,
+                    diagnostic,
+                )
+            })
+        }?;
+        unsafe { GestureRecognizerHandle::adopt(py, out_recognizer, Vec::new()) }
+    }
     #[pyo3(signature = (source_id, options))]
     fn add_custom_geometry_source(
         &self,
@@ -4069,6 +5170,68 @@ impl MapHandle {
                     handle,
                     source_id_value,
                     &options_value,
+                    completion,
+                    diagnostic,
+                )
+            })
+        }?;
+        let callback_roots = call.accept_callbacks();
+        self.state().retain_callback_roots(callback_roots);
+        Ok(future)
+    }
+    #[pyo3(signature = (layer_id, before_layer_id, host))]
+    fn add_custom_layer(
+        &self,
+        py: Python<'_>,
+        layer_id: &Bound<'_, PyAny>,
+        before_layer_id: Option<Bound<'_, PyAny>>,
+        host: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let layer_id_value = storage.buffer(layer_id.clone(), true)?;
+        let before_layer_id = before_layer_id.unwrap_or_else(|| py.None().into_bound(py));
+        let before_layer_id_value = storage.buffer(before_layer_id.clone(), true)?;
+        let host_value = generated_input_mln_custom_layer_host(&host.clone(), storage)?;
+        let handle = self.input();
+        let future = unsafe {
+            call.command(|completion, diagnostic| {
+                sys::mln_map_add_custom_layer(
+                    handle,
+                    layer_id_value,
+                    before_layer_id_value,
+                    &host_value,
+                    completion,
+                    diagnostic,
+                )
+            })
+        }?;
+        let callback_roots = call.accept_callbacks();
+        self.state().retain_callback_roots(callback_roots);
+        Ok(future)
+    }
+    #[pyo3(signature = (layer_id, before_layer_id, host))]
+    fn _discard_add_custom_layer(
+        &self,
+        py: Python<'_>,
+        layer_id: &Bound<'_, PyAny>,
+        before_layer_id: Option<Bound<'_, PyAny>>,
+        host: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let layer_id_value = storage.buffer(layer_id.clone(), true)?;
+        let before_layer_id = before_layer_id.unwrap_or_else(|| py.None().into_bound(py));
+        let before_layer_id_value = storage.buffer(before_layer_id.clone(), true)?;
+        let host_value = generated_input_mln_custom_layer_host(&host.clone(), storage)?;
+        let handle = self.input();
+        let future = unsafe {
+            call.discard(|completion, diagnostic| {
+                sys::mln_map_add_custom_layer(
+                    handle,
+                    layer_id_value,
+                    before_layer_id_value,
+                    &host_value,
                     completion,
                     diagnostic,
                 )
@@ -4388,21 +5551,18 @@ impl MapHandle {
         self.state().retain_callback_roots(callback_roots);
         Ok(future)
     }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_android_hardware_buffer_ring(
+    #[pyo3(signature = (target, device, options))]
+    fn attach(
         &self,
         py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
+        target: &Bound<'_, PyAny>,
+        device: Option<&GpuDeviceHandle>,
         options: &Bound<'_, PyAny>,
     ) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let descriptor_value = generated_input_mln_android_hardware_buffer_ring_descriptor(
-            &descriptor.clone(),
-            storage,
-        )?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
+        let target_value = generated_input_mln_render_target(&target.clone(), storage)?;
+        let device_handle = device.map_or(sys::mln_gpu_device(0), |handle| handle.input());
         let options_value =
             generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
         let handle = self.input();
@@ -4411,573 +5571,9 @@ impl MapHandle {
         let future = unsafe {
             call.complete(
                 |completion, diagnostic| {
-                    sys::mln_map_attach_android_hardware_buffer_ring(
+                    sys::mln_map_attach(
                         handle,
-                        &descriptor_value,
-                        device_handle,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_android_surface(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_android_surface_descriptor(&descriptor.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_android_surface(
-                        handle,
-                        &descriptor_value,
-                        device_handle,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_dma_buf_ring(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_dma_buf_ring_descriptor(&descriptor.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_dma_buf_ring(
-                        handle,
-                        &descriptor_value,
-                        device_handle,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_dxgi_shared_texture_ring(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_dxgi_shared_texture_ring_descriptor(&descriptor.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_dxgi_shared_texture_ring(
-                        handle,
-                        &descriptor_value,
-                        device_handle,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_io_surface_ring(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_io_surface_ring_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_io_surface_ring(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_metal_borrowed_texture(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_metal_borrowed_texture_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_metal_borrowed_texture(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_metal_surface(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_metal_surface_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_metal_surface(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options, device=None))]
-    fn attach_offscreen(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-        device: Option<&OffscreenDeviceHandle>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_offscreen_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_offscreen_device(0), |handle| handle.input());
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_offscreen(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        device_handle,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_open_gl_borrowed_texture(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_open_gl_borrowed_texture_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_open_gl_borrowed_texture(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_open_gl_surface(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_open_gl_surface_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_open_gl_surface(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_vulkan_borrowed_texture(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_vulkan_borrowed_texture_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_vulkan_borrowed_texture(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, options))]
-    fn attach_vulkan_surface(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_vulkan_surface_descriptor(&descriptor.clone(), storage)?;
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_vulkan_surface(
-                        handle,
-                        &descriptor_value,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_wayland_surface(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_wayland_surface_descriptor(&descriptor.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_wayland_surface(
-                        handle,
-                        &descriptor_value,
-                        device_handle,
-                        &options_value,
-                        &mut out_session,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }?;
-        let callback_roots = call.accept_callbacks();
-        let mut out_session_owner =
-            GeneratedOwnedOutput::new(out_session, generated_dispose_mln_render_session);
-        let out_session_python = unsafe {
-            RenderSessionHandle::adopt(py, out_session_owner.take(), callback_roots.clone())
-        }?;
-        let result = PyDict::new(py);
-        result.set_item("session", out_session_python)?;
-        result.set_item("ready", future)?;
-        Ok(result.into_any().unbind())
-    }
-    #[pyo3(signature = (descriptor, device, options))]
-    fn attach_win32_window(
-        &self,
-        py: Python<'_>,
-        descriptor: &Bound<'_, PyAny>,
-        device: Option<&VulkanDeviceHandle>,
-        options: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let descriptor_value =
-            generated_input_mln_win32_window_descriptor(&descriptor.clone(), storage)?;
-        let device_handle = device.map_or(sys::mln_vulkan_device(0), |handle| handle.input());
-        let options_value =
-            generated_input_mln_render_session_attach_options(&options.clone(), storage)?;
-        let handle = self.input();
-        let mut out_session: sys::mln_render_session = unsafe { std::mem::zeroed() };
-        let convert = py_none;
-        let future = unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_map_attach_win32_window(
-                        handle,
-                        &descriptor_value,
+                        &target_value,
                         device_handle,
                         &options_value,
                         &mut out_session,
@@ -5628,7 +6224,7 @@ impl MapHandle {
         }
     }
     #[pyo3(signature = (property_name))]
-    fn get_style_light_property(
+    fn get_style_root_property(
         &self,
         py: Python<'_>,
         property_name: &Bound<'_, PyAny>,
@@ -5647,7 +6243,7 @@ impl MapHandle {
         unsafe {
             call.complete(
                 |completion, diagnostic| {
-                    sys::mln_map_get_style_light_property(
+                    sys::mln_map_get_style_root_property(
                         handle,
                         property_name_value,
                         completion,
@@ -6026,6 +6622,31 @@ impl MapHandle {
             })
         }
     }
+    #[pyo3(signature = (view=None))]
+    fn projection_create(
+        &self,
+        py: Python<'_>,
+        view: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let view = view.unwrap_or_else(|| py.None().into_bound(py));
+        let view_value =
+            generated_maybe(&view, |view| generated_input_mln_map_view(&view, storage))?;
+        let handle = self.input();
+        let mut out_projection: sys::mln_map_projection = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_map_projection_create(
+                    handle,
+                    generated_pointer(&view_value),
+                    &mut out_projection,
+                    diagnostic,
+                )
+            })
+        }?;
+        unsafe { MapProjectionHandle::adopt(py, out_projection, Vec::new()) }
+    }
     #[pyo3(signature = ())]
     fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
@@ -6207,31 +6828,27 @@ impl MapHandle {
             )
         }
     }
-    #[pyo3(signature = (logical_size))]
-    fn resize(&self, py: Python<'_>, logical_size: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (extent))]
+    fn resize(&self, py: Python<'_>, extent: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let logical_size_value = generated_input_mln_logical_size(&logical_size.clone(), storage)?;
+        let extent_value = generated_input_mln_logical_extent(&extent.clone(), storage)?;
         let handle = self.input();
         unsafe {
             call.command(|completion, diagnostic| {
-                sys::mln_map_resize(handle, logical_size_value, completion, diagnostic)
+                sys::mln_map_resize(handle, extent_value, completion, diagnostic)
             })
         }
     }
-    #[pyo3(signature = (logical_size))]
-    fn _discard_resize(
-        &self,
-        py: Python<'_>,
-        logical_size: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (extent))]
+    fn _discard_resize(&self, py: Python<'_>, extent: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let logical_size_value = generated_input_mln_logical_size(&logical_size.clone(), storage)?;
+        let extent_value = generated_input_mln_logical_extent(&extent.clone(), storage)?;
         let handle = self.input();
         unsafe {
             call.discard(|completion, diagnostic| {
-                sys::mln_map_resize(handle, logical_size_value, completion, diagnostic)
+                sys::mln_map_resize(handle, extent_value, completion, diagnostic)
             })
         }
     }
@@ -6260,30 +6877,6 @@ impl MapHandle {
         unsafe {
             call.discard(|completion, diagnostic| {
                 sys::mln_map_set_bounds(handle, &options_value, completion, diagnostic)
-            })
-        }
-    }
-    #[pyo3(signature = (clamped))]
-    fn set_center_clamped_to_ground(&self, py: Python<'_>, clamped: bool) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.command(|completion, diagnostic| {
-                sys::mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic)
-            })
-        }
-    }
-    #[pyo3(signature = (clamped))]
-    fn _discard_set_center_clamped_to_ground(
-        &self,
-        py: Python<'_>,
-        clamped: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.discard(|completion, diagnostic| {
-                sys::mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic)
             })
         }
     }
@@ -6504,34 +7097,6 @@ impl MapHandle {
                     completion,
                     diagnostic,
                 )
-            })
-        }
-    }
-    #[pyo3(signature = (flags))]
-    fn set_debug_flags(
-        &self,
-        py: Python<'_>,
-        flags: sys::mln_map_debug_flags,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.command(|completion, diagnostic| {
-                sys::mln_map_set_debug_flags(handle, flags, completion, diagnostic)
-            })
-        }
-    }
-    #[pyo3(signature = (flags))]
-    fn _discard_set_debug_flags(
-        &self,
-        py: Python<'_>,
-        flags: sys::mln_map_debug_flags,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.discard(|completion, diagnostic| {
-                sys::mln_map_set_debug_flags(handle, flags, completion, diagnostic)
             })
         }
     }
@@ -7017,38 +7582,6 @@ impl MapHandle {
             })
         }
     }
-    #[pyo3(signature = (enabled))]
-    fn set_rendering_stats_view_enabled(
-        &self,
-        py: Python<'_>,
-        enabled: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.command(|completion, diagnostic| {
-                sys::mln_map_set_rendering_stats_view_enabled(
-                    handle, enabled, completion, diagnostic,
-                )
-            })
-        }
-    }
-    #[pyo3(signature = (enabled))]
-    fn _discard_set_rendering_stats_view_enabled(
-        &self,
-        py: Python<'_>,
-        enabled: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        unsafe {
-            call.discard(|completion, diagnostic| {
-                sys::mln_map_set_rendering_stats_view_enabled(
-                    handle, enabled, completion, diagnostic,
-                )
-            })
-        }
-    }
     #[pyo3(signature = (image_id, image, options=None))]
     fn set_style_image(
         &self,
@@ -7191,40 +7724,8 @@ impl MapHandle {
             })
         }
     }
-    #[pyo3(signature = (light_json))]
-    fn set_style_light_json(
-        &self,
-        py: Python<'_>,
-        light_json: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let light_json_value = storage.json(light_json.clone(), false)?;
-        let handle = self.input();
-        unsafe {
-            call.command(|completion, diagnostic| {
-                sys::mln_map_set_style_light_json(handle, light_json_value, completion, diagnostic)
-            })
-        }
-    }
-    #[pyo3(signature = (light_json))]
-    fn _discard_set_style_light_json(
-        &self,
-        py: Python<'_>,
-        light_json: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let light_json_value = storage.json(light_json.clone(), false)?;
-        let handle = self.input();
-        unsafe {
-            call.discard(|completion, diagnostic| {
-                sys::mln_map_set_style_light_json(handle, light_json_value, completion, diagnostic)
-            })
-        }
-    }
     #[pyo3(signature = (property_name, value))]
-    fn set_style_light_property(
+    fn set_style_root_property(
         &self,
         py: Python<'_>,
         property_name: &Bound<'_, PyAny>,
@@ -7237,7 +7738,7 @@ impl MapHandle {
         let handle = self.input();
         unsafe {
             call.command(|completion, diagnostic| {
-                sys::mln_map_set_style_light_property(
+                sys::mln_map_set_style_root_property(
                     handle,
                     property_name_value,
                     value_value,
@@ -7248,7 +7749,7 @@ impl MapHandle {
         }
     }
     #[pyo3(signature = (property_name, value))]
-    fn _discard_set_style_light_property(
+    fn _discard_set_style_root_property(
         &self,
         py: Python<'_>,
         property_name: &Bound<'_, PyAny>,
@@ -7261,7 +7762,7 @@ impl MapHandle {
         let handle = self.input();
         unsafe {
             call.discard(|completion, diagnostic| {
-                sys::mln_map_set_style_light_property(
+                sys::mln_map_set_style_root_property(
                     handle,
                     property_name_value,
                     value_value,
@@ -7487,20 +7988,6 @@ impl MapHandle {
 
 #[pymethods]
 impl MapProjectionHandle {
-    #[staticmethod]
-    #[pyo3(signature = (view))]
-    fn create(py: Python<'_>, view: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let view_value = generated_input_mln_map_view(&view.clone(), storage)?;
-        let mut out_projection: sys::mln_map_projection = unsafe { std::mem::zeroed() };
-        unsafe {
-            call.status(|diagnostic| {
-                sys::mln_map_projection_create(&view_value, &mut out_projection, diagnostic)
-            })
-        }?;
-        unsafe { MapProjectionHandle::adopt(py, out_projection, Vec::new()) }
-    }
     #[pyo3(signature = ())]
     fn get_camera(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
@@ -7513,6 +8000,55 @@ impl MapProjectionHandle {
             })
         }?;
         generated_copy_mln_map_projection_camera_result(py, &out_result)
+    }
+    #[pyo3(signature = (coordinate))]
+    fn get_terrain_elevation(
+        &self,
+        py: Python<'_>,
+        coordinate: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let coordinate_value = generated_input_mln_lat_lng(&coordinate.clone(), storage)?;
+        let handle = self.input();
+        let mut out_result: sys::mln_map_projection_terrain_elevation_result =
+            unsafe { std::mem::zeroed() };
+        out_result.size =
+            std::mem::size_of::<sys::mln_map_projection_terrain_elevation_result>() as _;
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_map_projection_get_terrain_elevation(
+                    handle,
+                    coordinate_value,
+                    &mut out_result,
+                    diagnostic,
+                )
+            })
+        }?;
+        generated_copy_mln_map_projection_terrain_elevation_result(py, &out_result)
+    }
+    #[pyo3(signature = (coordinate))]
+    fn is_location_occluded(
+        &self,
+        py: Python<'_>,
+        coordinate: &Bound<'_, PyAny>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let storage = &mut call.storage;
+        let coordinate_value = generated_input_mln_lat_lng(&coordinate.clone(), storage)?;
+        let handle = self.input();
+        let mut out_occluded: bool = unsafe { std::mem::zeroed() };
+        unsafe {
+            call.status(|diagnostic| {
+                sys::mln_map_projection_is_location_occluded(
+                    handle,
+                    coordinate_value,
+                    &mut out_occluded,
+                    diagnostic,
+                )
+            })
+        }?;
+        generated_value(py, out_occluded)
     }
     #[pyo3(signature = (point))]
     fn lat_lng_for_pixel(&self, py: Python<'_>, point: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
@@ -7719,53 +8255,6 @@ impl MapProjectionHandle {
                 sys::mln_map_projection_set_camera(handle, &camera_value, diagnostic)
             })
         }?;
-        Ok(py.None())
-    }
-}
-
-#[pymethods]
-impl OffscreenDeviceHandle {
-    #[staticmethod]
-    #[pyo3(signature = (options=None))]
-    fn create(py: Python<'_>, options: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let options = options.unwrap_or_else(|| py.None().into_bound(py));
-        let options_value = generated_maybe(&options, |options| {
-            generated_input_mln_offscreen_device_options(&options, storage)
-        })?;
-        let mut out_device: sys::mln_offscreen_device = unsafe { std::mem::zeroed() };
-        unsafe {
-            call.status(|diagnostic| {
-                sys::mln_offscreen_device_create(
-                    generated_pointer(&options_value),
-                    &mut out_device,
-                    diagnostic,
-                )
-            })
-        }?;
-        unsafe { OffscreenDeviceHandle::adopt(py, out_device, Vec::new()) }
-    }
-    #[pyo3(signature = ())]
-    fn _dispose(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let Some(mut reservation) = self.reserve(true)? else {
-            return Ok(py.None());
-        };
-        let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_offscreen_device_release(handle)) };
-        reservation.commit();
-        Ok(py.None())
-    }
-    #[pyo3(signature = ())]
-    fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let Some(mut reservation) = self.reserve(true)? else {
-            return Ok(py.None());
-        };
-        let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_offscreen_device_release(handle)) };
-        reservation.commit();
         Ok(py.None())
     }
 }
@@ -8196,7 +8685,13 @@ impl RenderSessionHandle {
     fn release_target(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let handle = self.input();
-        let convert = py_none;
+        let convert = |py: Python<'_>, result: &sys::mln_completion_result| {
+            if result.value.is_null() {
+                return Ok(py.None());
+            }
+            let value = completion_value::<sys::mln_gpu_sync>(result)?;
+            generated_copy_mln_gpu_sync(py, &value)
+        };
         unsafe {
             call.complete(
                 |completion, diagnostic| {
@@ -8206,31 +8701,27 @@ impl RenderSessionHandle {
             )
         }
     }
-    #[pyo3(signature = (logical_size))]
-    fn resize(&self, py: Python<'_>, logical_size: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (extent))]
+    fn resize(&self, py: Python<'_>, extent: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let logical_size_value = generated_input_mln_logical_size(&logical_size.clone(), storage)?;
+        let extent_value = generated_input_mln_logical_extent(&extent.clone(), storage)?;
         let handle = self.input();
         unsafe {
             call.command(|completion, diagnostic| {
-                sys::mln_render_session_resize(handle, logical_size_value, completion, diagnostic)
+                sys::mln_render_session_resize(handle, extent_value, completion, diagnostic)
             })
         }
     }
-    #[pyo3(signature = (logical_size))]
-    fn _discard_resize(
-        &self,
-        py: Python<'_>,
-        logical_size: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (extent))]
+    fn _discard_resize(&self, py: Python<'_>, extent: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let logical_size_value = generated_input_mln_logical_size(&logical_size.clone(), storage)?;
+        let extent_value = generated_input_mln_logical_extent(&extent.clone(), storage)?;
         let handle = self.input();
         unsafe {
             call.discard(|completion, diagnostic| {
-                sys::mln_render_session_resize(handle, logical_size_value, completion, diagnostic)
+                sys::mln_render_session_resize(handle, extent_value, completion, diagnostic)
             })
         }
     }
@@ -8245,250 +8736,49 @@ impl RenderSessionHandle {
         }?;
         Ok(py.None())
     }
-    #[pyo3(signature = (replacement))]
-    fn set_android_surface_target(
+    #[pyo3(signature = (options=None))]
+    fn set_frame_pacing(
         &self,
         py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
+        options: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_android_surface_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_android_surface_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (pacer=None))]
-    fn set_frame_pacer(
-        &self,
-        py: Python<'_>,
-        pacer: Option<&FramePacerHandle>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let pacer_handle = pacer.map_or(sys::mln_frame_pacer(0), |handle| handle.input());
+        let options = options.unwrap_or_else(|| py.None().into_bound(py));
+        let options_value = generated_maybe(&options, |options| {
+            generated_input_mln_frame_pacing_options(&options, storage)
+        })?;
         let handle = self.input();
         unsafe {
             call.status(|diagnostic| {
-                sys::mln_render_session_set_frame_pacer(handle, pacer_handle, diagnostic)
+                sys::mln_render_session_set_frame_pacing(
+                    handle,
+                    generated_pointer(&options_value),
+                    diagnostic,
+                )
             })
         }?;
         Ok(py.None())
     }
-    #[pyo3(signature = (replacement))]
-    fn set_metal_borrowed_texture_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
+    #[pyo3(signature = (target))]
+    fn set_target(&self, py: Python<'_>, target: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
         let mut call = GeneratedCall::new(py);
         let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_metal_borrowed_texture_replacement(&replacement.clone(), storage)?;
+        let target_value = generated_input_mln_render_target(&target.clone(), storage)?;
         let handle = self.input();
-        let convert = py_none;
+        let convert = |py: Python<'_>, result: &sys::mln_completion_result| {
+            if result.value.is_null() {
+                return Ok(py.None());
+            }
+            let value = completion_value::<sys::mln_gpu_sync>(result)?;
+            generated_copy_mln_gpu_sync(py, &value)
+        };
         unsafe {
             call.complete(
                 |completion, diagnostic| {
-                    sys::mln_render_session_set_metal_borrowed_texture_target(
+                    sys::mln_render_session_set_target(
                         handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_metal_surface_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_metal_surface_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_metal_surface_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_open_gl_borrowed_texture_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value = generated_input_mln_open_gl_borrowed_texture_replacement(
-            &replacement.clone(),
-            storage,
-        )?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_open_gl_borrowed_texture_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_open_gl_surface_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_open_gl_surface_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_open_gl_surface_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_vulkan_borrowed_texture_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_vulkan_borrowed_texture_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_vulkan_borrowed_texture_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_vulkan_surface_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_vulkan_surface_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_vulkan_surface_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_wayland_surface_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_wayland_surface_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_wayland_surface_target(
-                        handle,
-                        &replacement_value,
-                        completion,
-                        diagnostic,
-                    )
-                },
-                convert,
-            )
-        }
-    }
-    #[pyo3(signature = (replacement))]
-    fn set_win32_window_target(
-        &self,
-        py: Python<'_>,
-        replacement: &Bound<'_, PyAny>,
-    ) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let replacement_value =
-            generated_input_mln_win32_window_replacement(&replacement.clone(), storage)?;
-        let handle = self.input();
-        let convert = py_none;
-        unsafe {
-            call.complete(
-                |completion, diagnostic| {
-                    sys::mln_render_session_set_win32_window_target(
-                        handle,
-                        &replacement_value,
+                        &target_value,
                         completion,
                         diagnostic,
                     )
@@ -8868,6 +9158,25 @@ impl RuntimeHandle {
             call.complete(
                 |completion, diagnostic| {
                     sys::mln_runtime_get_offline_region(handle, region_id, completion, diagnostic)
+                },
+                convert,
+            )
+        }
+    }
+    #[pyo3(signature = (region_id))]
+    fn get_offline_region_expiry(&self, py: Python<'_>, region_id: i64) -> PyResult<Py<PyAny>> {
+        let mut call = GeneratedCall::new(py);
+        let handle = self.input();
+        let convert = |py: Python<'_>, result: &sys::mln_completion_result| {
+            let value = completion_value::<sys::mln_offline_region_expiry>(result)?;
+            generated_copy_mln_offline_region_expiry(py, &value)
+        };
+        unsafe {
+            call.complete(
+                |completion, diagnostic| {
+                    sys::mln_runtime_get_offline_region_expiry(
+                        handle, region_id, completion, diagnostic,
+                    )
                 },
                 convert,
             )
@@ -9371,66 +9680,6 @@ impl StyleExpressionHandle {
         Ok(py.None())
     }
 }
-
-#[pymethods]
-impl VulkanDeviceHandle {
-    #[staticmethod]
-    #[pyo3(signature = (options=None))]
-    fn create(py: Python<'_>, options: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let storage = &mut call.storage;
-        let options = options.unwrap_or_else(|| py.None().into_bound(py));
-        let options_value = generated_maybe(&options, |options| {
-            generated_input_mln_vulkan_device_options(&options, storage)
-        })?;
-        let mut out_device: sys::mln_vulkan_device = unsafe { std::mem::zeroed() };
-        unsafe {
-            call.status(|diagnostic| {
-                sys::mln_vulkan_device_create(
-                    generated_pointer(&options_value),
-                    &mut out_device,
-                    diagnostic,
-                )
-            })
-        }?;
-        unsafe { VulkanDeviceHandle::adopt(py, out_device, Vec::new()) }
-    }
-    #[pyo3(signature = ())]
-    fn get_context(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let handle = self.input();
-        let mut out_result: sys::mln_vulkan_device_context_result = unsafe { std::mem::zeroed() };
-        out_result.size = std::mem::size_of::<sys::mln_vulkan_device_context_result>() as _;
-        unsafe {
-            call.status(|diagnostic| {
-                sys::mln_vulkan_device_get_context(handle, &mut out_result, diagnostic)
-            })
-        }?;
-        generated_copy_mln_vulkan_device_context_result(py, &out_result)
-    }
-    #[pyo3(signature = ())]
-    fn _dispose(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let Some(mut reservation) = self.reserve(true)? else {
-            return Ok(py.None());
-        };
-        let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_vulkan_device_release(handle)) };
-        reservation.commit();
-        Ok(py.None())
-    }
-    #[pyo3(signature = ())]
-    fn release(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        let mut call = GeneratedCall::new(py);
-        let Some(mut reservation) = self.reserve(true)? else {
-            return Ok(py.None());
-        };
-        let handle = reservation.handle();
-        unsafe { call.run(|| sys::mln_vulkan_device_release(handle)) };
-        reservation.commit();
-        Ok(py.None())
-    }
-}
 generated_owner!(
     AcquiredFrameHandle,
     "_AcquiredFrameHandle",
@@ -9444,10 +9693,16 @@ generated_owner!(
     )
 );
 generated_owner!(
-    FramePacerHandle,
-    "_FramePacerHandle",
-    mln_frame_pacer,
-    Some(generated_dispose_mln_frame_pacer)
+    GestureRecognizerHandle,
+    "_GestureRecognizerHandle",
+    mln_gesture_recognizer,
+    Some(generated_dispose_mln_gesture_recognizer)
+);
+generated_owner!(
+    GpuDeviceHandle,
+    "_GpuDeviceHandle",
+    mln_gpu_device,
+    Some(generated_dispose_mln_gpu_device)
 );
 generated_owner!(
     MapHandle,
@@ -9460,12 +9715,6 @@ generated_owner!(
     "_MapProjectionHandle",
     mln_map_projection,
     Some(generated_dispose_mln_map_projection)
-);
-generated_owner!(
-    OffscreenDeviceHandle,
-    "_OffscreenDeviceHandle",
-    mln_offscreen_device,
-    Some(generated_dispose_mln_offscreen_device)
 );
 generated_owner!(
     RenderSessionHandle,
@@ -9497,37 +9746,6 @@ generated_owner!(
     mln_style_expression,
     Some(generated_dispose_mln_style_expression)
 );
-generated_owner!(
-    VulkanDeviceHandle,
-    "_VulkanDeviceHandle",
-    mln_vulkan_device,
-    Some(generated_dispose_mln_vulkan_device)
-);
-#[pyfunction]
-#[pyo3(signature = (options=None))]
-fn android_frame_pacer_create(
-    py: Python<'_>,
-    options: Option<Bound<'_, PyAny>>,
-) -> PyResult<Py<PyAny>> {
-    let mut call = GeneratedCall::new(py);
-    let storage = &mut call.storage;
-    let options = options.unwrap_or_else(|| py.None().into_bound(py));
-    let options_value = generated_maybe(&options, |options| {
-        generated_input_mln_frame_pacer_options(&options, storage)
-    })?;
-    let mut out_pacer: sys::mln_frame_pacer = unsafe { std::mem::zeroed() };
-    unsafe {
-        call.status(|diagnostic| {
-            sys::mln_android_frame_pacer_create(
-                generated_pointer(&options_value),
-                &mut out_pacer,
-                diagnostic,
-            )
-        })
-    }?;
-    unsafe { FramePacerHandle::adopt(py, out_pacer, Vec::new()) }
-}
-
 #[pyfunction]
 #[pyo3(signature = (jni_env, context))]
 fn init_android(
@@ -9542,31 +9760,6 @@ fn init_android(
         call.status(|diagnostic| sys::mln_android_init(jni_env_value, context_value, diagnostic))
     }?;
     Ok(py.None())
-}
-
-#[pyfunction]
-#[pyo3(signature = (options=None))]
-fn apple_frame_pacer_create(
-    py: Python<'_>,
-    options: Option<Bound<'_, PyAny>>,
-) -> PyResult<Py<PyAny>> {
-    let mut call = GeneratedCall::new(py);
-    let storage = &mut call.storage;
-    let options = options.unwrap_or_else(|| py.None().into_bound(py));
-    let options_value = generated_maybe(&options, |options| {
-        generated_input_mln_frame_pacer_options(&options, storage)
-    })?;
-    let mut out_pacer: sys::mln_frame_pacer = unsafe { std::mem::zeroed() };
-    unsafe {
-        call.status(|diagnostic| {
-            sys::mln_apple_frame_pacer_create(
-                generated_pointer(&options_value),
-                &mut out_pacer,
-                diagnostic,
-            )
-        })
-    }?;
-    unsafe { FramePacerHandle::adopt(py, out_pacer, Vec::new()) }
 }
 
 #[pyfunction]
@@ -9696,14 +9889,6 @@ fn open_gl_supported_context_provider_mask(py: Python<'_>) -> PyResult<Py<PyAny>
 }
 
 #[pyfunction]
-#[pyo3(signature = ())]
-fn get_plugin_register_function_v1(py: Python<'_>) -> PyResult<Py<PyAny>> {
-    let mut call = GeneratedCall::new(py);
-    let result = unsafe { call.run(|| sys::mln_plugin_get_register_function_v1()) };
-    generated_value(py, result.map_or(0, |function| function as usize))
-}
-
-#[pyfunction]
 #[pyo3(signature = (coordinate))]
 fn projected_meters_for_lat_lng(
     py: Python<'_>,
@@ -9732,19 +9917,16 @@ fn supported_render_backend_mask(py: Python<'_>) -> PyResult<Py<PyAny>> {
 fn register_generated_functions(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<GeneratedReadScope>()?;
     module.add_class::<AcquiredFrameHandle>()?;
-    module.add_class::<FramePacerHandle>()?;
+    module.add_class::<GestureRecognizerHandle>()?;
+    module.add_class::<GpuDeviceHandle>()?;
     module.add_class::<MapHandle>()?;
     module.add_class::<MapProjectionHandle>()?;
-    module.add_class::<OffscreenDeviceHandle>()?;
     module.add_class::<RenderSessionHandle>()?;
     module.add_class::<ResourceRequestHandle>()?;
     module.add_class::<ResourceTransformRequestHandle>()?;
     module.add_class::<RuntimeHandle>()?;
     module.add_class::<StyleExpressionHandle>()?;
-    module.add_class::<VulkanDeviceHandle>()?;
-    module.add_function(wrap_pyfunction!(android_frame_pacer_create, module)?)?;
     module.add_function(wrap_pyfunction!(init_android, module)?)?;
-    module.add_function(wrap_pyfunction!(apple_frame_pacer_create, module)?)?;
     module.add_function(wrap_pyfunction!(c_version, module)?)?;
     module.add_function(wrap_pyfunction!(camera_for_tile, module)?)?;
     module.add_function(wrap_pyfunction!(lat_lng_for_projected_meters, module)?)?;
@@ -9758,7 +9940,6 @@ fn register_generated_functions(module: &Bound<'_, PyModule>) -> PyResult<()> {
         open_gl_supported_context_provider_mask,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(get_plugin_register_function_v1, module)?)?;
     module.add_function(wrap_pyfunction!(projected_meters_for_lat_lng, module)?)?;
     module.add_function(wrap_pyfunction!(supported_render_backend_mask, module)?)?;
     Ok(())

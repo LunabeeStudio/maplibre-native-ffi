@@ -18,35 +18,6 @@
 extern "C" {
 #endif
 
-/**
- * Draws debugging overlays, such as tile borders, on the map.
- *
- * `flags` replaces the overlays set before.
- */
-MLN_BINDING("execution=command")
-MLN_API mln_status mln_map_set_debug_flags(
-  mln_map map, mln_map_debug_flags flags, const mln_completion* completion,
-  mln_diagnostic* out_diagnostic
-) MLN_NOEXCEPT;
-/** Shows or hides an overlay of rendering statistics on the map. */
-MLN_BINDING("execution=command")
-MLN_API mln_status mln_map_set_rendering_stats_view_enabled(
-  mln_map map, bool enabled, const mln_completion* completion,
-  mln_diagnostic* out_diagnostic
-) MLN_NOEXCEPT;
-/**
- * Keeps the camera's center on the terrain and its eye above it.
- *
- * While `clamped` is true and the style has terrain, the camera's center
- * follows the ground under it, and the camera's eye stays at least 20 meters
- * over the ground read from the loaded elevation tiles, whatever the pitch. Off
- * by default.
- */
-MLN_BINDING("execution=command")
-MLN_API mln_status mln_map_set_center_clamped_to_ground(
-  mln_map map, bool clamped, const mln_completion* completion,
-  mln_diagnostic* out_diagnostic
-) MLN_NOEXCEPT;
 /** Logs debugging information about the map's style and sources. */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_dump_debug_logs(
@@ -89,7 +60,7 @@ MLN_API mln_status mln_map_update_camera(
 ) MLN_NOEXCEPT;
 
 /**
- * Moves the camera relative to where it is, as a gesture does.
+ * Moves the camera relative to where it is.
  *
  * `delta` can pan the map's content by an offset on the screen, scale the zoom,
  * and add to the bearing and pitch. An anchor keeps one screen point in place
@@ -101,19 +72,6 @@ MLN_API mln_status mln_map_update_camera(
  * A delta that replaces an animated one starts from where that animation left
  * the camera, so the rest of the replaced change never happens. To reach an
  * exact camera, use mln_map_update_camera().
- *
- * A delta in the end phase can carry momentum, which keeps the camera moving
- * from the gesture's release velocities and slows it on each rendered frame.
- * The gesture lasts until the momentum ends: the snapshot keeps
- * `gesture_in_progress` set, and camera events report
- * MLN_CAMERA_CHANGE_SOURCE_MOMENTUM. With momentum, `animation` sets only
- * `transition_id` and the end handler, which runs when the gesture ends.
- *
- * A delta in the begin phase, mln_map_cancel_camera_transitions(), or a
- * cancellation by that ID stops the momentum. A later command that sets a
- * field stops only the parts of the momentum that move that field. On a tilted
- * map, the pan moves the map's content the same distance on the screen in
- * every direction.
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_apply_camera_delta(
@@ -159,12 +117,12 @@ MLN_API mln_status mln_map_get_camera(
 /**
  * Computes a camera that fits `bounds` in the map's view.
  *
- * The camera keeps the map's bearing and pitch unless `fit_options` sets them,
- * and its zoom stays within the map's zoom limits.
+ * The camera sets the center, zoom, padding, bearing, and pitch, so moving to
+ * it shows the view that it fits. Its zoom stays within the map's zoom limits.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `fit_options` leaves no
- *   room for the area.
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
+ *   the area.
  */
 MLN_BINDING("execution=query;result=mln_camera_options")
 MLN_API mln_status mln_map_camera_for_lat_lng_bounds(
@@ -176,13 +134,12 @@ MLN_API mln_status mln_map_camera_for_lat_lng_bounds(
 /**
  * Computes a camera that fits `coordinates` in the map's view.
  *
- * `coordinates` must not be empty. The camera keeps the map's bearing and pitch
- * unless `fit_options` sets them, and its zoom stays within the map's zoom
- * limits.
+ * `coordinates` must not be empty. The camera is as
+ * mln_map_camera_for_lat_lng_bounds() describes.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `fit_options` leaves no
- *   room for the area.
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
+ *   the area.
  */
 MLN_BINDING("execution=query;result=mln_camera_options")
 MLN_API mln_status mln_map_camera_for_lat_lngs(
@@ -197,12 +154,11 @@ MLN_API mln_status mln_map_camera_for_lat_lngs(
  * Computes a camera that fits a GeoJSON geometry in the map's view.
  *
  * `geometry` is a GeoJSON geometry object with at least one coordinate, not a
- * feature. The camera keeps the map's bearing and pitch unless `fit_options`
- * sets them, and its zoom stays within the map's zoom limits.
+ * feature. The camera is as mln_map_camera_for_lat_lng_bounds() describes.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `fit_options` leaves no
- *   room for the area.
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
+ *   the area.
  */
 MLN_BINDING("execution=query;result=mln_camera_options")
 MLN_API mln_status mln_map_camera_for_geometry(
@@ -242,7 +198,7 @@ MLN_API mln_status mln_camera_for_tile(
  * map applies the change, before an animation ends.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `update` leaves no room for
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
  *   the area. The camera doesn't move.
  */
 MLN_BINDING("execution=command")
@@ -261,7 +217,7 @@ MLN_API mln_status mln_map_fit_camera_to_lat_lng_bounds(
  * animation ends.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `update` leaves no room for
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
  *   the area. The camera doesn't move.
  */
 MLN_BINDING("execution=command")
@@ -282,7 +238,7 @@ MLN_API mln_status mln_map_fit_camera_to_lat_lngs(
  * map applies the change, before an animation ends.
  *
  * Completes with:
- * - MLN_STATUS_INVALID_ARGUMENT when the padding in `update` leaves no room for
+ * - MLN_STATUS_INVALID_ARGUMENT when the padding and margin leave no room for
  *   the area. The camera doesn't move.
  */
 MLN_BINDING("execution=command")
@@ -310,6 +266,11 @@ MLN_API mln_status mln_map_lat_lng_bounds_for_camera(
  *
  * Limits that `options` doesn't set keep their current values. When the camera
  * is outside the new limits, it moves inside them.
+ *
+ * Completes with:
+ * - MLN_STATUS_INVALID_ARGUMENT, changing nothing, when the minimum zoom would
+ *   be above the maximum zoom, the minimum pitch above the maximum pitch, or
+ *   the maximum zoom below the lowest zoom the map can show at its size.
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_set_bounds(

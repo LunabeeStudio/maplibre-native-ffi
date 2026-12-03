@@ -56,6 +56,34 @@ private constructor(
     if (binding.borrowed) CallbackOwner.global else CallbackOwner()
 
   /**
+   * Creates a gesture recognizer that moves `map`'s camera.
+   *
+   * Its moves go to the map as camera commands, which apply asynchronously, and the map's snapshot
+   * and camera events report them as gestures. After the map is released, its moves do nothing.
+   * `options` may be null for every default.
+   *
+   * See `mln_gesture_recognizer_create` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.INVALID_ARGUMENT` when an option is out of range.
+   */
+  public fun gestureRecognizerCreate(options: GestureOptions? = null): GestureRecognizerHandle =
+    nativeCall(this, binding) {
+      val out = allocate(8, w(8, 8, 4))
+      check(
+        C.mln_gesture_recognizer_create(
+          handle,
+          options?.let { writeGestureOptions(it) } ?: 0L,
+          out,
+          diagnostic,
+        ),
+      )
+      adopt(out, GeneratedOwnerDisposal::gestureRecognizer) { GestureRecognizerHandle.wrap(it) }
+    }
+
+  /**
    * Adds a source whose GeoJSON tiles come from callbacks.
    *
    * See `mln_map_add_custom_geometry_source` in the
@@ -76,6 +104,46 @@ private constructor(
           handle,
           view(sourceId),
           writeCustomGeometrySourceOptions(options),
+          completion,
+          diagnostic,
+        ),
+      )
+    }
+
+  /**
+   * Adds a layer that draws with your own GPU commands, through `host`.
+   *
+   * The layer goes below the layer named `beforeLayerId`, or above every layer when `beforeLayerId`
+   * is empty. Its type is `custom`, and it takes the `visibility`, `minzoom`, and `maxzoom`
+   * properties, but no paint properties. `MapHandle.removeStyleLayer()` removes it.
+   *
+   * Runs on the thread that runs the session's graphics work: a library thread, or yours with
+   * `RenderDriverKind.CALLER_GRAPHICS_THREAD`. It can't call the library.
+   *
+   * Runs on the thread that runs the session's graphics work, as `CustomLayerPrerenderCallback`
+   * says. It can't call the library.
+   *
+   * See `mln_map_add_custom_layer` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.NOT_FOUND` when the style has no layer named `beforeLayerId`.
+   * - `Status.ALREADY_EXISTS` when the style already has a layer named `layerId`.
+   * - `Status.INVALID_STATE` while the style isn't loaded, as `MapHandle.setStyleUrl()` describes.
+   */
+  public fun addCustomLayer(
+    layerId: String,
+    beforeLayerId: String? = null,
+    host: CustomLayerHost,
+  ): Completion<CommandCompletion> =
+    nativeCommand(this, binding, bindingCallbacks) {
+      check(
+        C.mln_map_add_custom_layer(
+          handle,
+          view(layerId),
+          view(beforeLayerId),
+          writeCustomLayerHost(host),
           completion,
           diagnostic,
         ),
@@ -241,7 +309,7 @@ private constructor(
     }
 
   /**
-   * Moves the camera relative to where it is, as a gesture does.
+   * Moves the camera relative to where it is.
    *
    * `delta` can pan the map's content by an offset on the screen, scale the zoom, and add to the
    * bearing and pitch. An anchor keeps one screen point in place while the scale, bearing, or pitch
@@ -253,17 +321,6 @@ private constructor(
    * rest of the replaced change never happens. To reach an exact camera, use
    * `MapHandle.updateCamera()`.
    *
-   * A delta in the end phase can carry momentum, which keeps the camera moving from the gesture's
-   * release velocities and slows it on each rendered frame. The gesture lasts until the momentum
-   * ends: the snapshot keeps `gesture_in_progress` set, and camera events report
-   * `CameraChangeSource.MOMENTUM`. With momentum, `animation` sets only `transition_id` and the end
-   * handler, which runs when the gesture ends.
-   *
-   * A delta in the begin phase, `MapHandle.cancelCameraTransitions()`, or a cancellation by that ID
-   * stops the momentum. A later command that sets a field stops only the parts of the momentum that
-   * move that field. On a tilted map, the pan moves the map's content the same distance on the
-   * screen in every direction.
-   *
    * See `mln_map_apply_camera_delta` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    */
@@ -273,101 +330,41 @@ private constructor(
     }
 
   /**
-   * Attaches a render session that renders the map offscreen.
-   *
-   * Read each image's pixels with `RenderSessionHandle.readTexture()`.
+   * Attaches a render session that renders the map into `target`.
    *
    * The session renders on `device`. When `device` is null, the session creates a device with the
    * default options, and releases it when the session ends.
    *
-   * See `mln_map_attach_offscreen` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
+   * See `mln_map_attach` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
    *
    * Errors:
    *
-   * - `Status.INVALID_STATE` when the map already has a render session.
-   * - `Status.NATIVE_ERROR` when `device` is null and the platform can't create a device.
+   * - `Status.INVALID_ARGUMENT` when a borrowed ring has depth textures, but not one for each of
+   *   its textures.
+   * - `Status.INVALID_STATE` when the map already has a render session, or a window is minimized or
+   *   has no client area.
+   * - `Status.UNSUPPORTED` when the device's `GpuDeviceCapabilities.targetKinds` lacks the target's
+   *   kind, or, for a null `device`, when no backend of this build renders to it, when `options`
+   *   sets `keep_depth` for a target other than an exported ring, or when a borrowed ring's depth
+   *   format isn't one of the device's `GpuDeviceCapabilities.depthStencilFormats`.
+   * - `Status.INVALID_STATE` when a window was minimized or had no client area when the attach ran.
+   * - `Status.UNSUPPORTED` when the GPU or the graphics driver can't present to the window.
+   * - `Status.NATIVE_ERROR` when `device` is null and the platform can't create a device, or when
+   *   the library can't create its graphics context or present to the window.
    */
-  public fun attachOffscreen(
-    descriptor: OffscreenDescriptor,
+  public fun attach(
+    target: RenderTarget,
+    device: GpuDeviceHandle? = null,
     options: RenderSessionAttachOptions,
-    device: OffscreenDeviceHandle? = null,
   ): RenderSessionHandle =
     nativeCall(this, binding) {
       attach(
         { out, completion ->
-          C.mln_map_attach_offscreen(
+          C.mln_map_attach(
             handle,
-            writeOffscreenDescriptor(descriptor),
-            writeRenderSessionAttachOptions(options),
+            writeRenderTarget(target),
             device?.let { argument(it, it.binding) } ?: 0L,
-            out,
-            completion,
-            diagnostic,
-          )
-        },
-        GeneratedOwnerDisposal::renderSession,
-        { created, ready -> RenderSessionHandle.wrap(created, this@MapHandle, ready) },
-        { it.bindingCallbacks },
-        { it.dispose() },
-      )
-    }
-
-  /**
-   * Creates a session that renders the map into a ring of your OpenGL textures.
-   *
-   * See `mln_map_attach_open_gl_borrowed_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.UNSUPPORTED` when `openGlSupportedContextProviderMask()` lacks the context's
-   *   platform, or when the target supports none of the `producer_sync_kinds` in `options`.
-   */
-  public fun attachOpenGlBorrowedTexture(
-    descriptor: OpenGlBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle =
-    nativeCall(this, binding) {
-      attach(
-        { out, completion ->
-          C.mln_map_attach_open_gl_borrowed_texture(
-            handle,
-            writeOpenGlBorrowedTextureDescriptor(descriptor),
-            writeRenderSessionAttachOptions(options),
-            out,
-            completion,
-            diagnostic,
-          )
-        },
-        GeneratedOwnerDisposal::renderSession,
-        { created, ready -> RenderSessionHandle.wrap(created, this@MapHandle, ready) },
-        { it.bindingCallbacks },
-        { it.dispose() },
-      )
-    }
-
-  /**
-   * Creates a session that renders the map to an OpenGL surface.
-   *
-   * See `mln_map_attach_open_gl_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.UNSUPPORTED` when `openGlSupportedContextProviderMask()` lacks the context's
-   *   platform.
-   */
-  public fun attachOpenGlSurface(
-    descriptor: OpenGlSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle =
-    nativeCall(this, binding) {
-      attach(
-        { out, completion ->
-          C.mln_map_attach_open_gl_surface(
-            handle,
-            writeOpenGlSurfaceDescriptor(descriptor),
             writeRenderSessionAttachOptions(options),
             out,
             completion,
@@ -399,15 +396,14 @@ private constructor(
    * Computes a camera that fits a GeoJSON geometry in the map's view.
    *
    * `geometry` is a GeoJSON geometry object with at least one coordinate, not a feature. The camera
-   * keeps the map's bearing and pitch unless `fitOptions` sets them, and its zoom stays within the
-   * map's zoom limits.
+   * is as `MapHandle.cameraForLatLngBounds()` describes.
    *
    * See `mln_map_camera_for_geometry` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `fitOptions` leaves no room for the area.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area.
    */
   public fun cameraForGeometry(
     geometry: String,
@@ -428,15 +424,15 @@ private constructor(
   /**
    * Computes a camera that fits `bounds` in the map's view.
    *
-   * The camera keeps the map's bearing and pitch unless `fitOptions` sets them, and its zoom stays
-   * within the map's zoom limits.
+   * The camera sets the center, zoom, padding, bearing, and pitch, so moving to it shows the view
+   * that it fits. Its zoom stays within the map's zoom limits.
    *
    * See `mln_map_camera_for_lat_lng_bounds` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `fitOptions` leaves no room for the area.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area.
    */
   public fun cameraForLatLngBounds(
     bounds: LatLngBounds,
@@ -457,15 +453,15 @@ private constructor(
   /**
    * Computes a camera that fits `coordinates` in the map's view.
    *
-   * `coordinates` must not be empty. The camera keeps the map's bearing and pitch unless
-   * `fitOptions` sets them, and its zoom stays within the map's zoom limits.
+   * `coordinates` must not be empty. The camera is as `MapHandle.cameraForLatLngBounds()`
+   * describes.
    *
    * See `mln_map_camera_for_lat_lngs` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `fitOptions` leaves no room for the area.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area.
    */
   public fun cameraForLatLngs(
     coordinates: List<LatLng>,
@@ -564,8 +560,8 @@ private constructor(
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `update` leaves no room for the area. The
-   *   camera doesn't move.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area. The camera
+   *   doesn't move.
    */
   public fun fitCameraToGeometry(
     geometry: String,
@@ -595,8 +591,8 @@ private constructor(
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `update` leaves no room for the area. The
-   *   camera doesn't move.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area. The camera
+   *   doesn't move.
    */
   public fun fitCameraToLatLngBounds(
     bounds: LatLngBounds,
@@ -626,8 +622,8 @@ private constructor(
    *
    * Errors:
    *
-   * - `Status.INVALID_ARGUMENT` when the padding in `update` leaves no room for the area. The
-   *   camera doesn't move.
+   * - `Status.INVALID_ARGUMENT` when the padding and margin leave no room for the area. The camera
+   *   doesn't move.
    */
   public fun fitCameraToLatLngs(
     coordinates: List<LatLng>,
@@ -666,7 +662,8 @@ private constructor(
   /**
    * Reads the state of a feature, as a JSON object.
    *
-   * The object is empty when the feature has no state.
+   * The object is empty when the feature has no state, including after its source leaves the style
+   * or a style loads, as `MapHandle.setFeatureState()` describes.
    *
    * See `mln_map_get_feature_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -751,7 +748,7 @@ private constructor(
    */
   public fun getSnapshot(): MapSnapshot =
     nativeCall(this, binding) {
-      val out = sized(w(408, 408, 380), w(8, 8, 4))
+      val out = sized(w(432, 432, 396), w(8, 8, 4))
       check(C.mln_map_get_snapshot(handle, out, diagnostic))
       readMapSnapshot(out)
     }
@@ -821,7 +818,7 @@ private constructor(
    * Reads a property of a layer in the map's style.
    *
    * The value can differ in form from the value that was set: a color set as `"#ff0000"` reads back
-   * as `["rgba", 255, 0, 0, 1]`.
+   * as `"rgba(255,0,0,1)"`.
    *
    * Completes with no value when the layer doesn't set the property.
    *
@@ -853,17 +850,24 @@ private constructor(
     }
 
   /**
-   * Reads a property of the light of the map's style.
+   * Reads a &#91;root property&#93;(https://maplibre.org/maplibre-style-spec/root/) of the map's
+   * style.
    *
    * The value can differ in form from the value that was set: a color set as `"#ff0000"` reads back
-   * as `["rgba", 255, 0, 0, 1]`.
+   * as `"rgba(255,0,0,1)"`.
    *
-   * Completes with no value when the light doesn't set the property.
+   * Completes with no value when neither the style nor the library sets the property. The library
+   * can give a property a value of its own, such as a default `transition`.
    *
-   * See `mln_map_get_style_light_property` in the
+   * See `mln_map_get_style_root_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.INVALID_ARGUMENT` when `propertyName` isn't a root property, or is `sources` or
+   *   `layers`.
    */
-  public fun getStyleLightProperty(propertyName: String): Completion<String?> =
+  public fun getStyleRootProperty(propertyName: String): Completion<String?> =
     nativeSubmit(
       this,
       binding,
@@ -872,7 +876,7 @@ private constructor(
         else readViewString(CompletionBridge.value(result))
       },
     ) {
-      check(C.mln_map_get_style_light_property(handle, view(propertyName), completion, diagnostic))
+      check(C.mln_map_get_style_root_property(handle, view(propertyName), completion, diagnostic))
     }
 
   /**
@@ -1132,6 +1136,33 @@ private constructor(
     }
 
   /**
+   * Creates a projection that converts coordinates as a map does, for one view of it.
+   *
+   * `view` is the view to convert for, such as a frame result's, or null for the map's current
+   * view. Over terrain, coordinates convert on the ground that the map drew. The projection doesn't
+   * follow the map, so create a new one after the map's view or terrain changes.
+   *
+   * When the map's style projection is a registered one, such as `identity`, coordinates convert in
+   * it for any `view`, even one from before the style projection changed: a view doesn't record a
+   * registered projection.
+   *
+   * See `mln_map_projection_create` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.INVALID_STATE` until `RuntimeHandle.createMap()` completes with `Status.OK`.
+   */
+  public fun projectionCreate(view: MapView? = null): MapProjectionHandle =
+    nativeCall(this, binding) {
+      val out = allocate(8, w(8, 8, 4))
+      check(
+        C.mln_map_projection_create(handle, view?.let { writeMapView(it) } ?: 0L, out, diagnostic),
+      )
+      adopt(out, GeneratedOwnerDisposal::mapProjection) { MapProjectionHandle.wrap(it) }
+    }
+
+  /**
    * Releases the map.
    *
    * Detach the map's render session first.
@@ -1224,6 +1255,19 @@ private constructor(
    * Renders a still image of a static or tile map.
    *
    * The map's render session draws the image once every resource that the image needs has loaded.
+   * While the image waits, the session holds a demand of its own for it, whose frame result carries
+   * `FRAME_DEMAND_TOKEN_STILL_IMAGE`:
+   *
+   * - It waits for the map to load what the image needs, and while every texture of a borrowed ring
+   *   holds a frame.
+   * - It finishes with the image's frame, and the image completes once that frame's result is
+   *   queued. Frames of your own demands complete no image.
+   * - Your demands never replace it, nor it them.
+   * - `RenderSessionHandle.barrier()` ends it with `RenderResult.NO_UPDATE`, and a detach or
+   *   `RenderSessionHandle.releaseTarget()` ends it with `RenderResult.TARGET_NOT_READY`. The image
+   *   gets a new demand once the barrier runs, the session has a target again, or the next session
+   *   attaches.
+   * - An image that fails ends its demand with `RenderResult.NO_UPDATE`.
    *
    * See `mln_map_request_still_image` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -1231,7 +1275,8 @@ private constructor(
    * Errors:
    *
    * - `Status.CANCELLED` when the map is released before the image is done.
-   * - `Status.NATIVE_ERROR` when the style or a resource that the image needs fails to load.
+   * - `Status.NATIVE_ERROR` when the style or a resource that the image needs fails to load, or
+   *   rendering the image fails on the GPU.
    */
   public fun requestStillImage(): Completion<Unit> =
     nativeUnit(this, binding) {
@@ -1239,10 +1284,10 @@ private constructor(
     }
 
   /**
-   * Sets the map's size.
+   * Sets the map's size and scale factor.
    *
-   * A map with a render session takes its size from the session, so resize the session with
-   * `RenderSessionHandle.resize()` instead.
+   * The map keeps its loaded tiles. A map with a render session takes its size and scale factor
+   * from the session, so resize the session with `RenderSessionHandle.resize()` instead.
    *
    * See `mln_map_resize` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -1252,9 +1297,9 @@ private constructor(
    * - `Status.INVALID_STATE` when the map has a render session.
    * - `Status.INVALID_STATE` when a render session attached to the map before the resize applied.
    */
-  public fun resize(logicalSize: LogicalSize): Completion<CommandCompletion> =
+  public fun resize(extent: LogicalExtent): Completion<CommandCompletion> =
     nativeCommand(this, binding) {
-      check(C.mln_map_resize(handle, writeLogicalSize(logicalSize), completion, diagnostic))
+      check(C.mln_map_resize(handle, writeLogicalExtent(extent), completion, diagnostic))
     }
 
   /**
@@ -1265,25 +1310,16 @@ private constructor(
    *
    * See `mln_map_set_bounds` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.INVALID_ARGUMENT`, changing nothing, when the minimum zoom would be above the maximum
+   *   zoom, the minimum pitch above the maximum pitch, or the maximum zoom below the lowest zoom
+   *   the map can show at its size.
    */
   public fun setBounds(options: BoundOptions): Completion<CommandCompletion> =
     nativeCommand(this, binding) {
       check(C.mln_map_set_bounds(handle, writeBoundOptions(options), completion, diagnostic))
-    }
-
-  /**
-   * Keeps the camera's center on the terrain and its eye above it.
-   *
-   * While `clamped` is true and the style has terrain, the camera's center follows the ground under
-   * it, and the camera's eye stays at least 20 meters over the ground read from the loaded
-   * elevation tiles, whatever the pitch. Off by default.
-   *
-   * See `mln_map_set_center_clamped_to_ground` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  public fun setCenterClampedToGround(clamped: Boolean): Completion<CommandCompletion> =
-    nativeCommand(this, binding) {
-      check(C.mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic))
     }
 
   /**
@@ -1411,19 +1447,6 @@ private constructor(
     }
 
   /**
-   * Draws debugging overlays, such as tile borders, on the map.
-   *
-   * `flags` replaces the overlays set before.
-   *
-   * See `mln_map_set_debug_flags` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  public fun setDebugFlags(flags: MapDebugFlag): Completion<CommandCompletion> =
-    nativeCommand(this, binding) {
-      check(C.mln_map_set_debug_flags(handle, flags.rawValue.toInt(), completion, diagnostic))
-    }
-
-  /**
    * Selects the events that the map reports.
    *
    * See `mln_map_set_event_mask` in the
@@ -1439,6 +1462,12 @@ private constructor(
    *
    * `state` is a JSON object. Its keys replace the same keys in the feature's state, and the other
    * keys stay.
+   *
+   * The map keeps the state until it is removed, its source leaves the style, or a style loads.
+   * `MapHandle.removeStyleSource()` removes the state of the source's features, and a style that
+   * loads removes the state of every source, so a later source with the same ID starts with no
+   * state. To set state for a new style's sources, wait until `MapHandle.setStyleUrl()` or
+   * `MapHandle.setStyleJson()` completes. The style load removes state set before then.
    *
    * See `mln_map_set_feature_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -1702,17 +1731,6 @@ private constructor(
     }
 
   /**
-   * Shows or hides an overlay of rendering statistics on the map.
-   *
-   * See `mln_map_set_rendering_stats_view_enabled` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  public fun setRenderingStatsViewEnabled(enabled: Boolean): Completion<CommandCompletion> =
-    nativeCommand(this, binding) {
-      check(C.mln_map_set_rendering_stats_view_enabled(handle, enabled, completion, diagnostic))
-    }
-
-  /**
    * Adds an image to the map's style, or replaces the image named `imageId`.
    *
    * See `mln_map_set_style_image` in the
@@ -1752,7 +1770,7 @@ private constructor(
    *
    * Errors:
    *
-   * - `Status.NATIVE_ERROR` when `json` isn't a valid style. The map keeps its current style.
+   * - `Status.INVALID_ARGUMENT` when `json` isn't a valid style. The map keeps its current style.
    */
   public fun setStyleJson(json: String): Completion<CommandCompletion> =
     nativeCommand(this, binding) {
@@ -1763,9 +1781,9 @@ private constructor(
    * Sets a property of a layer in the map's style.
    *
    * `propertyName` is one of the layer's layout or paint
-   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/), or `filter`, `minzoom`,
-   * `maxzoom`, `source`, or `source-layer`. A null `value` resets any of these but `source` and
-   * `source-layer` to its default.
+   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/), `filter`, `minzoom`,
+   * `maxzoom`, `source`, or `source-layer`, or an extension's member, named `<namespace>:<name>`. A
+   * null `value` resets any of these but `source` and `source-layer` to its default.
    *
    * See `mln_map_set_style_layer_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
@@ -1794,38 +1812,31 @@ private constructor(
     }
 
   /**
-   * Replaces the &#91;light&#93;(https://maplibre.org/maplibre-style-spec/light/) of the map's
-   * style.
+   * Sets a &#91;root property&#93;(https://maplibre.org/maplibre-style-spec/root/) of the map's
+   * style, such as `light`, `sky`, `projection`, or `terrain`, without reloading the style.
    *
-   * See `mln_map_set_style_light_json` in the
+   * `propertyName` is a root property other than `sources` and `layers`, which the source and layer
+   * calls change, or an extension's member, named `<namespace>:<name>`. A null `value` resets the
+   * property to its default, as if the style didn't set it.
+   *
+   * See `mln_map_set_style_root_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
    *
    * Errors:
    *
+   * - `Status.INVALID_ARGUMENT` when `propertyName` isn't a root property, is `sources` or
+   *   `layers`, or when `value` isn't a valid value for it.
+   * - `Status.UNSUPPORTED` when the library can't change the property while the style is loaded.
+   *   Load a style that sets it instead.
    * - `Status.INVALID_STATE` while the style isn't loaded, as `MapHandle.setStyleUrl()` describes.
    */
-  public fun setStyleLightJson(lightJson: String): Completion<CommandCompletion> =
-    nativeCommand(this, binding) {
-      check(C.mln_map_set_style_light_json(handle, view(lightJson), completion, diagnostic))
-    }
-
-  /**
-   * Sets a property of the light of the map's style.
-   *
-   * See `mln_map_set_style_light_property` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.INVALID_STATE` while the style isn't loaded, as `MapHandle.setStyleUrl()` describes.
-   */
-  public fun setStyleLightProperty(
+  public fun setStyleRootProperty(
     propertyName: String,
     value: String,
   ): Completion<CommandCompletion> =
     nativeCommand(this, binding) {
       check(
-        C.mln_map_set_style_light_property(
+        C.mln_map_set_style_root_property(
           handle,
           view(propertyName),
           view(value),
@@ -2004,6 +2015,25 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
           handle,
           view(sourceId),
           writeCustomGeometrySourceOptions(options),
+          completion,
+          diagnostic,
+        ),
+      )
+    }
+
+  /** [MapHandle.addCustomLayer] without its completion. */
+  public fun addCustomLayer(
+    layerId: String,
+    beforeLayerId: String? = null,
+    host: CustomLayerHost,
+  ): Unit =
+    nativeDiscard(owner, binding, bindingCallbacks) {
+      check(
+        C.mln_map_add_custom_layer(
+          handle,
+          view(layerId),
+          view(beforeLayerId),
+          writeCustomLayerHost(host),
           completion,
           diagnostic,
         ),
@@ -2286,21 +2316,15 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
     }
 
   /** [MapHandle.resize] without its completion. */
-  public fun resize(logicalSize: LogicalSize): Unit =
+  public fun resize(extent: LogicalExtent): Unit =
     nativeDiscard(owner, binding) {
-      check(C.mln_map_resize(handle, writeLogicalSize(logicalSize), completion, diagnostic))
+      check(C.mln_map_resize(handle, writeLogicalExtent(extent), completion, diagnostic))
     }
 
   /** [MapHandle.setBounds] without its completion. */
   public fun setBounds(options: BoundOptions): Unit =
     nativeDiscard(owner, binding) {
       check(C.mln_map_set_bounds(handle, writeBoundOptions(options), completion, diagnostic))
-    }
-
-  /** [MapHandle.setCenterClampedToGround] without its completion. */
-  public fun setCenterClampedToGround(clamped: Boolean): Unit =
-    nativeDiscard(owner, binding) {
-      check(C.mln_map_set_center_clamped_to_ground(handle, clamped, completion, diagnostic))
     }
 
   /** [MapHandle.setCustomGeometrySourceTileData] without its completion. */
@@ -2379,12 +2403,6 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
           diagnostic,
         ),
       )
-    }
-
-  /** [MapHandle.setDebugFlags] without its completion. */
-  public fun setDebugFlags(flags: MapDebugFlag): Unit =
-    nativeDiscard(owner, binding) {
-      check(C.mln_map_set_debug_flags(handle, flags.rawValue.toInt(), completion, diagnostic))
     }
 
   /** [MapHandle.setEventMask] without its completion. */
@@ -2526,12 +2544,6 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
       )
     }
 
-  /** [MapHandle.setRenderingStatsViewEnabled] without its completion. */
-  public fun setRenderingStatsViewEnabled(enabled: Boolean): Unit =
-    nativeDiscard(owner, binding) {
-      check(C.mln_map_set_rendering_stats_view_enabled(handle, enabled, completion, diagnostic))
-    }
-
   /** [MapHandle.setStyleImage] without its completion. */
   public fun setStyleImage(
     imageId: String,
@@ -2572,17 +2584,11 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
       )
     }
 
-  /** [MapHandle.setStyleLightJson] without its completion. */
-  public fun setStyleLightJson(lightJson: String): Unit =
-    nativeDiscard(owner, binding) {
-      check(C.mln_map_set_style_light_json(handle, view(lightJson), completion, diagnostic))
-    }
-
-  /** [MapHandle.setStyleLightProperty] without its completion. */
-  public fun setStyleLightProperty(propertyName: String, value: String): Unit =
+  /** [MapHandle.setStyleRootProperty] without its completion. */
+  public fun setStyleRootProperty(propertyName: String, value: String): Unit =
     nativeDiscard(owner, binding) {
       check(
-        C.mln_map_set_style_light_property(
+        C.mln_map_set_style_root_property(
           handle,
           view(propertyName),
           view(value),

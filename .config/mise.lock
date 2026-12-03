@@ -789,29 +789,29 @@ url = "https://github.com/sargunv/jvl/releases/download/v2026.05.03/jvl-x86_64-p
 url_api = "https://api.github.com/repos/sargunv/jvl/releases/assets/411400578"
 
 [[tools.go]]
-version = "1.27.3"
+version = "1.27.4"
 backend = "core:go"
-specifiers = ["1.27.3"]
+specifiers = ["1.27.4"]
 
 [tools.go."platforms.linux-arm64"]
-checksum = "sha256:a06e99309dbcbdca1a8ccd2282c3ee146e55930886e26b4f1193269587165f49"
-url = "https://dl.google.com/go/go1.27.3.linux-arm64.tar.gz"
+checksum = "sha256:3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92"
+url = "https://dl.google.com/go/go1.27.4.linux-arm64.tar.gz"
 
 [tools.go."platforms.linux-x64"]
-checksum = "sha256:65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40"
-url = "https://dl.google.com/go/go1.27.3.linux-amd64.tar.gz"
+checksum = "sha256:7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+url = "https://dl.google.com/go/go1.27.4.linux-amd64.tar.gz"
 
 [tools.go."platforms.macos-arm64"]
-checksum = "sha256:dd3908cf20959d798c1e06ebe5b72213f0505ce01373b40ce3110975a6cd99c2"
-url = "https://dl.google.com/go/go1.27.3.darwin-arm64.tar.gz"
+checksum = "sha256:91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4"
+url = "https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz"
 
 [tools.go."platforms.windows-arm64"]
-checksum = "sha256:c507872ff21f8a7cd3c1c217b059c6f7271a4a9d8e692810ef9dd3e1f601197c"
-url = "https://dl.google.com/go/go1.27.3.windows-arm64.zip"
+checksum = "sha256:9e7a72565792b8ab370b37ac9ac109799237abacb39ff2f541c438b963c0cc64"
+url = "https://dl.google.com/go/go1.27.4.windows-arm64.zip"
 
 [tools.go."platforms.windows-x64"]
-checksum = "sha256:f26081f438319757f8a1b46d7d0b2c5ec7583d4038e485e0aa725cfde7885fff"
-url = "https://dl.google.com/go/go1.27.3.windows-amd64.zip"
+checksum = "sha256:178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e"
+url = "https://dl.google.com/go/go1.27.4.windows-amd64.zip"
 
 [[tools."go:github.com/sargunv/devices-cli"]]
 version = "0.0.0-20261029084046-1fb50144e197"
@@ -1015,9 +1015,9 @@ backend = "core:rust"
 specifiers = ["1.99.1"]
 
 [tools.rust.options]
-components = "clippy,llvm-tools,rust-src,rustfmt"
+components = "clippy,llvm-tools,rustfmt"
 profile = "minimal"
-targets = "aarch64-apple-ios,aarch64-apple-ios-macabi,aarch64-apple-ios-sim,aarch64-apple-tvos,aarch64-apple-tvos-sim,aarch64-apple-visionos,aarch64-apple-visionos-sim,aarch64-linux-android,aarch64-pc-windows-gnullvm,aarch64-pc-windows-msvc,aarch64-unknown-linux-musl,aarch64-unknown-linux-ohos,armv7-linux-androideabi,i686-linux-android,loongarch64-unknown-linux-gnu,loongarch64-unknown-linux-musl,riscv64gc-unknown-linux-gnu,riscv64gc-unknown-linux-musl,wasm32-unknown-emscripten,x86_64-apple-darwin,x86_64-linux-android,x86_64-pc-windows-gnu,x86_64-pc-windows-msvc,x86_64-unknown-freebsd,x86_64-unknown-linux-musl,x86_64-unknown-linux-ohos"
+targets = "aarch64-apple-ios,aarch64-apple-ios-macabi,aarch64-apple-ios-sim,aarch64-apple-tvos,aarch64-apple-tvos-sim,aarch64-apple-visionos,aarch64-apple-visionos-sim,aarch64-linux-android,aarch64-pc-windows-gnullvm,aarch64-pc-windows-msvc,aarch64-unknown-linux-musl,aarch64-unknown-linux-ohos,armv7-linux-androideabi,i686-linux-android,loongarch64-unknown-linux-gnu,loongarch64-unknown-linux-musl,riscv64gc-unknown-linux-gnu,riscv64gc-unknown-linux-musl,wasm32-unknown-unknown,x86_64-apple-darwin,x86_64-linux-android,x86_64-pc-windows-gnu,x86_64-pc-windows-msvc,x86_64-unknown-freebsd,x86_64-unknown-linux-musl,x86_64-unknown-linux-ohos"
 
 [[tools.sccache]]
 version = "0.19.0"
@@ -1085,6 +1085,11 @@ url = "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz"
 [tools.zig."platforms.macos-arm64"]
 checksum = "sha256:75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d"
 url = "https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz"
+
+[tools.zig."platforms.windows-arm64"]
+checksum = "sha256:4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15"
+url = "https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip"
+provenance = "minisign"
 
 [tools.zig."platforms.windows-x64"]
 checksum = "sha256:b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"

@@ -4,14 +4,13 @@ The common source set holds every generated value, codec, owner, and operation
 that behaves the same on every target. A split callback registration has a form
 per target instead (see kotlin_callbacks): the threadedMain source set holds the
 forms that answer native on a MapLibre thread, with their scoped responses, and
-wasmJsMain holds the forms that the page serves. The threadedMain source set
-also holds the factories of native registrations. Each declares the operations
-that take its forms as extensions. The JVM, Kotlin/Native, Android, and wasm
-source sets also hold the declarations of the C functions and upcall stubs that
-the shared code uses (see kotlin_native).
+webMain holds the forms that the page serves. The threadedMain source set also
+holds the factories of native registrations. Each declares the operations that
+take its forms as extensions. The JVM, Kotlin/Native, Android, and web source
+sets also hold the declarations of the C functions and upcall stubs that the
+shared code uses (see kotlin_native).
 """
 
-import dataclasses
 import re
 
 from tools.bindgen import async_hosts, docs
@@ -52,22 +51,23 @@ SPLIT = {
         "GeneratedThreadedCallbacks",
     ),
     kotlin_callbacks.ASYNC: (
-        "src/wasmJsMain/kotlin/org/maplibre/nativeffi",
-        "GeneratedWasmCallbacks",
+        "src/webMain/kotlin/org/maplibre/nativeffi",
+        "GeneratedWebCallbacks",
     ),
 }
 PLATFORMS = {
     "jvmMain": "jvm",
     "nativeMain": "native",
     "androidMain": "android",
-    "wasmJsMain": "wasm",
+    "webMain": "web",
 }
 # The source sets of the default hierarchy that hold others, and the platforms
 # of the targets that each remaining source set compiles for. An operation that
 # serves only some platforms goes in the fewest source sets that compile for
 # exactly the targets that serve it.
 SOURCE_SET_CHILDREN = {
-    "commonMain": ("threadedMain", "wasmJsMain"),
+    "commonMain": ("threadedMain", "webMain"),
+    "webMain": ("jsMain", "wasmJsMain"),
     "threadedMain": ("jvmAndroidMain", "nativeMain"),
     "jvmAndroidMain": ("jvmMain", "androidMain"),
     "nativeMain": ("androidNativeMain", "appleMain", "linuxMain", "mingwMain"),
@@ -82,6 +82,7 @@ TARGET_PLATFORMS = {
     "tvosMain": frozenset({"tvos"}),
     "linuxMain": frozenset({"linux"}),
     "mingwMain": frozenset({"windows"}),
+    "jsMain": frozenset({"web"}),
     "wasmJsMain": frozenset({"web"}),
 }
 TARGETS = frozenset().union(*TARGET_PLATFORMS.values())
@@ -143,13 +144,18 @@ def placement(plan) -> list[str] | None:
     return None if platforms is None else source_sets(platforms)
 
 
+def web_source_set(source_set: str) -> bool:
+    """Whether only browser targets compile `source_set`."""
+    return source_set == "webMain" or source_set in SOURCE_SET_CHILDREN["webMain"]
+
+
 def java_placement(plan) -> bool:
     """Whether every source set of [plan] can declare the forms that Java calls.
 
-    Kotlin/Wasm's source set can't name `kotlin.jvm` annotations, which are
+    The browser source sets can't name `kotlin.jvm` annotations, which are
     optional expectations.
     """
-    return "wasmJsMain" not in (placement(plan) or [])
+    return not any(map(web_source_set, placement(plan) or []))
 
 
 # The C functions that handwritten functions own, on the targets that can call
@@ -162,8 +168,6 @@ NATIVE_REGISTRATIONS = (
     "src/threadedMain/kotlin/org/maplibre/nativeffi/GeneratedNativeRegistrations.kt"
 )
 JNI = "src/androidMain/jni/mln_jni_generated.c"
-WASM_GLUE = "wasm/mln_kw_generated.c"
-WASM_EXPORTS = "wasm/mln_kw_exports.txt"
 
 OPERATION_IMPORTS = """\
 import kotlin.jvm.JvmName
@@ -180,21 +184,10 @@ import org.maplibre.nativeffi.internal.memory.*
 # An optional expectation, which only the shared source sets can name.
 SYNTHETIC_IMPORT = "import org.maplibre.nativeffi.internal.JvmSynthetic\n"
 
-# What a call that waits for a thread to start does on each target, which the C
-# reference cannot say.
-THREAD_START_NOTE = (
-    "The result completes once the call's thread starts. On the JVM, Android, "
-    "and Kotlin/Native the call waits on the calling thread, which it blocks "
-    "until then, and returns a completed result. On Kotlin/Wasm it runs on a "
-    "thread of its own, so the page can call it."
-)
-
 
 def operation_doc(bound, plan, indent: str = "") -> str:
-    """The KDoc of an operation, with what a thread-start call does in Kotlin."""
+    """The KDoc of an operation."""
     native = bound.doc(plan.name)
-    if native is not None and plan.blocks == "thread_start":
-        native = dataclasses.replace(native, notes=(THREAD_START_NOTE,))
     return docs.block_comment(native, symbols(bound), indent)
 
 
@@ -699,8 +692,6 @@ def lower(api: Api | BoundApi) -> Lowered:
         if platform == "android":
             files, jni = shims.android()
             outputs[JNI] = jni
-        elif platform == "wasm":
-            files, outputs[WASM_GLUE], outputs[WASM_EXPORTS] = shims.wasm()
         else:
             files = getattr(shims, platform)()
         for file, source in files.items():

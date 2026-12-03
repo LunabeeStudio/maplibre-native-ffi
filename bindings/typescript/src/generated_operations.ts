@@ -2,9 +2,6 @@
 
 import type {
   AndroidHardwareBufferFrame,
-  AndroidHardwareBufferRingDescriptor,
-  AndroidSurfaceDescriptor,
-  AndroidSurfaceReplacement,
   BoundOptions,
   CacheDatabaseOperation,
   CameraDelta,
@@ -16,52 +13,51 @@ import type {
   CameraUpdate,
   CanonicalTileId,
   CustomGeometrySourceOptions,
+  CustomLayerHost,
   CustomVectorSourceOptions,
+  D3d12DeviceDescriptor,
+  D3d12TextureFrame,
   DmaBufFrame,
-  DmaBufRingDescriptor,
   DxgiSharedTextureFrame,
-  DxgiSharedTextureRingDescriptor,
   FeatureStateSelector,
   FrameDemand,
-  FramePacerOptions,
+  FramePacingOptions,
   FreeCameraOptions,
   GeoJsonSourceOptions,
+  GestureInput,
+  GestureOptions,
+  GestureResult,
+  GpuDeviceCapabilities,
+  GpuDeviceD3d12ContextResult,
+  GpuDeviceOptions,
+  GpuDeviceVulkanContextResult,
   GpuSync,
   HttpHeaderTransform,
   IoSurfaceFrame,
-  IoSurfaceRingDescriptor,
   LatLng,
   LatLngBounds,
   LogHandler,
   LogSeverityFlag,
   LogicalExtent,
   LogicalSize,
-  MapDebugFlag,
   MapOptions,
   MapProjectionCameraResult,
+  MapProjectionTerrainElevationResult,
   MapSnapshot,
   MapTileOptions,
   MapView,
   MapViewportOptions,
-  MetalBorrowedTextureDescriptor,
-  MetalBorrowedTextureReplacement,
-  MetalSurfaceDescriptor,
-  MetalSurfaceReplacement,
+  MetalDeviceDescriptor,
   MetalTextureFrame,
   NetworkStatus,
   OfflineRegionDefinition,
   OfflineRegionDownloadState,
+  OfflineRegionExpiry,
   OfflineRegionInfo,
   OfflineRegionStatus,
-  OffscreenDescriptor,
-  OffscreenDeviceOptions,
-  OhosSurfaceDescriptor,
-  OhosSurfaceReplacement,
-  OpenGlBorrowedTextureDescriptor,
-  OpenGlBorrowedTextureReplacement,
+  OpaqueFdFrame,
+  OpenGlContextDescriptor,
   OpenGlContextProviderFlag,
-  OpenGlSurfaceDescriptor,
-  OpenGlSurfaceReplacement,
   OpenGlTextureFrame,
   PremultipliedRgba8Image,
   ProjectedMeters,
@@ -72,6 +68,7 @@ import type {
   RenderSessionAttachOptions,
   RenderSessionCapabilities,
   RenderSessionSnapshot,
+  RenderTarget,
   RenderedFeature,
   RenderedFeatureQueryOptions,
   RenderedQueryGeometry,
@@ -96,23 +93,12 @@ import type {
   StyleTransitionOptions,
   StyleVectorTileEncoding,
   TextureReadbackResult,
-  VulkanBorrowedTextureDescriptor,
-  VulkanBorrowedTextureReplacement,
-  VulkanDeviceContextResult,
-  VulkanDeviceOptions,
-  VulkanSurfaceDescriptor,
-  VulkanSurfaceReplacement,
+  VulkanDeviceDescriptor,
   VulkanTextureFrame,
   Wake,
-  WaylandSurfaceDescriptor,
-  WaylandSurfaceReplacement,
-  WebGpuBorrowedTextureDescriptor,
-  WebGpuBorrowedTextureReplacement,
-  WebGpuSurfaceDescriptor,
-  WebGpuSurfaceReplacement,
+  WebGlTextureFrame,
+  WebGpuContextDescriptor,
   WebGpuTextureFrame,
-  Win32WindowDescriptor,
-  Win32WindowReplacement,
 } from "./generated_values.ts";
 import { native } from "./internal/addon.ts";
 import {
@@ -122,7 +108,6 @@ import {
   query,
   run,
   submitRun,
-  threadStart,
 } from "./internal/completions.ts";
 import { type NativeRegistration } from "./internal/native_registrations.ts";
 import {
@@ -144,59 +129,6 @@ import {
   defineCallbacks,
   withRegistrations,
 } from "./internal/realm.ts";
-
-/**
- * Creates a frame pacer that follows the display through the calling thread's
- * `AChoreographer`.
- *
- * Call it on a thread with an `ALooper`, such as the app's main thread, and
- * keep that thread running its looper while sessions use the pacer.
- *
- * See `mln_android_frame_pacer_create` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
- *
- * Errors:
- *
- * - `Status.invalidState` when the calling thread has no `ALooper`.
- */
-export function androidFramePacerCreate(
-  options?: FramePacerOptions,
-): FramePacerHandle {
-  const handle = native.mln_android_frame_pacer_create(options);
-  return adopt(
-    handle,
-    () => new FramePacerHandle(ADOPT, handle),
-    (disposed) => native.mln_frame_pacer_release(disposed, undefined),
-  );
-}
-
-/**
- * Creates a frame pacer that follows the display through a `CADisplayLink`.
- *
- * You can call it on any thread. The pacer needs no run loop of yours. On
- * macOS, it follows the main display, the one with the menu bar.
- *
- * With `FramePacerOptions.maximumFramesPerSecond`, the pacer also asks the
- * system for that refresh rate. On iPhone, a rate above 60 needs
- * `CADisableMinimumFrameDurationOnPhone` in the app's `Info.plist`.
- *
- * See `mln_apple_frame_pacer_create` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
- *
- * Errors:
- *
- * - `Status.nativeError` when the system has no display to follow.
- */
-export function appleFramePacerCreate(
-  options?: FramePacerOptions,
-): FramePacerHandle {
-  const handle = native.mln_apple_frame_pacer_create(options);
-  return adopt(
-    handle,
-    () => new FramePacerHandle(ADOPT, handle),
-    (disposed) => native.mln_frame_pacer_release(disposed, undefined),
-  );
-}
 
 /**
  * Returns the API epoch of the library.
@@ -258,21 +190,6 @@ export function getNetworkStatus(): NetworkStatus {
 }
 
 /**
- * Returns the function that registers a plugin's style layer types.
- *
- * Pass the function to the plugin's registration entry point before loading a
- * style that uses the plugin's layer types. Plugin callbacks run on library
- * threads and can keep running while the process exits, so they must not use
- * state that the process destroys at exit.
- *
- * See `mln_plugin_get_register_function_v1` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin_8h.html).
- */
-export function getPluginRegisterFunctionV1(): bigint {
-  return native.mln_plugin_get_register_function_v1();
-}
-
-/**
  * Gives the library the Java VM and the app context that it needs on Android.
  *
  * Call it before creating a runtime. `jniEnv` is the calling thread's
@@ -298,39 +215,22 @@ export function latLngForProjectedMeters(meters: ProjectedMeters): LatLng {
 /**
  * Computes the size in pixels of a target with a logical size and scale factor.
  *
+ * This is the size at which the library draws a surface or exported target of
+ * `extent`. A dimension is zero for a target too small to cover a pixel, which
+ * the library draws no frames into.
+ *
  * See `mln_logical_extent_physical_size` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ *
+ * Errors:
+ *
+ * - `Status.invalidArgument` when the scaled size doesn't fit in `uint32_t`.
  */
 export function logicalExtentPhysicalSize(extent: LogicalExtent): {
   readonly width: number;
   readonly height: number;
 } {
   return native.mln_logical_extent_physical_size(extent);
-}
-
-/**
- * Creates a frame pacer that follows the display through OpenHarmony's
- * `OH_NativeVSync`.
- *
- * You can call it on any thread. The pacer needs no event loop of yours.
- *
- * See `mln_ohos_frame_pacer_create` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/ohos_8h.html).
- *
- * Errors:
- *
- * - `Status.nativeError` when the system can't report the display's refreshes
- *   to the process.
- */
-export function ohosFramePacerCreate(
-  options?: FramePacerOptions,
-): FramePacerHandle {
-  const handle = native.mln_ohos_frame_pacer_create(options);
-  return adopt(
-    handle,
-    () => new FramePacerHandle(ADOPT, handle),
-    (disposed) => native.mln_frame_pacer_release(disposed, undefined),
-  );
 }
 
 /**
@@ -410,6 +310,43 @@ export function supportedRenderBackendMask(): RenderBackendFlag {
 }
 
 /**
+ * Allocates `size` bytes of the instance's memory, aligned to `align`, a power
+ * of two, for the descriptors and buffers that you pass the library.
+ *
+ * Returns null when `size` is 0, `align` isn't a power of two, or the memory
+ * can't grow. The memory's `buffer` detaches when it grows, so make new views
+ * of it after each call.
+ *
+ * See `mln_web_alloc` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/web_8h.html).
+ */
+export function webAlloc(size: bigint, align: bigint): bigint {
+  return native.mln_web_alloc(size, align);
+}
+
+/**
+ * Frees what `webAlloc()` allocated, with the same `size` and `align`. Freeing
+ * null does nothing.
+ *
+ * See `mln_web_free` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/web_8h.html).
+ */
+export function webFree(pointer: bigint, size: bigint, align: bigint): void {
+  native.mln_web_free(pointer, size, align);
+}
+
+/**
+ * Releases a handle that you made. Releasing 0, or a handle that names no
+ * object, does nothing.
+ *
+ * See `mln_web_object_release` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/web_8h.html).
+ */
+export function webObjectRelease(object: number): void {
+  native.mln_web_object_release(object);
+}
+
+/**
  * A rendered frame that the caller holds to read or show.
  *
  * See `mln_acquired_frame` in the
@@ -434,7 +371,10 @@ export class AcquiredFrameHandle extends Owner {
    * Gives up an acquired frame without saying when your GPU stops reading it.
    *
    * Because your GPU may still read the frame's texture, the session never
-   * renders into that texture again.
+   * renders into that texture again, even when
+   * `RenderSessionHandle.setTarget()` gives it the texture again, until
+   * `RenderSessionHandle.releaseTarget()` releases the ring. A view that is
+   * open on the frame keeps the frame's sync objects in place until it ends.
    *
    * See `mln_acquired_frame_discard` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
@@ -461,11 +401,11 @@ export class AcquiredFrameHandle extends Owner {
   /**
    * Gives an acquired frame back to the session once you're done reading it.
    *
-   * `consumerCompletion` says when your GPU work that reads the texture
-   * finishes. Pass `GpuSyncKind.cpuComplete` when that work has already
-   * finished. The session waits for that point before it renders into the
-   * texture again. If that wait fails, such as for an OpenGL fence outside the
-   * session's share group, the session fails.
+   * `consumerCompletion` says when your GPU work on the texture, and on its
+   * depth texture, finishes. Pass `GpuSyncKind.cpuComplete` when that work has
+   * already finished. The session waits for that point before it renders into
+   * the textures again. If that wait fails, such as for an OpenGL fence outside
+   * the session's share group, the session fails.
    *
    * See `mln_acquired_frame_release` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
@@ -482,7 +422,7 @@ export class AcquiredFrameHandle extends Owner {
   }
 
   /**
-   * Gets the Android hardware buffer of an acquired frame.
+   * Gets the Android hardware buffer of an exported ring's acquired frame.
    *
    * Wait for `AcquiredFrameHandle.withProducerSync()` before you read the
    * buffer. Once you release or discard the frame, the session may render into
@@ -490,10 +430,12 @@ export class AcquiredFrameHandle extends Owner {
    * keeps the buffer's memory, but not its contents.
    *
    * See `mln_acquired_frame_get_android_hardware_buffer` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
    *
    * Errors:
    *
+   * - `Status.unsupported` when the session's ring shares its textures in
+   *   another way.
    * - `Status.targetLost` when the session failed, or you detached, abandoned,
    *   or disposed it.
    */
@@ -517,7 +459,41 @@ export class AcquiredFrameHandle extends Owner {
   }
 
   /**
-   * Gets the dmabuf of an acquired frame.
+   * Gets the D3D12 texture of an acquired frame.
+   *
+   * It gets a borrowed ring's texture, or an exported ring's on a D3D12 device:
+   * the resource whose memory the ring shares, and the frame's depth resource
+   * with `RenderSessionAttachOptions.keepDepth`. Wait for
+   * `AcquiredFrameHandle.withProducerSync()` before you use them.
+   *
+   * See `mln_acquired_frame_get_d3d12_texture` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when the frame isn't of a D3D12 device.
+   * - `Status.targetLost` when the session failed, or you detached, abandoned,
+   *   or disposed it.
+   */
+  withD3d12Texture<T>(use: (view: ScopedD3d12TextureFrame) => T): T {
+    return new ViewScope(
+      ADOPT,
+      this,
+      (handle) => native.mln_acquired_frame_view_begin(handle),
+      (scope) => native.mln_acquired_frame_view_end(scope),
+    ).use((scope) =>
+      use(
+        new ScopedD3d12TextureFrame(
+          ADOPT,
+          scope,
+          native.mln_acquired_frame_get_d3d12_texture(this.id),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Gets the dmabuf of an exported ring's acquired frame.
    *
    * Wait for `AcquiredFrameHandle.withProducerSync()` before you read the
    * buffer. Once you release or discard the frame, the session may render into
@@ -529,10 +505,12 @@ export class AcquiredFrameHandle extends Owner {
    * `dup`. A duplicate keeps the buffer's memory, but not its contents.
    *
    * See `mln_acquired_frame_get_dma_buf` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
    *
    * Errors:
    *
+   * - `Status.unsupported` when the session's ring shares its textures in
+   *   another way.
    * - `Status.targetLost` when the session failed, or you detached, abandoned,
    *   or disposed it.
    */
@@ -554,7 +532,7 @@ export class AcquiredFrameHandle extends Owner {
   }
 
   /**
-   * Gets the DXGI shared texture of an acquired frame.
+   * Gets the DXGI shared texture of an exported ring's acquired frame.
    *
    * Wait for `AcquiredFrameHandle.withProducerSync()` before you read the
    * texture. Once you release or discard the frame, the session may render into
@@ -566,10 +544,12 @@ export class AcquiredFrameHandle extends Owner {
    * you release the frame, duplicate it with `DuplicateHandle`.
    *
    * See `mln_acquired_frame_get_dxgi_shared_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
    *
    * Errors:
    *
+   * - `Status.unsupported` when the session's ring shares its textures in
+   *   another way.
    * - `Status.targetLost` when the session failed, or you detached, abandoned,
    *   or disposed it.
    */
@@ -591,7 +571,7 @@ export class AcquiredFrameHandle extends Owner {
   }
 
   /**
-   * Gets the IOSurface of an acquired frame.
+   * Gets the IOSurface of an exported ring's acquired frame.
    *
    * Wait for `AcquiredFrameHandle.withProducerSync()` before you read the
    * surface. Once you release or discard the frame, the session may render into
@@ -601,10 +581,12 @@ export class AcquiredFrameHandle extends Owner {
    * surface's memory, but not its contents.
    *
    * See `mln_acquired_frame_get_io_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
    *
    * Errors:
    *
+   * - `Status.unsupported` when the session's ring shares its textures in
+   *   another way.
    * - `Status.targetLost` when the session failed, or you detached, abandoned,
    *   or disposed it.
    */
@@ -627,6 +609,12 @@ export class AcquiredFrameHandle extends Owner {
 
   /**
    * Gets the Metal texture of an acquired frame.
+   *
+   * It gets a borrowed ring's texture, or an exported ring's on a Metal device:
+   * the texture of the IOSurface that `AcquiredFrameHandle.withIoSurface()`
+   * gets, and the frame's depth texture with
+   * `RenderSessionAttachOptions.keepDepth`. Wait for
+   * `AcquiredFrameHandle.withProducerSync()` before you use them.
    *
    * See `mln_acquired_frame_get_metal_texture` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -654,7 +642,55 @@ export class AcquiredFrameHandle extends Owner {
   }
 
   /**
+   * Gets the memory of an exported ring's acquired frame, as an opaque file
+   * descriptor.
+   *
+   * Wait for `AcquiredFrameHandle.withProducerSync()` before you read the
+   * image. Once you release or discard the frame, the session may render into
+   * the image again.
+   *
+   * The session owns the file descriptor, so don't close it. An import takes
+   * the descriptor, so import a duplicate from `dup`. Memory that you import
+   * keeps the image's memory, but not its contents.
+   *
+   * See `mln_acquired_frame_get_opaque_fd` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when the session's ring shares its textures in
+   *   another way.
+   * - `Status.targetLost` when the session failed, or you detached, abandoned,
+   *   or disposed it.
+   */
+  withOpaqueFd<T>(use: (view: ScopedOpaqueFdFrame) => T): T {
+    return new ViewScope(
+      ADOPT,
+      this,
+      (handle) => native.mln_acquired_frame_view_begin(handle),
+      (scope) => native.mln_acquired_frame_view_end(scope),
+    ).use((scope) =>
+      use(
+        new ScopedOpaqueFdFrame(
+          ADOPT,
+          scope,
+          native.mln_acquired_frame_get_opaque_fd(this.id),
+        ),
+      ),
+    );
+  }
+
+  /**
    * Gets the OpenGL texture of an acquired frame.
+   *
+   * It gets a borrowed ring's texture, or an exported ring's on an OpenGL
+   * device: the texture of the dmabuf that `AcquiredFrameHandle.withDmaBuf()`
+   * gets, and the frame's depth texture with
+   * `RenderSessionAttachOptions.keepDepth`, in the device's share group. An
+   * exported ring's textures hold the frame upside down from OpenGL's rows, top
+   * row first, as a dmabuf's readers take it, so negate clip y to draw into
+   * them. Wait for `AcquiredFrameHandle.withProducerSync()` before you use
+   * them.
    *
    * See `mln_acquired_frame_get_open_gl_texture` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -712,6 +748,12 @@ export class AcquiredFrameHandle extends Owner {
   /**
    * Gets the Vulkan image of an acquired frame.
    *
+   * It gets a borrowed ring's image, or an exported ring's on a Vulkan device:
+   * the image whose memory the ring shares, and the frame's depth image with
+   * `RenderSessionAttachOptions.keepDepth`. An exported ring's frame releases
+   * them to VK_QUEUE_FAMILY_EXTERNAL, so acquire them from there. Wait for
+   * `AcquiredFrameHandle.withProducerSync()` before you use them.
+   *
    * See `mln_acquired_frame_get_vulkan_texture` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
    *
@@ -732,6 +774,35 @@ export class AcquiredFrameHandle extends Owner {
           ADOPT,
           scope,
           native.mln_acquired_frame_get_vulkan_texture(this.id),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Gets the WebGL2 texture of an acquired frame.
+   *
+   * See `mln_acquired_frame_get_web_gl_texture` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when the frame isn't of a WebGL2 device.
+   * - `Status.targetLost` when the session failed, or you detached, abandoned,
+   *   or disposed it.
+   */
+  withWebGlTexture<T>(use: (view: ScopedWebGlTextureFrame) => T): T {
+    return new ViewScope(
+      ADOPT,
+      this,
+      (handle) => native.mln_acquired_frame_view_begin(handle),
+      (scope) => native.mln_acquired_frame_view_end(scope),
+    ).use((scope) =>
+      use(
+        new ScopedWebGlTextureFrame(
+          ADOPT,
+          scope,
+          native.mln_acquired_frame_get_web_gl_texture(this.id),
         ),
       ),
     );
@@ -768,19 +839,19 @@ export class AcquiredFrameHandle extends Owner {
 defineDisposers(AcquiredFrameHandle, undefined, undefined);
 
 /**
- * Demands render sessions' frames at a display's refreshes.
+ * A gesture recognizer that moves a map's camera.
  *
- * See `mln_frame_pacer` in the
+ * See `mln_gesture_recognizer` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
  */
-export class FramePacerHandle extends Owner {
+export class GestureRecognizerHandle extends Owner {
   /**
    * Created by the API, which passes a key that only it holds.
    *
    * @internal
    */
   constructor(key: AdoptKey, handle: bigint, registrations?: Registrations) {
-    super(key, handle, "FramePacerHandle", { registrations });
+    super(key, handle, "GestureRecognizerHandle", { registrations });
   }
   /**
    * Calls `release()`, for `await using`.
@@ -794,21 +865,321 @@ export class FramePacerHandle extends Owner {
   declare [Symbol.dispose]: () => void;
 
   /**
-   * Releases a frame pacer.
+   * Handles one input at `timeMs`, in milliseconds on any clock that only goes
+   * forward, the same for every input and frame.
    *
-   * Render sessions that use the pacer stay paced until you release them or set
-   * another pacer.
+   * See `mln_gesture_recognizer_handle` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
    *
-   * See `mln_frame_pacer_release` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
+   * Errors:
+   *
+   * - `Status.invalidArgument` when `input` isn't a valid input.
+   */
+  handle(input: GestureInput, timeMs: number): GestureResult {
+    return native.mln_gesture_recognizer_handle(this.id, input, timeMs);
+  }
+
+  /**
+   * Releases a gesture recognizer. A glide it started keeps going.
+   *
+   * See `mln_gesture_recognizer_release` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
    */
   release(): void {
     closeSync(this, (handle, token) =>
-      native.mln_frame_pacer_release(handle, token),
+      native.mln_gesture_recognizer_release(handle, token),
+    );
+  }
+
+  /**
+   * Changes the settings whose bits are set, from the next input on.
+   *
+   * See `mln_gesture_recognizer_set_options` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidArgument` when an option is out of range.
+   */
+  setOptions(options: GestureOptions): void {
+    native.mln_gesture_recognizer_set_options(this.id, options);
+  }
+
+  /**
+   * Times long presses, steps the eases of discrete deltas, ends deltas once
+   * they idle, and samples the camera for notches, at `timeMs` on the inputs'
+   * clock. Call it when the last result's `next_tick` says: on the next display
+   * frame, or at its time with a frame or a timer. A tick at any other time
+   * does no harm.
+   *
+   * See `mln_gesture_recognizer_tick` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+   */
+  tick(timeMs: number): GestureResult {
+    return native.mln_gesture_recognizer_tick(this.id, timeMs);
+  }
+}
+defineDisposers(GestureRecognizerHandle, "release", "release");
+
+/**
+ * A GPU, and the queue that render sessions on it share.
+ *
+ * See `mln_gpu_device` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
+ */
+export class GpuDeviceHandle extends Owner {
+  /**
+   * Created by the API, which passes a key that only it holds.
+   *
+   * @internal
+   */
+  constructor(key: AdoptKey, handle: bigint, registrations?: Registrations) {
+    super(key, handle, "GpuDeviceHandle", { registrations });
+  }
+  /**
+   * Calls `release()`, for `await using`.
+   * Hosts without `Symbol.asyncDispose`, such as ArkTS, leave it undefined.
+   */
+  declare [Symbol.asyncDispose]: () => Promise<void>;
+  /**
+   * Calls `release()`, for `using`.
+   * Hosts without `Symbol.dispose`, such as ArkTS, leave it undefined.
+   */
+  declare [Symbol.dispose]: () => void;
+
+  /**
+   * Creates a GPU device that the library owns, for render sessions to share.
+   *
+   * The sessions on a device share its GPU and queue: one `VkDevice` and queue,
+   * one `MTLDevice` and command queue, or one OpenGL share group.
+   * `MapHandle.attach()` creates a device of its own when it gets none. Create
+   * one to share it among the sessions of many maps, or to pick the backend or
+   * the GPU. A Vulkan device enables the presentation, timeline semaphore,
+   * external memory, and external semaphore extensions that its GPU offers.
+   *
+   * See `mln_gpu_device_create` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when this build or platform lacks `backend`, when
+   *   the device can't render with `open_gl_client_api`, when options name a
+   *   GPU that the backend can't select (an OpenGL device takes no
+   *   `adapter_index`, `adapter_uuid`, or `adapter_luid`, only a Vulkan device
+   *   takes `adapter_uuid`, and only a Vulkan or D3D12 device `adapter_luid`),
+   *   when a device that doesn't render with Vulkan gets a `queue_lock`, or in
+   *   a browser for every backend: WebGPU makes devices asynchronously, and a
+   *   WebGL2 context needs a canvas. Attach without a device, which the session
+   *   makes itself, or wrap your WebGL2 context.
+   * - `Status.notFound` when no GPU matches `adapter_index`, `adapter_uuid`, or
+   *   `adapter_luid`.
+   * - `Status.nativeError` when the platform can't create the device.
+   */
+  static create(options?: GpuDeviceOptions): GpuDeviceHandle {
+    return withRegistrations((registrations) => {
+      const handle = native.mln_gpu_device_create(options);
+      return adopt(
+        handle,
+        () => new GpuDeviceHandle(ADOPT, handle, registrations),
+        (disposed) => native.mln_gpu_device_release(disposed, undefined),
+      );
+    });
+  }
+
+  /**
+   * Reads what the device can do.
+   *
+   * Check `export_kinds` before you attach an exported ring, to choose between
+   * the ring and a way of your own to show the map.
+   *
+   * See `mln_gpu_device_get_capabilities` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   */
+  getCapabilities(): GpuDeviceCapabilities {
+    return native.mln_gpu_device_get_capabilities(this.id);
+  }
+
+  /**
+   * Gets the D3D12 device and direct command queue of a D3D12 device.
+   *
+   * Use them to make the textures of a borrowed ring that sessions on the
+   * device render into, and to submit your reads of them, which the queue
+   * orders after the frames submitted before them.
+   *
+   * See `mln_gpu_device_get_d3d12_context` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when the device doesn't render with D3D12.
+   */
+  getD3d12Context(): GpuDeviceD3d12ContextResult {
+    return native.mln_gpu_device_get_d3d12_context(this.id);
+  }
+
+  /**
+   * Gets the Vulkan instance, device, and graphics queue of a Vulkan device.
+   *
+   * Use them to make the images of a borrowed ring, or a surface, that sessions
+   * on the device render to. The sessions on the device share its graphics
+   * queue. To submit to the queue yourself, create the device with
+   * `GpuDeviceOptions.queueLock`.
+   *
+   * See `mln_gpu_device_get_vulkan_context` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when the device doesn't render with Vulkan.
+   */
+  getVulkanContext(): GpuDeviceVulkanContextResult {
+    return native.mln_gpu_device_get_vulkan_context(this.id);
+  }
+
+  /**
+   * Releases a GPU device.
+   *
+   * Render sessions on the device keep using it until they detach, or their
+   * release finishes.
+   *
+   * See `mln_gpu_device_release` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   */
+  release(): void {
+    closeSync(this, (handle, token) =>
+      native.mln_gpu_device_release(handle, token),
+    );
+  }
+
+  /**
+   * Wraps your D3D12 device and direct command queue, so that sessions render
+   * on them.
+   *
+   * Sessions on the device render into your textures and submit to your queue.
+   *
+   * See `mln_gpu_device_wrap_d3d12` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
+   *   `RenderBackendFlag.d3d12`, when the device runs no shader model 6.0, when
+   *   `command_queue` isn't a direct queue of `device`, or when the library
+   *   can't load DXC (`dxcompiler.dll`) to compile its shaders.
+   * - `Status.invalidArgument` when `device` or `command_queue` isn't of its
+   *   interface.
+   */
+  static wrapD3d12(descriptor: D3d12DeviceDescriptor): GpuDeviceHandle {
+    const handle = native.mln_gpu_device_wrap_d3d12(descriptor);
+    return adopt(
+      handle,
+      () => new GpuDeviceHandle(ADOPT, handle),
+      (disposed) => native.mln_gpu_device_release(disposed, undefined),
+    );
+  }
+
+  /**
+   * Wraps your Metal device and command queue, so that sessions render on them.
+   *
+   * See `mln_gpu_device_wrap_metal` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
+   *   `RenderBackendFlag.metal`.
+   */
+  static wrapMetal(descriptor: MetalDeviceDescriptor): GpuDeviceHandle {
+    const handle = native.mln_gpu_device_wrap_metal(descriptor);
+    return adopt(
+      handle,
+      () => new GpuDeviceHandle(ADOPT, handle),
+      (disposed) => native.mln_gpu_device_release(disposed, undefined),
+    );
+  }
+
+  /**
+   * Makes an OpenGL device whose share group is your context's.
+   *
+   * Each session on the device makes a context of its own that shares objects
+   * with yours, so that it can render into your textures and present to your
+   * surfaces. A device that the library creates is a share group of its own.
+   *
+   * WebGL has no share groups: a WebGL device is your context. Its sessions
+   * render into a borrowed ring of your `WebGLTexture`s in that context, or
+   * present to a web canvas target whose canvas is the context's own, and take
+   * turns in the context. The library resets the context's state that it tracks
+   * at the start of each frame, and leaves it undefined after.
+   *
+   * See `mln_gpu_device_wrap_open_gl` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when `openGlSupportedContextProviderMask()` lacks
+   *   the context's platform.
+   * - `Status.nativeError` when the platform rejects the context.
+   */
+  static wrapOpenGl(context: OpenGlContextDescriptor): GpuDeviceHandle {
+    const handle = native.mln_gpu_device_wrap_open_gl(context);
+    return adopt(
+      handle,
+      () => new GpuDeviceHandle(ADOPT, handle),
+      (disposed) => native.mln_gpu_device_release(disposed, undefined),
+    );
+  }
+
+  /**
+   * Wraps your Vulkan device and queue, so that sessions render on them.
+   *
+   * Sessions on the device render into your images, present to your surfaces,
+   * and submit to your queue, under your queue lock when you give one. Sessions
+   * of several devices that wrap one queue never submit to it at once.
+   *
+   * See `mln_gpu_device_wrap_vulkan` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
+   *   `RenderBackendFlag.vulkan`.
+   * - `Status.nativeError` when the library can't load the device's functions.
+   */
+  static wrapVulkan(descriptor: VulkanDeviceDescriptor): GpuDeviceHandle {
+    return withRegistrations((registrations) => {
+      const handle = native.mln_gpu_device_wrap_vulkan(descriptor);
+      return adopt(
+        handle,
+        () => new GpuDeviceHandle(ADOPT, handle, registrations),
+        (disposed) => native.mln_gpu_device_release(disposed, undefined),
+      );
+    });
+  }
+
+  /**
+   * Wraps your WebGPU device, so that sessions render on it, into your textures
+   * and your canvases.
+   *
+   * See `mln_gpu_device_wrap_web_gpu` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.unsupported` in every build: the library's WebGPU (wgpu) can't
+   *   wrap a `GPUDevice` yet (https://github.com/maplibre/mln-rs/issues/263).
+   *   Attach a web canvas target without a device, and the session asks the
+   *   browser for one.
+   */
+  static wrapWebGpu(context: WebGpuContextDescriptor): GpuDeviceHandle {
+    const handle = native.mln_gpu_device_wrap_web_gpu(context);
+    return adopt(
+      handle,
+      () => new GpuDeviceHandle(ADOPT, handle),
+      (disposed) => native.mln_gpu_device_release(disposed, undefined),
     );
   }
 }
-defineDisposers(FramePacerHandle, "release", "release");
+defineDisposers(GpuDeviceHandle, "release", "release");
 
 /**
  * A map, with its style and camera.
@@ -885,6 +1256,50 @@ export class MapHandle extends Owner {
           this.id,
           sourceId,
           options,
+          completion,
+        );
+        registrations.commit(rootsOf(this));
+      }),
+    );
+  }
+
+  /**
+   * Adds a layer that draws with your own GPU commands, through `host`.
+   *
+   * The layer goes below the layer named `beforeLayerId`, or above every layer
+   * when `beforeLayerId` is empty. Its type is `custom`, and it takes the
+   * `visibility`, `minzoom`, and `maxzoom` properties, but no paint properties.
+   * `MapHandle.removeStyleLayer()` removes it.
+   *
+   * Runs on the thread that runs the session's graphics work: a library thread,
+   * or yours with `RenderDriverKind.callerGraphicsThread`. It can't call the
+   * library.
+   *
+   * It can't call the library.
+   *
+   * See `mln_map_add_custom_layer` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.notFound` when the style has no layer named `beforeLayerId`.
+   * - `Status.alreadyExists` when the style already has a layer named
+   *   `layerId`.
+   * - `Status.invalidState` while the style isn't loaded, as
+   *   `MapHandle.setStyleUrl()` describes.
+   */
+  addCustomLayer(
+    layerId: string,
+    beforeLayerId?: string,
+    host?: CustomLayerHost,
+  ): Promise<CommandCompletion> {
+    return withRegistrations((registrations) =>
+      command((completion) => {
+        native.mln_map_add_custom_layer(
+          this.id,
+          layerId,
+          beforeLayerId,
+          host,
           completion,
         );
         registrations.commit(rootsOf(this));
@@ -1056,7 +1471,7 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Moves the camera relative to where it is, as a gesture does.
+   * Moves the camera relative to where it is.
    *
    * `delta` can pan the map's content by an offset on the screen, scale the
    * zoom, and add to the bearing and pitch. An anchor keeps one screen point in
@@ -1068,19 +1483,6 @@ export class MapHandle extends Owner {
    * A delta that replaces an animated one starts from where that animation left
    * the camera, so the rest of the replaced change never happens. To reach an
    * exact camera, use `MapHandle.updateCamera()`.
-   *
-   * A delta in the end phase can carry momentum, which keeps the camera moving
-   * from the gesture's release velocities and slows it on each rendered frame.
-   * The gesture lasts until the momentum ends: the snapshot keeps
-   * `gesture_in_progress` set, and camera events report
-   * `CameraChangeSource.momentum`. With momentum, `animation` sets only
-   * `transition_id` and the end handler, which runs when the gesture ends.
-   *
-   * A delta in the begin phase, `MapHandle.cancelCameraTransitions()`, or a
-   * cancellation by that ID stops the momentum. A later command that sets a
-   * field stops only the parts of the momentum that move that field. On a
-   * tilted map, the pan moves the map's content the same distance on the screen
-   * in every direction.
    *
    * See `mln_map_apply_camera_delta` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
@@ -1095,878 +1497,45 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Creates a session that renders the map into a ring of Android hardware
-   * buffers that the library allocates.
-   *
-   * Acquire each frame with `RenderSessionHandle.acquireFrame()`, and get its
-   * buffer with `AcquiredFrameHandle.withAndroidHardwareBuffer()`.
-   * `RenderSessionHandle.resize()` gives the ring new buffers of the new size.
-   *
-   * A Vulkan build renders with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses an EGL context on the
-   * default display, and `device` must be null. Attach with
-   * `RenderDriverKind.coreWorker`.
-   *
-   * To show the buffers through Android's UI, such as with
-   * `Bitmap.wrapHardwareBuffer`, attach without `GpuSyncKindFlag.syncFd` in
-   * `RenderSessionAttachOptions.producerSyncKinds`, so that each frame finishes
-   * before you acquire it. Keep each frame acquired until the next one replaces
-   * it on screen, then release it with `GpuSyncKind.cpuComplete`. Give the ring
-   * 3 buffers, so the session can render while you hold two frames.
-   *
-   * See `mln_map_attach_android_hardware_buffer_ring` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when Android is older than 8.0, API level 26, or
-   *   when the graphics context can't render into hardware buffers: the Vulkan
-   *   device lacks VK_ANDROID_external_memory_android_hardware_buffer, or the
-   *   EGL display lacks EGL_ANDROID_get_native_client_buffer or
-   *   EGL_ANDROID_image_native_buffer.
-   * - `Status.nativeError` when the library can't create its Vulkan device or
-   *   initialize the default EGL display.
-   */
-  attachAndroidHardwareBufferRing(
-    descriptor: AndroidHardwareBufferRingDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_android_hardware_buffer_ring(
-            this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that presents the map to an Android window, with a
-   * graphics context that the library creates.
-   *
-   * A Vulkan build presents with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses an EGL context on the
-   * default display, and `device` must be null. Attach with
-   * `RenderDriverKind.coreWorker`.
-   *
-   * When the platform destroys the window, such as in
-   * `SurfaceHolder.Callback.surfaceDestroyed`, release the target with
-   * `RenderSessionHandle.releaseTarget()`, or give the session a new window
-   * with `RenderSessionHandle.setAndroidSurfaceTarget()`, without waiting for
-   * that to complete. The session keeps its own reference to the window and
-   * stays usable for the next window. A frame to the destroyed window finishes
-   * with `RenderResult.targetNotReady`, or with `RenderResult.rendered` if the
-   * window went away while the frame was presenting.
-   *
-   * See `mln_map_attach_android_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when `surface` has no window, such as after the
-   *   platform destroyed it.
-   * - `Status.unsupported` when you created `device` without
-   *   `VulkanDeviceOptions.presentation`.
-   * - `Status.unsupported` when the GPU or the Vulkan loader can't present.
-   * - `Status.nativeError` when the library can't create the graphics context
-   *   or the window's surface.
-   */
-  attachAndroidSurface(
-    descriptor: AndroidSurfaceDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_android_surface(
-            this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of dmabufs that the
-   * library allocates.
-   *
-   * Acquire each frame with `RenderSessionHandle.acquireFrame()`, and get its
-   * buffer with `AcquiredFrameHandle.withDmaBuf()`.
-   * `RenderSessionHandle.resize()` gives the ring new buffers of the new size.
-   *
-   * A Vulkan build renders with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses an EGL context of its
-   * own, and `device` must be null. Attach with `RenderDriverKind.coreWorker`.
-   *
-   * For a reader that waits on no sync file, such as a Wayland compositor
-   * without explicit synchronization, attach without `GpuSyncKindFlag.syncFd`
-   * in `RenderSessionAttachOptions.producerSyncKinds`, so that each frame
-   * finishes before you acquire it. Keep each frame acquired until its reader
-   * is done with the buffer. Give the ring 3 buffers, so the session can render
-   * while you hold two frames.
-   *
-   * See `mln_map_attach_dma_buf_ring` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when the graphics context can't render into a dmabuf
-   *   of any of `formats`.
-   * - `Status.nativeError` when the library can't create its Vulkan device or
-   *   initialize an EGL display.
-   */
-  attachDmaBufRing(
-    descriptor: DmaBufRingDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_dma_buf_ring(
-            this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of DXGI shared textures
-   * that the library allocates.
-   *
-   * Acquire each frame with `RenderSessionHandle.acquireFrame()`, and get its
-   * texture with `AcquiredFrameHandle.withDxgiSharedTexture()`.
-   * `RenderSessionHandle.resize()` gives the ring new textures of the new size.
-   *
-   * The session renders with the Vulkan device `device`, or, when `device` is
-   * null, with one that the library creates. The textures belong to the
-   * device's GPU, so open them on a D3D11 or D3D12 device of the same adapter.
-   * To pick the GPU, create `device` with `VulkanDeviceOptions.deviceLuid` set
-   * to your adapter's LUID. Attach with `RenderDriverKind.coreWorker`.
-   *
-   * For a reader that waits on no fence, such as Flutter's texture registrar,
-   * attach without `GpuSyncKindFlag.d3d12Fence` in
-   * `RenderSessionAttachOptions.producerSyncKinds`, so that each frame finishes
-   * before you acquire it. Release a frame with `GpuSyncKind.cpuComplete` only
-   * once the reader has finished with its texture.
-   *
-   * See `mln_map_attach_dxgi_shared_texture_ring` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` in an OpenGL build, or when the GPU can't share the
-   *   textures: D3D11 has no adapter with the Vulkan device's LUID or can't
-   *   share textures through NT handles, or the device lacks
-   *   VK_KHR_external_memory_win32 or can't import D3D11 textures.
-   * - `Status.nativeError` when the library can't create its Vulkan device or a
-   *   D3D11 device on the adapter.
-   */
-  attachDxgiSharedTextureRing(
-    descriptor: DxgiSharedTextureRingDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_dxgi_shared_texture_ring(
-            this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of IOSurfaces that the
-   * library allocates.
-   *
-   * Acquire each frame with `RenderSessionHandle.acquireFrame()`, and get its
-   * surface with `AcquiredFrameHandle.withIoSurface()`.
-   * `RenderSessionHandle.resize()` gives the ring new surfaces of the new size.
-   * Attach with `RenderDriverKind.coreWorker`.
-   *
-   * To hand frames to a reader that can't wait on an event, such as Flutter's
-   * `copyPixelBuffer`, attach without `GpuSyncKindFlag.metalSharedEvent` in
-   * `RenderSessionAttachOptions.producerSyncKinds`, so that each frame finishes
-   * before you acquire it. Release a frame with `GpuSyncKind.cpuComplete` only
-   * once the reader has finished with its surface.
-   *
-   * See `mln_map_attach_io_surface_ring` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.metal`.
-   * - `Status.nativeError` when `context` names no device and the system has no
-   *   Metal device.
-   */
-  attachIoSurfaceRing(
-    descriptor: IoSurfaceRingDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_io_surface_ring(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of your Metal textures.
-   *
-   * See `mln_map_attach_metal_borrowed_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.metal`, or when the target supports none of the
-   *   `producer_sync_kinds` in `options`.
-   */
-  attachMetalBorrowedTexture(
-    descriptor: MetalBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_metal_borrowed_texture(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map to a Metal layer.
-   *
-   * See `mln_map_attach_metal_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.metal`.
-   */
-  attachMetalSurface(
-    descriptor: MetalSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_metal_surface(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Attaches a render session that renders the map offscreen.
-   *
-   * Read each image's pixels with `RenderSessionHandle.readTexture()`.
+   * Attaches a render session that renders the map into `target`.
    *
    * The session renders on `device`. When `device` is null, the session creates
    * a device with the default options, and releases it when the session ends.
    *
-   * See `mln_map_attach_offscreen` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
+   * See `mln_map_attach` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
    *
    * Errors:
    *
-   * - `Status.invalidState` when the map already has a render session.
+   * - `Status.invalidArgument` when a borrowed ring has depth textures, but not
+   *   one for each of its textures.
+   * - `Status.invalidState` when the map already has a render session, or a
+   *   window is minimized or has no client area.
+   * - `Status.unsupported` when the device's
+   *   `GpuDeviceCapabilities.targetKinds` lacks the target's kind, or, for a
+   *   null `device`, when no backend of this build renders to it, when
+   *   `options` sets `keep_depth` for a target other than an exported ring, or
+   *   when a borrowed ring's depth format isn't one of the device's
+   *   `GpuDeviceCapabilities.depthStencilFormats`.
+   * - `Status.invalidState` when a window was minimized or had no client area
+   *   when the attach ran.
+   * - `Status.unsupported` when the GPU or the graphics driver can't present to
+   *   the window.
    * - `Status.nativeError` when `device` is null and the platform can't create
-   *   a device.
+   *   a device, or when the library can't create its graphics context or
+   *   present to the window.
    */
-  attachOffscreen(
-    descriptor: OffscreenDescriptor,
-    options: RenderSessionAttachOptions,
-    device?: OffscreenDeviceHandle,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_offscreen(
-            this.id,
-            descriptor,
-            options,
-            device?.id,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that presents the map to an OpenHarmony window, with a
-   * graphics context that the library creates.
-   *
-   * A Vulkan build presents with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses an EGL context on the
-   * default display, and `device` must be null. Attach with
-   * `RenderDriverKind.coreWorker`.
-   *
-   * When the platform destroys the window, such as in an `XComponent`'s
-   * `onSurfaceDestroyed` callback, release the target with
-   * `RenderSessionHandle.releaseTarget()`, or give the session a new window
-   * with `RenderSessionHandle.setOhosSurfaceTarget()`, without waiting for that
-   * to complete. The session keeps its own reference to the window and stays
-   * usable for the next window. A frame to the destroyed window finishes with
-   * `RenderResult.targetNotReady`, or with `RenderResult.rendered` if the
-   * window went away while the frame was presenting.
-   *
-   * See `mln_map_attach_ohos_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/ohos_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when no surface in this process has
-   *   `OhosSurfaceDescriptor.surfaceId`, such as after the platform destroyed
-   *   it.
-   * - `Status.unsupported` when you created `device` without
-   *   `VulkanDeviceOptions.presentation`.
-   * - `Status.unsupported` when the GPU or the Vulkan loader can't present.
-   * - `Status.nativeError` when the library can't create the graphics context
-   *   or the window's surface.
-   */
-  attachOhosSurface(
-    descriptor: OhosSurfaceDescriptor,
-    device: VulkanDeviceHandle | undefined,
+  attach(
+    target: RenderTarget,
+    device: GpuDeviceHandle | undefined,
     options: RenderSessionAttachOptions,
   ): RenderSessionHandle {
     return withRegistrations((registrations) =>
       attach(
         (completion) =>
-          native.mln_map_attach_ohos_surface(
+          native.mln_map_attach(
             this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of your OpenGL textures.
-   *
-   * See `mln_map_attach_open_gl_borrowed_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `openGlSupportedContextProviderMask()` lacks
-   *   the context's platform, or when the target supports none of the
-   *   `producer_sync_kinds` in `options`.
-   */
-  attachOpenGlBorrowedTexture(
-    descriptor: OpenGlBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_open_gl_borrowed_texture(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map to an OpenGL surface.
-   *
-   * See `mln_map_attach_open_gl_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `openGlSupportedContextProviderMask()` lacks
-   *   the context's platform.
-   */
-  attachOpenGlSurface(
-    descriptor: OpenGlSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_open_gl_surface(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of your Vulkan images.
-   *
-   * See `mln_map_attach_vulkan_borrowed_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.vulkan`, or when the target supports none of the
-   *   `producer_sync_kinds` in `options`.
-   */
-  attachVulkanBorrowedTexture(
-    descriptor: VulkanBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_vulkan_borrowed_texture(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map to a Vulkan surface.
-   *
-   * See `mln_map_attach_vulkan_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.vulkan`.
-   */
-  attachVulkanSurface(
-    descriptor: VulkanSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_vulkan_surface(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that presents the map to a Wayland surface, with a
-   * graphics context that the library creates.
-   *
-   * A Vulkan build presents with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses an EGL context on the
-   * display, and `device` must be null. Attach with
-   * `RenderDriverKind.coreWorker`.
-   *
-   * The session presents without waiting for the compositor, so demand at most
-   * one frame per display refresh.
-   *
-   * Keep the surface until a release or replacement of the target, or a detach
-   * of the session, completes. Keep the display connected until the session's
-   * detach completes. In an OpenGL build, if you also use EGL on the display,
-   * initialize it before you attach.
-   *
-   * See `mln_map_attach_wayland_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when you created `device` without
-   *   `VulkanDeviceOptions.presentation`.
-   * - `Status.unsupported` when the GPU or the Vulkan loader can't present to
-   *   Wayland.
-   * - `Status.nativeError` when the library can't create the graphics context
-   *   or present to the surface.
-   */
-  attachWaylandSurface(
-    descriptor: WaylandSurfaceDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_wayland_surface(
-            this.id,
-            descriptor,
-            device?.id,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map into a ring of your WebGPU textures.
-   *
-   * See `mln_map_attach_web_gpu_borrowed_texture` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.webGpu`, or when the target supports none of the
-   *   `producer_sync_kinds` in `options`.
-   */
-  attachWebGpuBorrowedTexture(
-    descriptor: WebGpuBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_web_gpu_borrowed_texture(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that renders the map to a WebGPU surface.
-   *
-   * See `mln_map_attach_web_gpu_surface` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.webGpu`.
-   */
-  attachWebGpuSurface(
-    descriptor: WebGpuSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_web_gpu_surface(
-            this.id,
-            descriptor,
-            options,
-            completion,
-          ),
-        (handle, ready) =>
-          adopt(
-            handle,
-            () =>
-              new RenderSessionHandle(
-                ADOPT,
-                handle,
-                this,
-                ready,
-                registrations,
-              ),
-            (disposed) =>
-              native.mln_render_session_dispose(disposed, undefined),
-          ),
-      ),
-    );
-  }
-
-  /**
-   * Creates a session that presents the map to a Win32 window, with a graphics
-   * context that the library creates.
-   *
-   * A Vulkan build presents with `device`, or, when `device` is null, with a
-   * device that the library creates. An OpenGL build uses a WGL context, and
-   * `device` must be null. Attach with `RenderDriverKind.coreWorker`.
-   *
-   * An OpenGL build sets the window's pixel format, so don't set one yourself.
-   *
-   * The session presents without waiting for the display, so demand at most one
-   * frame per display refresh. While the window is minimized, frame demands
-   * finish with `RenderResult.targetNotReady`.
-   *
-   * Keep the window until a release or replacement of the target, or a detach
-   * of the session, completes.
-   *
-   * See `mln_map_attach_win32_window` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when `window` isn't a window, or, in an OpenGL
-   *   build, already has another pixel format.
-   * - `Status.invalidState` when `window` is minimized or has no client area.
-   * - `Status.unsupported` when you created `device` without
-   *   `VulkanDeviceOptions.presentation`.
-   * - `Status.invalidState` when `window` was minimized before the attach ran.
-   * - `Status.unsupported` when the GPU or the Vulkan loader can't present.
-   * - `Status.nativeError` when the library can't create the graphics context
-   *   or present to the window.
-   */
-  attachWin32Window(
-    descriptor: Win32WindowDescriptor,
-    device: VulkanDeviceHandle | undefined,
-    options: RenderSessionAttachOptions,
-  ): RenderSessionHandle {
-    return withRegistrations((registrations) =>
-      attach(
-        (completion) =>
-          native.mln_map_attach_win32_window(
-            this.id,
-            descriptor,
+            target,
             device?.id,
             options,
             completion,
@@ -2008,16 +1577,15 @@ export class MapHandle extends Owner {
    * Computes a camera that fits a GeoJSON geometry in the map's view.
    *
    * `geometry` is a GeoJSON geometry object with at least one coordinate, not a
-   * feature. The camera keeps the map's bearing and pitch unless `fitOptions`
-   * sets them, and its zoom stays within the map's zoom limits.
+   * feature. The camera is as `MapHandle.cameraForLatLngBounds()` describes.
    *
    * See `mln_map_camera_for_geometry` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `fitOptions` leaves no room
-   *   for the area.
+   * - `Status.invalidArgument` when the padding and margin leave no room for
+   *   the area.
    */
   cameraForGeometry(
     geometry: unknown,
@@ -2036,16 +1604,17 @@ export class MapHandle extends Owner {
   /**
    * Computes a camera that fits `bounds` in the map's view.
    *
-   * The camera keeps the map's bearing and pitch unless `fitOptions` sets them,
-   * and its zoom stays within the map's zoom limits.
+   * The camera sets the center, zoom, padding, bearing, and pitch, so moving to
+   * it shows the view that it fits. Its zoom stays within the map's zoom
+   * limits.
    *
    * See `mln_map_camera_for_lat_lng_bounds` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `fitOptions` leaves no room
-   *   for the area.
+   * - `Status.invalidArgument` when the padding and margin leave no room for
+   *   the area.
    */
   cameraForLatLngBounds(
     bounds: LatLngBounds,
@@ -2064,17 +1633,16 @@ export class MapHandle extends Owner {
   /**
    * Computes a camera that fits `coordinates` in the map's view.
    *
-   * `coordinates` must not be empty. The camera keeps the map's bearing and
-   * pitch unless `fitOptions` sets them, and its zoom stays within the map's
-   * zoom limits.
+   * `coordinates` must not be empty. The camera is as
+   * `MapHandle.cameraForLatLngBounds()` describes.
    *
    * See `mln_map_camera_for_lat_lngs` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `fitOptions` leaves no room
-   *   for the area.
+   * - `Status.invalidArgument` when the padding and margin leave no room for
+   *   the area.
    */
   cameraForLatLngs(
     coordinates: readonly LatLng[],
@@ -2178,7 +1746,7 @@ export class MapHandle extends Owner {
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `update` leaves no room for
+   * - `Status.invalidArgument` when the padding and margin leave no room for
    *   the area. The camera doesn't move.
    */
   fitCameraToGeometry(
@@ -2211,7 +1779,7 @@ export class MapHandle extends Owner {
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `update` leaves no room for
+   * - `Status.invalidArgument` when the padding and margin leave no room for
    *   the area. The camera doesn't move.
    */
   fitCameraToLatLngBounds(
@@ -2245,7 +1813,7 @@ export class MapHandle extends Owner {
    *
    * Errors:
    *
-   * - `Status.invalidArgument` when the padding in `update` leaves no room for
+   * - `Status.invalidArgument` when the padding and margin leave no room for
    *   the area. The camera doesn't move.
    */
   fitCameraToLatLngs(
@@ -2262,6 +1830,29 @@ export class MapHandle extends Owner {
         );
         registrations.commit(rootsOf(this));
       }),
+    );
+  }
+
+  /**
+   * Creates a gesture recognizer that moves `map`'s camera.
+   *
+   * Its moves go to the map as camera commands, which apply asynchronously, and
+   * the map's snapshot and camera events report them as gestures. After the map
+   * is released, its moves do nothing. `options` may be null for every default.
+   *
+   * See `mln_gesture_recognizer_create` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidArgument` when an option is out of range.
+   */
+  gestureRecognizerCreate(options?: GestureOptions): GestureRecognizerHandle {
+    const handle = native.mln_gesture_recognizer_create(this.id, options);
+    return adopt(
+      handle,
+      () => new GestureRecognizerHandle(ADOPT, handle),
+      (disposed) => native.mln_gesture_recognizer_release(disposed, undefined),
     );
   }
 
@@ -2283,7 +1874,9 @@ export class MapHandle extends Owner {
   /**
    * Reads the state of a feature, as a JSON object.
    *
-   * The object is empty when the feature has no state.
+   * The object is empty when the feature has no state, including after its
+   * source leaves the style or a style loads, as `MapHandle.setFeatureState()`
+   * describes.
    *
    * See `mln_map_get_feature_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -2407,7 +2000,7 @@ export class MapHandle extends Owner {
    * Reads a property of a layer in the map's style.
    *
    * The value can differ in form from the value that was set: a color set as
-   * `"#ff0000"` reads back as `["rgba", 255, 0, 0, 1]`.
+   * `"#ff0000"` reads back as `"rgba(255,0,0,1)"`.
    *
    * Completes with no value when the layer doesn't set the property.
    *
@@ -2433,23 +2026,28 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Reads a property of the light of the map's style.
+   * Reads a &#91;root
+   * property&#93;(https://maplibre.org/maplibre-style-spec/root/) of the map's
+   * style.
    *
    * The value can differ in form from the value that was set: a color set as
-   * `"#ff0000"` reads back as `["rgba", 255, 0, 0, 1]`.
+   * `"#ff0000"` reads back as `"rgba(255,0,0,1)"`.
    *
-   * Completes with no value when the light doesn't set the property.
+   * Completes with no value when neither the style nor the library sets the
+   * property. The library can give a property a value of its own, such as a
+   * default `transition`.
    *
-   * See `mln_map_get_style_light_property` in the
+   * See `mln_map_get_style_root_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidArgument` when `propertyName` isn't a root property, or is
+   *   `sources` or `layers`.
    */
-  getStyleLightProperty(propertyName: string): Promise<unknown> {
+  getStyleRootProperty(propertyName: string): Promise<unknown> {
     return query<unknown>((completion) =>
-      native.mln_map_get_style_light_property(
-        this.id,
-        propertyName,
-        completion,
-      ),
+      native.mln_map_get_style_root_property(this.id, propertyName, completion),
     );
   }
 
@@ -2671,6 +2269,36 @@ export class MapHandle extends Owner {
   }
 
   /**
+   * Creates a projection that converts coordinates as a map does, for one view
+   * of it.
+   *
+   * `view` is the view to convert for, such as a frame result's, or null for
+   * the map's current view. Over terrain, coordinates convert on the ground
+   * that the map drew. The projection doesn't follow the map, so create a new
+   * one after the map's view or terrain changes.
+   *
+   * When the map's style projection is a registered one, such as `identity`,
+   * coordinates convert in it for any `view`, even one from before the style
+   * projection changed: a view doesn't record a registered projection.
+   *
+   * See `mln_map_projection_create` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidState` until `RuntimeHandle.createMap()` completes with
+   *   `Status.ok`.
+   */
+  projectionCreate(view?: MapView): MapProjectionHandle {
+    const handle = native.mln_map_projection_create(this.id, view);
+    return adopt(
+      handle,
+      () => new MapProjectionHandle(ADOPT, handle),
+      (disposed) => native.mln_map_projection_release(disposed, undefined),
+    );
+  }
+
+  /**
    * Releases the map.
    *
    * Detach the map's render session first.
@@ -2770,7 +2398,20 @@ export class MapHandle extends Owner {
    * Renders a still image of a static or tile map.
    *
    * The map's render session draws the image once every resource that the image
-   * needs has loaded.
+   * needs has loaded. While the image waits, the session holds a demand of its
+   * own for it, whose frame result carries `FRAME_DEMAND_TOKEN_STILL_IMAGE`:
+   *
+   * - It waits for the map to load what the image needs, and while every
+   *   texture of a borrowed ring holds a frame.
+   * - It finishes with the image's frame, and the image completes once that
+   *   frame's result is queued. Frames of your own demands complete no image.
+   * - Your demands never replace it, nor it them.
+   * - `RenderSessionHandle.barrier()` ends it with `RenderResult.noUpdate`, and
+   *   a detach or `RenderSessionHandle.releaseTarget()` ends it with
+   *   `RenderResult.targetNotReady`. The image gets a new demand once the
+   *   barrier runs, the session has a target again, or the next session
+   *   attaches.
+   * - An image that fails ends its demand with `RenderResult.noUpdate`.
    *
    * See `mln_map_request_still_image` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -2779,7 +2420,7 @@ export class MapHandle extends Owner {
    *
    * - `Status.cancelled` when the map is released before the image is done.
    * - `Status.nativeError` when the style or a resource that the image needs
-   *   fails to load.
+   *   fails to load, or rendering the image fails on the GPU.
    */
   requestStillImage(): Promise<void> {
     return run((completion) =>
@@ -2788,10 +2429,11 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Sets the map's size.
+   * Sets the map's size and scale factor.
    *
-   * A map with a render session takes its size from the session, so resize the
-   * session with `RenderSessionHandle.resize()` instead.
+   * The map keeps its loaded tiles. A map with a render session takes its size
+   * and scale factor from the session, so resize the session with
+   * `RenderSessionHandle.resize()` instead.
    *
    * See `mln_map_resize` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -2802,9 +2444,9 @@ export class MapHandle extends Owner {
    * - `Status.invalidState` when a render session attached to the map before
    *   the resize applied.
    */
-  resize(logicalSize: LogicalSize): Promise<CommandCompletion> {
+  resize(extent: LogicalExtent): Promise<CommandCompletion> {
     return command((completion) =>
-      native.mln_map_resize(this.id, logicalSize, completion),
+      native.mln_map_resize(this.id, extent, completion),
     );
   }
 
@@ -2816,27 +2458,16 @@ export class MapHandle extends Owner {
    *
    * See `mln_map_set_bounds` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidArgument`, changing nothing, when the minimum zoom would
+   *   be above the maximum zoom, the minimum pitch above the maximum pitch, or
+   *   the maximum zoom below the lowest zoom the map can show at its size.
    */
   setBounds(options: BoundOptions): Promise<CommandCompletion> {
     return command((completion) =>
       native.mln_map_set_bounds(this.id, options, completion),
-    );
-  }
-
-  /**
-   * Keeps the camera's center on the terrain and its eye above it.
-   *
-   * While `clamped` is true and the style has terrain, the camera's center
-   * follows the ground under it, and the camera's eye stays at least 20 meters
-   * over the ground read from the loaded elevation tiles, whatever the pitch.
-   * Off by default.
-   *
-   * See `mln_map_set_center_clamped_to_ground` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setCenterClampedToGround(clamped: boolean): Promise<CommandCompletion> {
-    return command((completion) =>
-      native.mln_map_set_center_clamped_to_ground(this.id, clamped, completion),
     );
   }
 
@@ -2961,20 +2592,6 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Draws debugging overlays, such as tile borders, on the map.
-   *
-   * `flags` replaces the overlays set before.
-   *
-   * See `mln_map_set_debug_flags` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setDebugFlags(flags: MapDebugFlag): Promise<CommandCompletion> {
-    return command((completion) =>
-      native.mln_map_set_debug_flags(this.id, flags, completion),
-    );
-  }
-
-  /**
    * Selects the events that the map reports.
    *
    * See `mln_map_set_event_mask` in the
@@ -2991,6 +2608,14 @@ export class MapHandle extends Owner {
    *
    * `state` is a JSON object. Its keys replace the same keys in the feature's
    * state, and the other keys stay.
+   *
+   * The map keeps the state until it is removed, its source leaves the style,
+   * or a style loads. `MapHandle.removeStyleSource()` removes the state of the
+   * source's features, and a style that loads removes the state of every
+   * source, so a later source with the same ID starts with no state. To set
+   * state for a new style's sources, wait until `MapHandle.setStyleUrl()` or
+   * `MapHandle.setStyleJson()` completes. The style load removes state set
+   * before then.
    *
    * See `mln_map_set_feature_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -3246,22 +2871,6 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Shows or hides an overlay of rendering statistics on the map.
-   *
-   * See `mln_map_set_rendering_stats_view_enabled` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setRenderingStatsViewEnabled(enabled: boolean): Promise<CommandCompletion> {
-    return command((completion) =>
-      native.mln_map_set_rendering_stats_view_enabled(
-        this.id,
-        enabled,
-        completion,
-      ),
-    );
-  }
-
-  /**
    * Adds an image to the map's style, or replaces the image named `imageId`.
    *
    * See `mln_map_set_style_image` in the
@@ -3300,8 +2909,8 @@ export class MapHandle extends Owner {
    *
    * Errors:
    *
-   * - `Status.nativeError` when `json` isn't a valid style. The map keeps its
-   *   current style.
+   * - `Status.invalidArgument` when `json` isn't a valid style. The map keeps
+   *   its current style.
    */
   setStyleJson(json: unknown): Promise<CommandCompletion> {
     return command((completion) =>
@@ -3313,9 +2922,10 @@ export class MapHandle extends Owner {
    * Sets a property of a layer in the map's style.
    *
    * `propertyName` is one of the layer's layout or paint
-   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/), or
-   * `filter`, `minzoom`, `maxzoom`, `source`, or `source-layer`. A null `value`
-   * resets any of these but `source` and `source-layer` to its default.
+   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/),
+   * `filter`, `minzoom`, `maxzoom`, `source`, or `source-layer`, or an
+   * extension's member, named `<namespace>:<name>`. A null `value` resets any
+   * of these but `source` and `source-layer` to its default.
    *
    * See `mln_map_set_style_layer_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
@@ -3343,41 +2953,34 @@ export class MapHandle extends Owner {
   }
 
   /**
-   * Replaces the
-   * &#91;light&#93;(https://maplibre.org/maplibre-style-spec/light/) of the
-   * map's style.
+   * Sets a &#91;root
+   * property&#93;(https://maplibre.org/maplibre-style-spec/root/) of the map's
+   * style, such as `light`, `sky`, `projection`, or `terrain`, without
+   * reloading the style.
    *
-   * See `mln_map_set_style_light_json` in the
+   * `propertyName` is a root property other than `sources` and `layers`, which
+   * the source and layer calls change, or an extension's member, named
+   * `<namespace>:<name>`. A null `value` resets the property to its default, as
+   * if the style didn't set it.
+   *
+   * See `mln_map_set_style_root_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
    *
    * Errors:
    *
+   * - `Status.invalidArgument` when `propertyName` isn't a root property, is
+   *   `sources` or `layers`, or when `value` isn't a valid value for it.
+   * - `Status.unsupported` when the library can't change the property while the
+   *   style is loaded. Load a style that sets it instead.
    * - `Status.invalidState` while the style isn't loaded, as
    *   `MapHandle.setStyleUrl()` describes.
    */
-  setStyleLightJson(lightJson: unknown): Promise<CommandCompletion> {
-    return command((completion) =>
-      native.mln_map_set_style_light_json(this.id, lightJson, completion),
-    );
-  }
-
-  /**
-   * Sets a property of the light of the map's style.
-   *
-   * See `mln_map_set_style_light_property` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidState` while the style isn't loaded, as
-   *   `MapHandle.setStyleUrl()` describes.
-   */
-  setStyleLightProperty(
+  setStyleRootProperty(
     propertyName: string,
     value: unknown,
   ): Promise<CommandCompletion> {
     return command((completion) =>
-      native.mln_map_set_style_light_property(
+      native.mln_map_set_style_root_property(
         this.id,
         propertyName,
         value,
@@ -3553,6 +3156,40 @@ export class MapHandleDiscarding {
   }
 
   /**
+   * Adds a layer that draws with your own GPU commands, through `host`.
+   *
+   * The layer goes below the layer named `beforeLayerId`, or above every layer
+   * when `beforeLayerId` is empty. Its type is `custom`, and it takes the
+   * `visibility`, `minzoom`, and `maxzoom` properties, but no paint properties.
+   * `MapHandle.removeStyleLayer()` removes it.
+   *
+   * Runs on the thread that runs the session's graphics work: a library thread,
+   * or yours with `RenderDriverKind.callerGraphicsThread`. It can't call the
+   * library.
+   *
+   * It can't call the library.
+   *
+   * See `mln_map_add_custom_layer` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+   */
+  addCustomLayer(
+    layerId: string,
+    beforeLayerId?: string,
+    host?: CustomLayerHost,
+  ): void {
+    withRegistrations((registrations) => {
+      native.mln_map_add_custom_layer(
+        this.#owner.id,
+        layerId,
+        beforeLayerId,
+        host,
+        undefined,
+      );
+      registrations.commit(rootsOf(this.#owner));
+    });
+  }
+
+  /**
    * Adds a source whose vector tiles come from callbacks.
    *
    * See `mln_map_add_custom_vector_source` in the
@@ -3666,7 +3303,7 @@ export class MapHandleDiscarding {
   }
 
   /**
-   * Moves the camera relative to where it is, as a gesture does.
+   * Moves the camera relative to where it is.
    *
    * `delta` can pan the map's content by an offset on the screen, scale the
    * zoom, and add to the bearing and pitch. An anchor keeps one screen point in
@@ -3678,19 +3315,6 @@ export class MapHandleDiscarding {
    * A delta that replaces an animated one starts from where that animation left
    * the camera, so the rest of the replaced change never happens. To reach an
    * exact camera, use `MapHandle.updateCamera()`.
-   *
-   * A delta in the end phase can carry momentum, which keeps the camera moving
-   * from the gesture's release velocities and slows it on each rendered frame.
-   * The gesture lasts until the momentum ends: the snapshot keeps
-   * `gesture_in_progress` set, and camera events report
-   * `CameraChangeSource.momentum`. With momentum, `animation` sets only
-   * `transition_id` and the end handler, which runs when the gesture ends.
-   *
-   * A delta in the begin phase, `MapHandle.cancelCameraTransitions()`, or a
-   * cancellation by that ID stops the momentum. A later command that sets a
-   * field stops only the parts of the momentum that move that field. On a
-   * tilted map, the pan moves the map's content the same distance on the screen
-   * in every direction.
    *
    * See `mln_map_apply_camera_delta` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
@@ -3981,10 +3605,11 @@ export class MapHandleDiscarding {
   }
 
   /**
-   * Sets the map's size.
+   * Sets the map's size and scale factor.
    *
-   * A map with a render session takes its size from the session, so resize the
-   * session with `RenderSessionHandle.resize()` instead.
+   * The map keeps its loaded tiles. A map with a render session takes its size
+   * and scale factor from the session, so resize the session with
+   * `RenderSessionHandle.resize()` instead.
    *
    * See `mln_map_resize` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -3993,8 +3618,8 @@ export class MapHandleDiscarding {
    *
    * - `Status.invalidState` when the map has a render session.
    */
-  resize(logicalSize: LogicalSize): void {
-    native.mln_map_resize(this.#owner.id, logicalSize, undefined);
+  resize(extent: LogicalExtent): void {
+    native.mln_map_resize(this.#owner.id, extent, undefined);
   }
 
   /**
@@ -4008,25 +3633,6 @@ export class MapHandleDiscarding {
    */
   setBounds(options: BoundOptions): void {
     native.mln_map_set_bounds(this.#owner.id, options, undefined);
-  }
-
-  /**
-   * Keeps the camera's center on the terrain and its eye above it.
-   *
-   * While `clamped` is true and the style has terrain, the camera's center
-   * follows the ground under it, and the camera's eye stays at least 20 meters
-   * over the ground read from the loaded elevation tiles, whatever the pitch.
-   * Off by default.
-   *
-   * See `mln_map_set_center_clamped_to_ground` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setCenterClampedToGround(clamped: boolean): void {
-    native.mln_map_set_center_clamped_to_ground(
-      this.#owner.id,
-      clamped,
-      undefined,
-    );
   }
 
   /**
@@ -4118,18 +3724,6 @@ export class MapHandleDiscarding {
   }
 
   /**
-   * Draws debugging overlays, such as tile borders, on the map.
-   *
-   * `flags` replaces the overlays set before.
-   *
-   * See `mln_map_set_debug_flags` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setDebugFlags(flags: MapDebugFlag): void {
-    native.mln_map_set_debug_flags(this.#owner.id, flags, undefined);
-  }
-
-  /**
    * Selects the events that the map reports.
    *
    * See `mln_map_set_event_mask` in the
@@ -4144,6 +3738,14 @@ export class MapHandleDiscarding {
    *
    * `state` is a JSON object. Its keys replace the same keys in the feature's
    * state, and the other keys stay.
+   *
+   * The map keeps the state until it is removed, its source leaves the style,
+   * or a style loads. `MapHandle.removeStyleSource()` removes the state of the
+   * source's features, and a style that loads removes the state of every
+   * source, so a later source with the same ID starts with no state. To set
+   * state for a new style's sources, wait until `MapHandle.setStyleUrl()` or
+   * `MapHandle.setStyleJson()` completes. The style load removes state set
+   * before then.
    *
    * See `mln_map_set_feature_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -4312,20 +3914,6 @@ export class MapHandleDiscarding {
   }
 
   /**
-   * Shows or hides an overlay of rendering statistics on the map.
-   *
-   * See `mln_map_set_rendering_stats_view_enabled` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html).
-   */
-  setRenderingStatsViewEnabled(enabled: boolean): void {
-    native.mln_map_set_rendering_stats_view_enabled(
-      this.#owner.id,
-      enabled,
-      undefined,
-    );
-  }
-
-  /**
    * Adds an image to the map's style, or replaces the image named `imageId`.
    *
    * See `mln_map_set_style_image` in the
@@ -4363,9 +3951,10 @@ export class MapHandleDiscarding {
    * Sets a property of a layer in the map's style.
    *
    * `propertyName` is one of the layer's layout or paint
-   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/), or
-   * `filter`, `minzoom`, `maxzoom`, `source`, or `source-layer`. A null `value`
-   * resets any of these but `source` and `source-layer` to its default.
+   * &#91;properties&#93;(https://maplibre.org/maplibre-style-spec/layers/),
+   * `filter`, `minzoom`, `maxzoom`, `source`, or `source-layer`, or an
+   * extension's member, named `<namespace>:<name>`. A null `value` resets any
+   * of these but `source` and `source-layer` to its default.
    *
    * See `mln_map_set_style_layer_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
@@ -4385,25 +3974,21 @@ export class MapHandleDiscarding {
   }
 
   /**
-   * Replaces the
-   * &#91;light&#93;(https://maplibre.org/maplibre-style-spec/light/) of the
-   * map's style.
+   * Sets a &#91;root
+   * property&#93;(https://maplibre.org/maplibre-style-spec/root/) of the map's
+   * style, such as `light`, `sky`, `projection`, or `terrain`, without
+   * reloading the style.
    *
-   * See `mln_map_set_style_light_json` in the
+   * `propertyName` is a root property other than `sources` and `layers`, which
+   * the source and layer calls change, or an extension's member, named
+   * `<namespace>:<name>`. A null `value` resets the property to its default, as
+   * if the style didn't set it.
+   *
+   * See `mln_map_set_style_root_property` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
    */
-  setStyleLightJson(lightJson: unknown): void {
-    native.mln_map_set_style_light_json(this.#owner.id, lightJson, undefined);
-  }
-
-  /**
-   * Sets a property of the light of the map's style.
-   *
-   * See `mln_map_set_style_light_property` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
-   */
-  setStyleLightProperty(propertyName: string, value: unknown): void {
-    native.mln_map_set_style_light_property(
+  setStyleRootProperty(propertyName: string, value: unknown): void {
+    native.mln_map_set_style_root_property(
       this.#owner.id,
       propertyName,
       value,
@@ -4532,25 +4117,6 @@ export class MapProjectionHandle extends Owner {
   declare [Symbol.dispose]: () => void;
 
   /**
-   * Creates a projection that converts coordinates for one view of a map.
-   *
-   * Create it from the `view` of an `MapSnapshot` or an `RenderFrameResult`.
-   * The projection doesn't follow the map, so create a new one after the map's
-   * camera or size changes.
-   *
-   * See `mln_map_projection_create` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
-   */
-  static create(view: MapView): MapProjectionHandle {
-    const handle = native.mln_map_projection_create(view);
-    return adopt(
-      handle,
-      () => new MapProjectionHandle(ADOPT, handle),
-      (disposed) => native.mln_map_projection_release(disposed, undefined),
-    );
-  }
-
-  /**
    * Reads the projection's camera.
    *
    * See `mln_map_projection_get_camera` in the
@@ -4558,6 +4124,29 @@ export class MapProjectionHandle extends Owner {
    */
   getCamera(): MapProjectionCameraResult {
     return native.mln_map_projection_get_camera(this.id);
+  }
+
+  /**
+   * Reads the height of the terrain that the map drew at a coordinate.
+   *
+   * See `mln_map_projection_get_terrain_elevation` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+   */
+  getTerrainElevation(coordinate: LatLng): MapProjectionTerrainElevationResult {
+    return native.mln_map_projection_get_terrain_elevation(this.id, coordinate);
+  }
+
+  /**
+   * Reports whether the globe hides a coordinate from the camera.
+   *
+   * Mercator hides nothing, so this reports false unless the view's style
+   * projection draws a globe.
+   *
+   * See `mln_map_projection_is_location_occluded` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+   */
+  isLocationOccluded(coordinate: LatLng): boolean {
+    return native.mln_map_projection_is_location_occluded(this.id, coordinate);
   }
 
   /**
@@ -4619,6 +4208,12 @@ export class MapProjectionHandle extends Owner {
    *
    * The result ignores the camera's pitch.
    *
+   * When the map's style projection is a registered one, such as `identity`, a
+   * pixel can cover more meters in one direction than in another. The result is
+   * then the meters that a pixel covers from left to right on the screen, at
+   * `latitude` on the longitude of the camera's center, which a scale bar or an
+   * accuracy circle there measures with.
+   *
    * See `mln_map_projection_meters_per_pixel_at_latitude` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
    */
@@ -4632,7 +4227,9 @@ export class MapProjectionHandle extends Owner {
   /**
    * Finds the screen point of a coordinate.
    *
-   * The point is in the copy of the world nearest the camera's center.
+   * The point is in the copy of the world nearest the camera's center. On a
+   * globe, a coordinate on the far side also gets a point;
+   * `MapProjectionHandle.isLocationOccluded()` says whether the globe hides it.
    *
    * See `mln_map_projection_pixel_for_lat_lng` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
@@ -4667,7 +4264,8 @@ export class MapProjectionHandle extends Owner {
   /**
    * Moves the projection's camera, without changing the map.
    *
-   * Camera fields that `camera` doesn't set keep their values.
+   * Camera fields that `camera` doesn't set keep their values. The style
+   * projection stays as the view had it, even at another zoom.
    *
    * See `mln_map_projection_set_camera` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
@@ -4677,76 +4275,6 @@ export class MapProjectionHandle extends Owner {
   }
 }
 defineDisposers(MapProjectionHandle, "release", "release");
-
-/**
- * A GPU device that the library creates to render maps offscreen.
- *
- * See `mln_offscreen_device` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
- */
-export class OffscreenDeviceHandle extends Owner {
-  /**
-   * Created by the API, which passes a key that only it holds.
-   *
-   * @internal
-   */
-  constructor(key: AdoptKey, handle: bigint, registrations?: Registrations) {
-    super(key, handle, "OffscreenDeviceHandle", { registrations });
-  }
-  /**
-   * Calls `release()`, for `await using`.
-   * Hosts without `Symbol.asyncDispose`, such as ArkTS, leave it undefined.
-   */
-  declare [Symbol.asyncDispose]: () => Promise<void>;
-  /**
-   * Calls `release()`, for `using`.
-   * Hosts without `Symbol.dispose`, such as ArkTS, leave it undefined.
-   */
-  declare [Symbol.dispose]: () => void;
-
-  /**
-   * Creates a GPU device for rendering maps offscreen.
-   *
-   * `MapHandle.attachOffscreen()` creates a device of its own when it gets
-   * none. Create one to share it among the sessions on many maps, or to pick a
-   * GPU.
-   *
-   * In a browser WebGPU build, attach without a device instead.
-   *
-   * See `mln_offscreen_device_create` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` in a browser WebGPU build, or when the device can't
-   *   render with `client_api`.
-   * - `Status.nativeError` when `adapter_index` names no GPU, or the platform
-   *   can't create the device.
-   */
-  static create(options?: OffscreenDeviceOptions): OffscreenDeviceHandle {
-    const handle = native.mln_offscreen_device_create(options);
-    return adopt(
-      handle,
-      () => new OffscreenDeviceHandle(ADOPT, handle),
-      (disposed) => native.mln_offscreen_device_release(disposed, undefined),
-    );
-  }
-
-  /**
-   * Releases an offscreen device.
-   *
-   * Render sessions on the device keep working until they detach.
-   *
-   * See `mln_offscreen_device_release` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
-   */
-  release(): void {
-    closeSync(this, (handle, token) =>
-      native.mln_offscreen_device_release(handle, token),
-    );
-  }
-}
-defineDisposers(OffscreenDeviceHandle, "release", "release");
 
 /**
  * A render session draws a map into a surface or a texture.
@@ -4809,6 +4337,12 @@ export class RenderSessionHandle extends Owner {
    * Abandon keeps the session's OpenGL and WebGPU objects until the process
    * exits, and reports how many it kept. Detach the session instead to free
    * them.
+   *
+   * A session lets go of your graphics objects later when you call this on the
+   * thread that runs its graphics work: from a callback that the session runs
+   * there, once the callback returns, and for a session driven by
+   * `RenderDriverKind.callerGraphicsThread`, at your next
+   * `RenderSessionHandle.serviceDriverWork()` for it.
    *
    * See `mln_render_session_abandon` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
@@ -4892,7 +4426,10 @@ export class RenderSessionHandle extends Owner {
    * Asks the session to render a frame.
    *
    * The frame shows the map commands that you sent before the call, except the
-   * changes that an open command group holds back.
+   * changes that an open command group holds back, and the map's camera
+   * animations as they are at the time of the call. Demand each frame when the
+   * display is ready for it, so that animations move evenly.
+   * `RenderSessionHandle.setFramePacing()` does that for you.
    *
    * You can call it once the attach call returns. While the attach runs, the
    * demand waits for it to complete. Every demand finishes with one frame
@@ -4905,6 +4442,8 @@ export class RenderSessionHandle extends Owner {
    *
    * Errors:
    *
+   * - `Status.invalidArgument` when `demand.token` is
+   *   `FRAME_DEMAND_TOKEN_STILL_IMAGE`.
    * - `Status.targetLost` or `Status.nativeError`, as
    *   `RenderSessionSnapshot.failureStatus` reports, when the session has
    *   failed.
@@ -5134,7 +4673,8 @@ export class RenderSessionHandle extends Owner {
    * Finds the features that the session drew in an area of the screen.
    *
    * The query reads the last frame that the session rendered. A feature that
-   * several layers draw appears once for each layer.
+   * several layers draw appears once for each layer. The topmost layer's
+   * features come first, and the bottom layer's last.
    *
    * See `mln_render_session_query_rendered_features` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/query_8h.html).
@@ -5249,34 +4789,50 @@ export class RenderSessionHandle extends Owner {
    * Use it when the platform takes a surface away, such as when your app goes
    * to the background. Release every acquired frame first. Frame demands that
    * are still pending, and later ones until you give the session a new target,
-   * finish with `RenderResult.targetNotReady`. Once the release completes, you
-   * can destroy the old target. An Android or OpenHarmony window can go away
-   * sooner, as `MapHandle.attachAndroidSurface()` and
-   * `MapHandle.attachOhosSurface()` say.
+   * finish with `RenderResult.targetNotReady`. Once the release of a window or
+   * surface completes, you can destroy it. An Android or OpenHarmony window can
+   * go away sooner, as `AndroidWindowTarget` and `OhosWindowTarget` say.
+   *
+   * For a borrowed ring, the release completes with an `GpuSync` of
+   * `RenderSessionCapabilities.producerSyncKind`, or `GpuSyncKind.cpuComplete`
+   * when the session has no textures since an earlier release. Wait for it
+   * before you reuse or destroy the textures, as you wait for an acquired
+   * frame's producer sync: for `GpuSyncKind.queueOrder`, destroy them once work
+   * that you submit to the queue after the completion has finished. The
+   * session's GPU work on the textures, and its waits for the consumer syncs
+   * that you released its frames with, end there, so keep those syncs until
+   * then too. The session keeps nothing of the released textures: a texture
+   * that a later target gives it again is a new one, even one that you
+   * discarded a frame of. For another target, the completion has no value.
    *
    * See `mln_render_session_release_target` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
    *
    * Errors:
    *
-   * - `Status.unsupported` when the session renders offscreen or into Android
-   *   hardware buffers, dmabufs, DXGI shared textures, or IOSurfaces that it
-   *   allocates.
-   * - `Status.unsupported` when the target is a WebGL canvas.
+   * - `Status.unsupported` when the session renders offscreen or into an
+   *   exported ring.
    * - `Status.targetLost` when the session loses its target before the release
    *   runs.
+   * - `Status.nativeError` when the session can't submit its work on a borrowed
+   *   ring's textures. It keeps them then.
    */
-  releaseTarget(): Promise<void> {
-    return run((completion) =>
+  releaseTarget(): Promise<GpuSync | undefined> {
+    return query<GpuSync | undefined>((completion) =>
       native.mln_render_session_release_target(this.id, completion),
     );
   }
 
   /**
-   * Resizes the session's target and its map.
+   * Resizes the session's target and its map, and sets the map's scale factor.
    *
-   * The session renders at the map's scale factor. Release every acquired frame
-   * first.
+   * Use it when the window changes size, or moves to a display with another
+   * scale factor. The map keeps its loaded tiles, and draws its next frame at
+   * the new size and scale factor. You can call it once the attach call
+   * returns. While the attach runs, the resize waits for it to complete.
+   *
+   * An exported ring gets textures of the new size. The frames that you hold
+   * keep their textures, of the old size, until you release or discard them.
    *
    * See `mln_render_session_resize` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
@@ -5285,12 +4841,14 @@ export class RenderSessionHandle extends Owner {
    *
    * - `Status.unsupported` when the session renders into a borrowed ring. Give
    *   it new textures of the new size instead.
+   * - `Status.invalidState` when the session failed, or you detached,
+   *   abandoned, released, or disposed it.
    * - `Status.targetLost` when the session loses its target before the resize
    *   applies.
    */
-  resize(logicalSize: LogicalSize): Promise<CommandCompletion> {
+  resize(extent: LogicalExtent): Promise<CommandCompletion> {
     return command((completion) =>
-      native.mln_render_session_resize(this.id, logicalSize, completion),
+      native.mln_render_session_resize(this.id, extent, completion),
     );
   }
 
@@ -5308,340 +4866,111 @@ export class RenderSessionHandle extends Owner {
    *
    * See `mln_render_session_service_driver_work` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.busy` when called while a service of the session already runs on
+   *   this thread, from a callback that the service runs.
    */
   serviceDriverWork(): void {
     native.mln_render_session_service_driver_work(this.id);
   }
 
   /**
-   * Replaces the Android window that the session presents to.
-   *
-   * Use it to give the session a window again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another window, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old window.
-   *
-   * See `mln_render_session_set_android_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when `surface` has no window, such as after the
-   *   platform destroyed it.
-   * - `Status.unsupported` when, in a Vulkan build, the new window needs a
-   *   different color format or pre-rotation support than the old one. Attach a
-   *   new session instead.
-   * - `Status.nativeError` when the library can't create the window's surface.
-   */
-  setAndroidSurfaceTarget(
-    replacement: AndroidSurfaceReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_android_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Sets the frame pacer that demands the session's frames.
+   * Paces the session's frames to the display.
    *
    * At the first display refresh after the session has something new to draw,
-   * `pacer` demands a frame without flags and with token 0. One pacer can serve
-   * many sessions. A null `pacer` stops pacing the session. You can call it
-   * once the attach call returns.
+   * the library demands a frame without flags and with token 0, unless you
+   * demanded one first. Each call replaces the session's pacing, and a null
+   * `options` stops it. You can call it once the attach call returns.
    *
-   * See `mln_render_session_set_frame_pacer` in the
+   * On iOS, macOS, and tvOS, the library uses a `CADisplayLink` on a thread of
+   * its own. With `FramePacingOptions.view`, call it on the main thread. The
+   * library asks the system for the frame rate limit's refresh rate. On iPhone,
+   * a rate above 60 needs `CADisableMinimumFrameDurationOnPhone` in the app's
+   * `Info.plist`.
+   *
+   * On Android, the library follows the display through the calling thread's
+   * `AChoreographer`. Call it on a thread with an `ALooper`, such as the app's
+   * main thread, and keep that thread running its looper while the session is
+   * paced. `AChoreographer` can stop while the phone's display is off, even
+   * while a Surface on another display, such as an Android Auto projection,
+   * still shows the map. The library then keeps demanding frames from a timer
+   * on the looper, within the frame rate limit, until vsyncs arrive again.
+   *
+   * On OpenHarmony, the library uses `OH_NativeVSync`, from any thread.
+   *
+   * See `mln_render_session_set_frame_pacing` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
    *
    * Errors:
    *
+   * - `Status.invalidArgument` when `options` sets `maximum_frames_per_second`
+   *   to 0, or sets `view` to null.
+   * - `Status.unsupported` on the other platforms, such as visionOS, Linux, and
+   *   Windows, where the library has no source of display refreshes, on macOS
+   *   before 14, and when `options` sets `view` on a platform other than macOS,
+   *   iOS, and tvOS.
    * - `Status.targetLost` or `Status.nativeError`, as
    *   `RenderSessionSnapshot.failureStatus` reports, when the session has
    *   failed.
    * - `Status.invalidState` when you attached the session with a redraw wake,
-   *   or detached, abandoned, released, or disposed it.
+   *   or detached, abandoned, released, or disposed it, on Android when the
+   *   calling thread has no `ALooper`, and when `options` sets `view` off the
+   *   main thread or, on iOS and tvOS, to a view in no window.
+   * - `Status.nativeError` on iOS, macOS, and tvOS when the system has no
+   *   display to follow, and on OpenHarmony when the system can't report the
+   *   display's refreshes to the process.
    */
-  setFramePacer(pacer?: FramePacerHandle): void {
-    native.mln_render_session_set_frame_pacer(this.id, pacer?.id);
+  setFramePacing(options?: FramePacingOptions): void {
+    native.mln_render_session_set_frame_pacing(this.id, options);
   }
 
   /**
-   * Replaces the Metal textures that a borrowed ring renders into.
+   * Replaces the window, surface, or borrowed ring that the session renders to,
+   * and resizes the map to it.
    *
-   * Use it to resize the ring, or to give the session textures again after
-   * `RenderSessionHandle.releaseTarget()`. Release every acquired frame first.
-   * Once the replacement completes, the session no longer uses the old
-   * textures.
+   * Use it to give the session a target again after
+   * `RenderSessionHandle.releaseTarget()`, to move it to another window or
+   * surface, or to give a borrowed ring new textures, such as of a new size.
+   * The session renders to `target` with the device that it attached with. Once
+   * the replacement completes, the session no longer uses the old target. A
+   * borrowed ring takes only a ring of the kind it attached with, with as many
+   * textures, with depth textures only when it attached with them, and with the
+   * same formats, final layouts, and owner. Release every acquired frame of a
+   * borrowed ring first. For a borrowed ring, the replacement completes with an
+   * `GpuSync`: wait for it before you reuse or destroy the textures that the
+   * new ring doesn't have, as `RenderSessionHandle.releaseTarget()` says. When
+   * it lets go of no textures, such as after a release, the sync is
+   * `GpuSyncKind.cpuComplete`. For another target, the completion has no value.
    *
-   * See `mln_render_session_set_metal_borrowed_texture_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+   * See `mln_render_session_set_target` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
    *
    * Errors:
    *
-   * - `Status.unsupported` when the new textures have a different pixel format
-   *   than the old ones. Attach a new session to change it.
+   * - `Status.invalidArgument` when a borrowed ring gets more or fewer textures
+   *   than it attached with, or depth textures but not one for each texture.
+   * - `Status.invalidState` when a window is minimized or has no client area,
+   *   or while you hold one of a borrowed ring's acquired frames.
+   * - `Status.unsupported` when the session renders offscreen or into an
+   *   exported ring, when `target` is offscreen or an exported ring, when a
+   *   session that presents gets a borrowed ring or a borrowed ring gets
+   *   anything else, or when no backend of this build renders to the target's
+   *   kind. An exported ring takes a new size from
+   *   `RenderSessionHandle.resize()` instead.
+   * - `Status.invalidState` when a window was minimized or had no client area
+   *   when the replacement ran.
+   * - `Status.unsupported` when the session's device can't render to `target`,
+   *   the new target needs a different color format or pre-rotation support
+   *   than the old one, or a borrowed ring's new textures differ from the old
+   *   ones in their formats, final layouts, or owner, or in having depth
+   *   textures. Attach a new session instead.
+   * - `Status.nativeError` when the library can't render to the new target.
    */
-  setMetalBorrowedTextureTarget(
-    replacement: MetalBorrowedTextureReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_metal_borrowed_texture_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the Metal layer that the session renders to.
-   *
-   * Use it to give the session a layer again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another layer, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old layer.
-   *
-   * See `mln_render_session_set_metal_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   */
-  setMetalSurfaceTarget(replacement: MetalSurfaceReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_metal_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the OpenHarmony window that the session presents to.
-   *
-   * Use it to give the session a window again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another window, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old window.
-   *
-   * See `mln_render_session_set_ohos_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/ohos_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when no surface in this process has
-   *   `OhosSurfaceReplacement.surfaceId`, such as after the platform destroyed
-   *   it.
-   * - `Status.unsupported` when, in a Vulkan build, the new window needs a
-   *   different color format or pre-rotation support than the old one. Attach a
-   *   new session instead.
-   * - `Status.nativeError` when the library can't create the window's surface.
-   */
-  setOhosSurfaceTarget(replacement: OhosSurfaceReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_ohos_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the OpenGL textures that a borrowed ring renders into.
-   *
-   * Use it to resize the ring, or to give the session textures again after
-   * `RenderSessionHandle.releaseTarget()`. Release every acquired frame first.
-   * Once the replacement completes, the session no longer uses the old
-   * textures.
-   *
-   * See `mln_render_session_set_open_gl_borrowed_texture_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   */
-  setOpenGlBorrowedTextureTarget(
-    replacement: OpenGlBorrowedTextureReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_open_gl_borrowed_texture_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the OpenGL surface that the session presents to.
-   *
-   * Use it to give the session a surface again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another surface, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old surface.
-   *
-   * See `mln_render_session_set_open_gl_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   */
-  setOpenGlSurfaceTarget(replacement: OpenGlSurfaceReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_open_gl_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the Vulkan images that a borrowed ring renders into.
-   *
-   * Use it to resize the ring, or to give the session images again after
-   * `RenderSessionHandle.releaseTarget()`. Release every acquired frame first.
-   * Once the replacement completes, the session no longer uses the old images.
-   *
-   * See `mln_render_session_set_vulkan_borrowed_texture_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   */
-  setVulkanBorrowedTextureTarget(
-    replacement: VulkanBorrowedTextureReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_vulkan_borrowed_texture_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the Vulkan surface that the session presents to.
-   *
-   * Use it to give the session a surface again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another surface, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old surface.
-   *
-   * See `mln_render_session_set_vulkan_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when the new surface needs a different color format
-   *   or pre-rotation support than the old one. Attach a new session instead.
-   */
-  setVulkanSurfaceTarget(replacement: VulkanSurfaceReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_vulkan_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the Wayland surface that the session presents to.
-   *
-   * Use it to give the session a surface again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another surface, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old surface.
-   *
-   * See `mln_render_session_set_wayland_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when, in a Vulkan build, the new surface needs a
-   *   different color format than the old one. Attach a new session instead.
-   * - `Status.nativeError` when the library can't present to the new surface.
-   */
-  setWaylandSurfaceTarget(
-    replacement: WaylandSurfaceReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_wayland_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the WebGPU textures that a borrowed ring renders into.
-   *
-   * Use it to resize the ring, or to give the session textures again after
-   * `RenderSessionHandle.releaseTarget()`. Release every acquired frame first.
-   * Once the replacement completes, the session no longer uses the old
-   * textures.
-   *
-   * See `mln_render_session_set_web_gpu_borrowed_texture_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
-   */
-  setWebGpuBorrowedTextureTarget(
-    replacement: WebGpuBorrowedTextureReplacement,
-  ): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_web_gpu_borrowed_texture_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the WebGPU surface that the session presents to.
-   *
-   * Use it to give the session a surface again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another surface, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old surface.
-   *
-   * See `mln_render_session_set_web_gpu_surface_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
-   */
-  setWebGpuSurfaceTarget(replacement: WebGpuSurfaceReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_web_gpu_surface_target(
-        this.id,
-        replacement,
-        completion,
-      ),
-    );
-  }
-
-  /**
-   * Replaces the Win32 window that the session presents to.
-   *
-   * Use it to give the session a window again after
-   * `RenderSessionHandle.releaseTarget()`, to move it to another window, or to
-   * resize it. Once the replacement completes, the session no longer uses the
-   * old window.
-   *
-   * See `mln_render_session_set_win32_window_target` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.invalidArgument` when `window` isn't a window, or, in an OpenGL
-   *   build, already has another pixel format.
-   * - `Status.invalidState` when `window` is minimized or has no client area.
-   * - `Status.invalidState` when `window` was minimized before the replacement
-   *   ran.
-   * - `Status.unsupported` when, in a Vulkan build, the new window needs a
-   *   different color format than the old one. Attach a new session instead.
-   * - `Status.nativeError` when the library can't present to the new window.
-   */
-  setWin32WindowTarget(replacement: Win32WindowReplacement): Promise<void> {
-    return run((completion) =>
-      native.mln_render_session_set_win32_window_target(
-        this.id,
-        replacement,
-        completion,
-      ),
+  setTarget(target: RenderTarget): Promise<GpuSync | undefined> {
+    return query<GpuSync | undefined>((completion) =>
+      native.mln_render_session_set_target(this.id, target, completion),
     );
   }
 }
@@ -5666,10 +4995,15 @@ export class RenderSessionHandleDiscarding {
   }
 
   /**
-   * Resizes the session's target and its map.
+   * Resizes the session's target and its map, and sets the map's scale factor.
    *
-   * The session renders at the map's scale factor. Release every acquired frame
-   * first.
+   * Use it when the window changes size, or moves to a display with another
+   * scale factor. The map keeps its loaded tiles, and draws its next frame at
+   * the new size and scale factor. You can call it once the attach call
+   * returns. While the attach runs, the resize waits for it to complete.
+   *
+   * An exported ring gets textures of the new size. The frames that you hold
+   * keep their textures, of the old size, until you release or discard them.
    *
    * See `mln_render_session_resize` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
@@ -5678,9 +5012,11 @@ export class RenderSessionHandleDiscarding {
    *
    * - `Status.unsupported` when the session renders into a borrowed ring. Give
    *   it new textures of the new size instead.
+   * - `Status.invalidState` when the session failed, or you detached,
+   *   abandoned, released, or disposed it.
    */
-  resize(logicalSize: LogicalSize): void {
-    native.mln_render_session_resize(this.#owner.id, logicalSize, undefined);
+  resize(extent: LogicalExtent): void {
+    native.mln_render_session_resize(this.#owner.id, extent, undefined);
   }
 }
 
@@ -5963,11 +5299,15 @@ export class RuntimeHandle extends Owner {
    * Creates a runtime.
    *
    * A runtime holds maps and the resource loading, cache, and offline regions
-   * that they share. In a browser, create runtimes on a Web Worker, not on the
-   * main thread.
+   * that they share.
    *
-   * Resolves once the call completes, so a browser page, which cannot block,
-   * can call it.
+   * In a browser, the library runs on the thread that loaded its module and
+   * never blocks it: commands, render sessions, completions, wakes and
+   * callbacks all run on that thread, in tasks of the library's own after the
+   * call that started them returns. Wait for a completion with a callback, or
+   * yield to the event loop; a blocking wait can't end. Load the module on a
+   * dedicated Web Worker, so that the map's work doesn't delay the page. On the
+   * page's thread it works too, but every frame and style parse runs there.
    *
    * See `mln_runtime_create` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
@@ -5976,16 +5316,15 @@ export class RuntimeHandle extends Owner {
    *
    * - `Status.invalidArgument` when the cache database file that `options`
    *   names can't be opened or created.
+   * - `Status.unsupported` in a browser for a cache path: the browser caches
+   *   the runtime's requests.
    */
-  static create(options?: RuntimeOptions): Promise<RuntimeHandle> {
-    return threadStart(
-      (start) => native.mln_runtime_create(options, start),
-      (handle) =>
-        adopt(
-          handle,
-          () => new RuntimeHandle(ADOPT, handle),
-          (disposed) => native.mln_runtime_dispose(disposed, undefined),
-        ),
+  static create(options?: RuntimeOptions): RuntimeHandle {
+    const handle = native.mln_runtime_create(options);
+    return adopt(
+      handle,
+      () => new RuntimeHandle(ADOPT, handle),
+      (disposed) => native.mln_runtime_dispose(disposed, undefined),
     );
   }
 
@@ -5997,6 +5336,11 @@ export class RuntimeHandle extends Owner {
    *
    * See `mln_runtime_create_map` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.invalidArgument` when the `fallback_font_faces` of `options`
+   *   isn't an array of font files.
    */
   createMap(options: MapOptions): MapHandle {
     return attach(
@@ -6080,6 +5424,26 @@ export class RuntimeHandle extends Owner {
   }
 
   /**
+   * Reads how long the resources of the offline region `regionId` stay usable.
+   *
+   * See `mln_runtime_get_offline_region_expiry` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.notFound` when the cache file has no region `regionId`.
+   */
+  getOfflineRegionExpiry(regionId: bigint): Promise<OfflineRegionExpiry> {
+    return query<OfflineRegionExpiry>((completion) =>
+      native.mln_runtime_get_offline_region_expiry(
+        this.id,
+        regionId,
+        completion,
+      ),
+    );
+  }
+
+  /**
    * Reads the download progress of the offline region `regionId`.
    *
    * While the download is active, the counts cover what it has visited. Once
@@ -6105,14 +5469,16 @@ export class RuntimeHandle extends Owner {
   }
 
   /**
-   * Makes maps check each resource of the offline region `regionId` with the
-   * server before they use it.
+   * Makes each resource of the offline region `regionId` stale, so maps check
+   * it with the server when they next use it.
    *
-   * The region keeps its resources. Starting its download again fetches the
-   * invalidated resources for offline use. If the style or a TileJSON document
-   * is then missing or invalid, the download reports an offline region response
-   * error and goes on from the stored copy. Resources that the current style no
-   * longer lists stay in the region until it's deleted.
+   * The region keeps its resources, and maps show them while they check them,
+   * except those that the server requires checking first. Starting the region's
+   * download again checks every resource with the server. If the style or a
+   * TileJSON document is then missing or invalid, the download reports an
+   * offline region response error and goes on from the stored copy. Resources
+   * that the current style no longer lists stay in the region until it's
+   * deleted.
    *
    * See `mln_runtime_invalidate_offline_region` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -6158,8 +5524,6 @@ export class RuntimeHandle extends Owner {
    *
    * - `Status.invalidArgument` when `sideDatabasePath` isn't a readable
    *   database file.
-   * - `Status.nativeError` when the merge would exceed the tile limit that
-   *   `RuntimeEventType.offlineRegionTileCountLimitExceeded` describes.
    */
   mergeOfflineRegions(
     sideDatabasePath: string,
@@ -6225,16 +5589,16 @@ export class RuntimeHandle extends Owner {
   /**
    * Adds headers to the runtime's HTTP requests.
    *
-   * The transform replaces the one set before. In a browser or on OpenHarmony,
-   * serve the requests with `RuntimeHandle.setResourceProvider()` instead.
+   * The transform replaces the one set before. A redirect to another origin
+   * drops its headers. In a browser, serve the requests with
+   * `RuntimeHandle.setResourceProvider()` instead.
    *
    * See `mln_runtime_set_http_header_transform` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
    *
    * Errors:
    *
-   * - `Status.unsupported` when the library runs in a browser or on
-   *   OpenHarmony.
+   * - `Status.unsupported` when the library runs in a browser.
    */
   setHttpHeaderTransform(
     transform: HttpHeaderTransform,
@@ -6273,8 +5637,10 @@ export class RuntimeHandle extends Owner {
   /**
    * Starts or pauses the download of the offline region `regionId`.
    *
-   * Setting the state that the download already has does nothing. A download
-   * stops when the runtime closes.
+   * A download fetches the resources that the region lacks, and checks those
+   * that are stale with the server, keeping each stored copy until its refresh
+   * arrives. Setting the state that the download already has does nothing. A
+   * download stops when the runtime closes.
    *
    * See `mln_runtime_set_offline_region_download_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -6471,16 +5837,16 @@ export class RuntimeHandleDiscarding {
   /**
    * Adds headers to the runtime's HTTP requests.
    *
-   * The transform replaces the one set before. In a browser or on OpenHarmony,
-   * serve the requests with `RuntimeHandle.setResourceProvider()` instead.
+   * The transform replaces the one set before. A redirect to another origin
+   * drops its headers. In a browser, serve the requests with
+   * `RuntimeHandle.setResourceProvider()` instead.
    *
    * See `mln_runtime_set_http_header_transform` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
    *
    * Errors:
    *
-   * - `Status.unsupported` when the library runs in a browser or on
-   *   OpenHarmony.
+   * - `Status.unsupported` when the library runs in a browser.
    */
   setHttpHeaderTransform(transform: HttpHeaderTransform): void {
     withRegistrations((registrations) => {
@@ -6588,12 +5954,13 @@ export class StyleExpressionHandle extends Owner {
   /**
    * Evaluates a style expression and writes its result as JSON.
    *
-   * A number in the result that isn't finite becomes null. A color is `["rgba",
-   * r, g, b, a]`, with red, green, and blue from 0 to 255 and alpha from 0 to
-   * 1, each exact only to single precision. Formatted text is a `["format", …]`
-   * expression, an image is `{"name": …, "available": …}`, padding is `[top,
-   * right, bottom, left]`, and a variable anchor offset is `[anchor, [x, y],
-   * …]`.
+   * A number in the result that isn't finite becomes null. An sRGB color is
+   * `["rgba", r, g, b, a]`, with red, green, and blue from 0 to 255 and alpha
+   * from 0 to 1, and a wide-gamut color is `["to-color", "color(display-p3
+   * …)"]`, each exact only to single precision. Formatted text is a `["format",
+   * …]` expression, an image is `{"name": …, "available": …}`, padding is
+   * `[top, right, bottom, left]`, and a variable anchor offset is `[anchor, [x,
+   * y], …]`.
    *
    * See `mln_style_expression_evaluate` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style__expression_8h.html).
@@ -6630,93 +5997,6 @@ export class StyleExpressionHandle extends Owner {
   }
 }
 defineDisposers(StyleExpressionHandle, "release", "release");
-
-/**
- * A Vulkan instance, device, and queue that the library creates and owns.
- *
- * See `mln_vulkan_device` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
- */
-export class VulkanDeviceHandle extends Owner {
-  /**
-   * Created by the API, which passes a key that only it holds.
-   *
-   * @internal
-   */
-  constructor(key: AdoptKey, handle: bigint, registrations?: Registrations) {
-    super(key, handle, "VulkanDeviceHandle", { registrations });
-  }
-  /**
-   * Calls `release()`, for `await using`.
-   * Hosts without `Symbol.asyncDispose`, such as ArkTS, leave it undefined.
-   */
-  declare [Symbol.asyncDispose]: () => Promise<void>;
-  /**
-   * Calls `release()`, for `using`.
-   * Hosts without `Symbol.dispose`, such as ArkTS, leave it undefined.
-   */
-  declare [Symbol.dispose]: () => void;
-
-  /**
-   * Creates a Vulkan instance, device, and graphics queue for render sessions.
-   *
-   * Attach sessions with the context from `VulkanDeviceHandle.getContext()`, in
-   * place of a device of your own. Without `device_uuid` or `device_luid`, it
-   * prefers a discrete GPU. The device enables the external memory and
-   * semaphore extensions that the GPU offers.
-   *
-   * See `mln_vulkan_device_create` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
-   *
-   * Errors:
-   *
-   * - `Status.unsupported` when `supportedRenderBackendMask()` lacks
-   *   `RenderBackendFlag.vulkan`, or when `presentation` is true and the Vulkan
-   *   loader or the GPU can't present.
-   * - `Status.notFound` when no GPU matches `device_uuid` and `device_luid`.
-   * - `Status.nativeError` when there is no Vulkan loader, no GPU has a
-   *   graphics queue, or Vulkan can't create the instance or the device.
-   */
-  static create(options?: VulkanDeviceOptions): VulkanDeviceHandle {
-    const handle = native.mln_vulkan_device_create(options);
-    return adopt(
-      handle,
-      () => new VulkanDeviceHandle(ADOPT, handle),
-      (disposed) => native.mln_vulkan_device_release(disposed, undefined),
-    );
-  }
-
-  /**
-   * Gets the context to attach render sessions to the device with.
-   *
-   * Pass it as the context of `MapHandle.attachVulkanSurface()` or
-   * `MapHandle.attachVulkanBorrowedTexture()`. The sessions on the device share
-   * its graphics queue. To submit to the queue yourself, set
-   * `RenderSessionAttachOptions.queueLock` on each session.
-   *
-   * See `mln_vulkan_device_get_context` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
-   */
-  getContext(): VulkanDeviceContextResult {
-    return native.mln_vulkan_device_get_context(this.id);
-  }
-
-  /**
-   * Releases a Vulkan device.
-   *
-   * Render sessions that attached with the device's context keep using it until
-   * they detach or their release finishes.
-   *
-   * See `mln_vulkan_device_release` in the
-   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
-   */
-  release(): void {
-    closeSync(this, (handle, token) =>
-      native.mln_vulkan_device_release(handle, token),
-    );
-  }
-}
-defineDisposers(VulkanDeviceHandle, "release", "release");
 
 /**
  * A `AndroidHardwareBufferFrame` whose native objects stay valid only while the
@@ -6760,6 +6040,71 @@ export class ScopedAndroidHardwareBufferFrame {
 
   get buffer(): AndroidHardwareBufferFrame["buffer"] {
     return this.#scope.active(this.#value).buffer;
+  }
+}
+
+/**
+ * A `D3d12TextureFrame` whose native objects stay valid only while the
+ * callback of {@link AcquiredFrameHandle.withD3d12Texture} runs. Its other members stay
+ * readable after the callback returns.
+ */
+export class ScopedD3d12TextureFrame {
+  readonly #value: D3d12TextureFrame;
+  readonly #scope: ViewScope;
+
+  /**
+   * Created by the API, which passes a key that only it holds.
+   *
+   * @internal
+   */
+  constructor(key: AdoptKey, scope: ViewScope, value: D3d12TextureFrame) {
+    checkKey(key);
+    this.#value = value;
+    this.#scope = scope;
+  }
+
+  get width(): D3d12TextureFrame["width"] {
+    return this.#value.width;
+  }
+
+  get height(): D3d12TextureFrame["height"] {
+    return this.#value.height;
+  }
+
+  get scaleFactor(): D3d12TextureFrame["scaleFactor"] {
+    return this.#value.scaleFactor;
+  }
+
+  get slot(): D3d12TextureFrame["slot"] {
+    return this.#value.slot;
+  }
+
+  get resource(): D3d12TextureFrame["resource"] {
+    return this.#scope.active(this.#value).resource;
+  }
+
+  get device(): D3d12TextureFrame["device"] {
+    return this.#scope.active(this.#value).device;
+  }
+
+  get format(): D3d12TextureFrame["format"] {
+    return this.#value.format;
+  }
+
+  get state(): D3d12TextureFrame["state"] {
+    return this.#value.state;
+  }
+
+  get depthResource(): D3d12TextureFrame["depthResource"] {
+    return this.#scope.active(this.#value).depthResource;
+  }
+
+  get depthFormat(): D3d12TextureFrame["depthFormat"] {
+    return this.#value.depthFormat;
+  }
+
+  get depthState(): D3d12TextureFrame["depthState"] {
+    return this.#value.depthState;
   }
 }
 
@@ -6978,6 +6323,83 @@ export class ScopedMetalTextureFrame {
   get pixelFormat(): MetalTextureFrame["pixelFormat"] {
     return this.#value.pixelFormat;
   }
+
+  get depthTexture(): MetalTextureFrame["depthTexture"] {
+    return this.#scope.active(this.#value).depthTexture;
+  }
+
+  get depthPixelFormat(): MetalTextureFrame["depthPixelFormat"] {
+    return this.#value.depthPixelFormat;
+  }
+}
+
+/**
+ * A `OpaqueFdFrame` whose native objects stay valid only while the
+ * callback of {@link AcquiredFrameHandle.withOpaqueFd} runs. Its other members stay
+ * readable after the callback returns.
+ */
+export class ScopedOpaqueFdFrame {
+  readonly #value: OpaqueFdFrame;
+  readonly #scope: ViewScope;
+
+  /**
+   * Created by the API, which passes a key that only it holds.
+   *
+   * @internal
+   */
+  constructor(key: AdoptKey, scope: ViewScope, value: OpaqueFdFrame) {
+    checkKey(key);
+    this.#value = value;
+    this.#scope = scope;
+  }
+
+  get width(): OpaqueFdFrame["width"] {
+    return this.#value.width;
+  }
+
+  get height(): OpaqueFdFrame["height"] {
+    return this.#value.height;
+  }
+
+  get scaleFactor(): OpaqueFdFrame["scaleFactor"] {
+    return this.#value.scaleFactor;
+  }
+
+  get slot(): OpaqueFdFrame["slot"] {
+    return this.#value.slot;
+  }
+
+  get fd(): OpaqueFdFrame["fd"] {
+    return this.#scope.active(this.#value).fd;
+  }
+
+  get allocationSize(): OpaqueFdFrame["allocationSize"] {
+    return this.#value.allocationSize;
+  }
+
+  get dedicated(): OpaqueFdFrame["dedicated"] {
+    return this.#value.dedicated;
+  }
+
+  get format(): OpaqueFdFrame["format"] {
+    return this.#value.format;
+  }
+
+  get depthFd(): OpaqueFdFrame["depthFd"] {
+    return this.#scope.active(this.#value).depthFd;
+  }
+
+  get depthAllocationSize(): OpaqueFdFrame["depthAllocationSize"] {
+    return this.#value.depthAllocationSize;
+  }
+
+  get depthDedicated(): OpaqueFdFrame["depthDedicated"] {
+    return this.#value.depthDedicated;
+  }
+
+  get depthFormat(): OpaqueFdFrame["depthFormat"] {
+    return this.#value.depthFormat;
+  }
 }
 
 /**
@@ -7022,6 +6444,14 @@ export class ScopedOpenGlTextureFrame {
 
   get target(): OpenGlTextureFrame["target"] {
     return this.#value.target;
+  }
+
+  get depthTexture(): OpenGlTextureFrame["depthTexture"] {
+    return this.#scope.active(this.#value).depthTexture;
+  }
+
+  get depthInternalFormat(): OpenGlTextureFrame["depthInternalFormat"] {
+    return this.#value.depthInternalFormat;
   }
 }
 
@@ -7080,6 +6510,71 @@ export class ScopedVulkanTextureFrame {
   get layout(): VulkanTextureFrame["layout"] {
     return this.#value.layout;
   }
+
+  get depthImage(): VulkanTextureFrame["depthImage"] {
+    return this.#scope.active(this.#value).depthImage;
+  }
+
+  get depthImageView(): VulkanTextureFrame["depthImageView"] {
+    return this.#scope.active(this.#value).depthImageView;
+  }
+
+  get depthFormat(): VulkanTextureFrame["depthFormat"] {
+    return this.#value.depthFormat;
+  }
+
+  get depthLayout(): VulkanTextureFrame["depthLayout"] {
+    return this.#value.depthLayout;
+  }
+}
+
+/**
+ * A `WebGlTextureFrame` whose native objects stay valid only while the
+ * callback of {@link AcquiredFrameHandle.withWebGlTexture} runs. Its other members stay
+ * readable after the callback returns.
+ */
+export class ScopedWebGlTextureFrame {
+  readonly #value: WebGlTextureFrame;
+  readonly #scope: ViewScope;
+
+  /**
+   * Created by the API, which passes a key that only it holds.
+   *
+   * @internal
+   */
+  constructor(key: AdoptKey, scope: ViewScope, value: WebGlTextureFrame) {
+    checkKey(key);
+    this.#value = value;
+    this.#scope = scope;
+  }
+
+  get width(): WebGlTextureFrame["width"] {
+    return this.#value.width;
+  }
+
+  get height(): WebGlTextureFrame["height"] {
+    return this.#value.height;
+  }
+
+  get scaleFactor(): WebGlTextureFrame["scaleFactor"] {
+    return this.#value.scaleFactor;
+  }
+
+  get slot(): WebGlTextureFrame["slot"] {
+    return this.#value.slot;
+  }
+
+  get texture(): WebGlTextureFrame["texture"] {
+    return this.#scope.active(this.#value).texture;
+  }
+
+  get target(): WebGlTextureFrame["target"] {
+    return this.#value.target;
+  }
+
+  get depthTexture(): WebGlTextureFrame["depthTexture"] {
+    return this.#scope.active(this.#value).depthTexture;
+  }
 }
 
 /**
@@ -7122,16 +6617,20 @@ export class ScopedWebGpuTextureFrame {
     return this.#scope.active(this.#value).texture;
   }
 
-  get textureView(): WebGpuTextureFrame["textureView"] {
-    return this.#scope.active(this.#value).textureView;
-  }
-
   get device(): WebGpuTextureFrame["device"] {
     return this.#scope.active(this.#value).device;
   }
 
   get format(): WebGpuTextureFrame["format"] {
-    return this.#value.format;
+    return this.#scope.active(this.#value).format;
+  }
+
+  get depthTexture(): WebGpuTextureFrame["depthTexture"] {
+    return this.#scope.active(this.#value).depthTexture;
+  }
+
+  get depthFormat(): WebGpuTextureFrame["depthFormat"] {
+    return this.#scope.active(this.#value).depthFormat;
   }
 }
 

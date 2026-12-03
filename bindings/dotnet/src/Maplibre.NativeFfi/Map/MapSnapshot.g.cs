@@ -15,14 +15,19 @@ namespace Maplibre.NativeFfi;
 /// <param name="FullyLoaded">
 /// Whether the style and every resource that the view needs have loaded.
 /// </param>
+/// <param name="GestureInProgress">
+/// Whether a gesture recognizer's gesture, or the glide and snap after it,
+/// moves the camera.
+/// </param>
 /// <param name="LatestRenderUpdateGeneration">
 /// Counts the render updates that the map has made for its render session.
 /// </param>
+/// <param name="GlobeRendering">
+/// Whether the map draws as a globe, alone or blending into Mercator.
+/// </param>
 public readonly partial record struct MapSnapshot(
-    MapDebugFlag DebugFlags,
     ulong Generation,
     bool FullyLoaded,
-    bool RenderingStatsViewEnabled,
     bool GestureInProgress,
     bool TransitionInProgress,
     RuntimeEventFlag EventMask,
@@ -30,5 +35,6 @@ public readonly partial record struct MapSnapshot(
     MapTileSettings Tile,
     CameraBounds Bounds,
     FreeCamera FreeCamera,
-    MapView View
+    MapView View,
+    bool GlobeRendering
 );

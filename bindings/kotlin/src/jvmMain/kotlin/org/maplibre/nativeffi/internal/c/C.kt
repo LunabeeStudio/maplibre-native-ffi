@@ -16,6 +16,8 @@ internal actual object C {
       JAVA_LONG,
       JAVA_LONG,
     )
+  private val mln_acquired_frame_get_d3d12_texture =
+    Ffm.downcall("mln_acquired_frame_get_d3d12_texture", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_dma_buf =
     Ffm.downcall("mln_acquired_frame_get_dma_buf", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_dxgi_shared_texture =
@@ -30,6 +32,8 @@ internal actual object C {
     Ffm.downcall("mln_acquired_frame_get_io_surface", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_metal_texture =
     Ffm.downcall("mln_acquired_frame_get_metal_texture", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_acquired_frame_get_opaque_fd =
+    Ffm.downcall("mln_acquired_frame_get_opaque_fd", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_open_gl_texture =
     Ffm.downcall(
       "mln_acquired_frame_get_open_gl_texture",
@@ -44,6 +48,8 @@ internal actual object C {
     Ffm.downcall("mln_acquired_frame_get_result", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_vulkan_texture =
     Ffm.downcall("mln_acquired_frame_get_vulkan_texture", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_acquired_frame_get_web_gl_texture =
+    Ffm.downcall("mln_acquired_frame_get_web_gl_texture", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_get_web_gpu_texture =
     Ffm.downcall(
       "mln_acquired_frame_get_web_gpu_texture",
@@ -58,12 +64,8 @@ internal actual object C {
     Ffm.downcall("mln_acquired_frame_view_begin", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_acquired_frame_view_end =
     Ffm.downcall("mln_acquired_frame_view_end", null, JAVA_LONG)
-  private val mln_android_frame_pacer_create =
-    Ffm.downcall("mln_android_frame_pacer_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_android_init =
     Ffm.downcall("mln_android_init", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_apple_frame_pacer_create =
-    Ffm.downcall("mln_apple_frame_pacer_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_c_version = Ffm.downcall("mln_c_version", JAVA_INT)
   private val mln_camera_for_tile =
     Ffm.downcall(
@@ -80,7 +82,57 @@ internal actual object C {
     Ffm.downcall("mln_delivery_queue_dispatch", JAVA_INT, JAVA_LONG, JAVA_LONG)
   private val mln_delivery_queue_release =
     Ffm.downcall("mln_delivery_queue_release", null, JAVA_LONG)
-  private val mln_frame_pacer_release = Ffm.downcall("mln_frame_pacer_release", null, JAVA_LONG)
+  private val mln_gesture_recognizer_create =
+    Ffm.downcall(
+      "mln_gesture_recognizer_create",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_gesture_recognizer_handle =
+    Ffm.downcall(
+      "mln_gesture_recognizer_handle",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_DOUBLE,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_gesture_recognizer_release =
+    Ffm.downcall("mln_gesture_recognizer_release", null, JAVA_LONG)
+  private val mln_gesture_recognizer_set_options =
+    Ffm.downcall("mln_gesture_recognizer_set_options", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gesture_recognizer_tick =
+    Ffm.downcall(
+      "mln_gesture_recognizer_tick",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_DOUBLE,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_gpu_device_create =
+    Ffm.downcall("mln_gpu_device_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_get_capabilities =
+    Ffm.downcall("mln_gpu_device_get_capabilities", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_get_d3d12_context =
+    Ffm.downcall("mln_gpu_device_get_d3d12_context", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_get_vulkan_context =
+    Ffm.downcall("mln_gpu_device_get_vulkan_context", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_release = Ffm.downcall("mln_gpu_device_release", null, JAVA_LONG)
+  private val mln_gpu_device_wrap_d3d12 =
+    Ffm.downcall("mln_gpu_device_wrap_d3d12", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_wrap_metal =
+    Ffm.downcall("mln_gpu_device_wrap_metal", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_wrap_open_gl =
+    Ffm.downcall("mln_gpu_device_wrap_open_gl", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_wrap_vulkan =
+    Ffm.downcall("mln_gpu_device_wrap_vulkan", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_gpu_device_wrap_web_gpu =
+    Ffm.downcall("mln_gpu_device_wrap_web_gpu", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_http_header_transform_response_set_header =
     Ffm.downcall(
       "mln_http_header_transform_response_set_header",
@@ -117,6 +169,17 @@ internal actual object C {
       "mln_map_add_custom_geometry_source",
       JAVA_INT,
       JAVA_LONG,
+      mln_buffer_view,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_map_add_custom_layer =
+    Ffm.downcall(
+      "mln_map_add_custom_layer",
+      JAVA_INT,
+      JAVA_LONG,
+      mln_buffer_view,
       mln_buffer_view,
       JAVA_LONG,
       JAVA_LONG,
@@ -177,180 +240,9 @@ internal actual object C {
     )
   private val mln_map_apply_camera_delta =
     Ffm.downcall("mln_map_apply_camera_delta", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_map_attach_android_hardware_buffer_ring =
+  private val mln_map_attach =
     Ffm.downcall(
-      "mln_map_attach_android_hardware_buffer_ring",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_android_surface =
-    Ffm.downcall(
-      "mln_map_attach_android_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_dma_buf_ring =
-    Ffm.downcall(
-      "mln_map_attach_dma_buf_ring",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_dxgi_shared_texture_ring =
-    Ffm.downcall(
-      "mln_map_attach_dxgi_shared_texture_ring",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_io_surface_ring =
-    Ffm.downcall(
-      "mln_map_attach_io_surface_ring",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_metal_borrowed_texture =
-    Ffm.downcall(
-      "mln_map_attach_metal_borrowed_texture",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_metal_surface =
-    Ffm.downcall(
-      "mln_map_attach_metal_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_offscreen =
-    Ffm.downcall(
-      "mln_map_attach_offscreen",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_open_gl_borrowed_texture =
-    Ffm.downcall(
-      "mln_map_attach_open_gl_borrowed_texture",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_open_gl_surface =
-    Ffm.downcall(
-      "mln_map_attach_open_gl_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_vulkan_borrowed_texture =
-    Ffm.downcall(
-      "mln_map_attach_vulkan_borrowed_texture",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_vulkan_surface =
-    Ffm.downcall(
-      "mln_map_attach_vulkan_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_wayland_surface =
-    Ffm.downcall(
-      "mln_map_attach_wayland_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_web_gpu_borrowed_texture =
-    Ffm.downcall(
-      "mln_map_attach_web_gpu_borrowed_texture",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_web_gpu_surface =
-    Ffm.downcall(
-      "mln_map_attach_web_gpu_surface",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_attach_win32_window =
-    Ffm.downcall(
-      "mln_map_attach_win32_window",
+      "mln_map_attach",
       JAVA_INT,
       JAVA_LONG,
       JAVA_LONG,
@@ -496,9 +388,9 @@ internal actual object C {
       JAVA_LONG,
       JAVA_LONG,
     )
-  private val mln_map_get_style_light_property =
+  private val mln_map_get_style_root_property =
     Ffm.downcall(
-      "mln_map_get_style_light_property",
+      "mln_map_get_style_root_property",
       JAVA_INT,
       JAVA_LONG,
       mln_buffer_view,
@@ -582,9 +474,27 @@ internal actual object C {
       JAVA_LONG,
     )
   private val mln_map_projection_create =
-    Ffm.downcall("mln_map_projection_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+    Ffm.downcall("mln_map_projection_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_map_projection_get_camera =
     Ffm.downcall("mln_map_projection_get_camera", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_map_projection_get_terrain_elevation =
+    Ffm.downcall(
+      "mln_map_projection_get_terrain_elevation",
+      JAVA_INT,
+      JAVA_LONG,
+      mln_lat_lng,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_map_projection_is_location_occluded =
+    Ffm.downcall(
+      "mln_map_projection_is_location_occluded",
+      JAVA_INT,
+      JAVA_LONG,
+      mln_lat_lng,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
   private val mln_map_projection_lat_lng_for_pixel =
     Ffm.downcall(
       "mln_map_projection_lat_lng_for_pixel",
@@ -698,18 +608,9 @@ internal actual object C {
   private val mln_map_request_still_image =
     Ffm.downcall("mln_map_request_still_image", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_map_resize =
-    Ffm.downcall("mln_map_resize", JAVA_INT, JAVA_LONG, mln_logical_size, JAVA_LONG, JAVA_LONG)
+    Ffm.downcall("mln_map_resize", JAVA_INT, JAVA_LONG, mln_logical_extent, JAVA_LONG, JAVA_LONG)
   private val mln_map_set_bounds =
     Ffm.downcall("mln_map_set_bounds", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_map_set_center_clamped_to_ground =
-    Ffm.downcall(
-      "mln_map_set_center_clamped_to_ground",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_BOOLEAN,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
   private val mln_map_set_custom_geometry_source_tile_data =
     Ffm.downcall(
       "mln_map_set_custom_geometry_source_tile_data",
@@ -755,8 +656,6 @@ internal actual object C {
       JAVA_LONG,
       JAVA_LONG,
     )
-  private val mln_map_set_debug_flags =
-    Ffm.downcall("mln_map_set_debug_flags", JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG, JAVA_LONG)
   private val mln_map_set_event_mask =
     Ffm.downcall("mln_map_set_event_mask", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_map_set_feature_state =
@@ -858,15 +757,6 @@ internal actual object C {
       JAVA_LONG,
       JAVA_LONG,
     )
-  private val mln_map_set_rendering_stats_view_enabled =
-    Ffm.downcall(
-      "mln_map_set_rendering_stats_view_enabled",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_BOOLEAN,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
   private val mln_map_set_style_image =
     Ffm.downcall(
       "mln_map_set_style_image",
@@ -898,18 +788,9 @@ internal actual object C {
       JAVA_LONG,
       JAVA_LONG,
     )
-  private val mln_map_set_style_light_json =
+  private val mln_map_set_style_root_property =
     Ffm.downcall(
-      "mln_map_set_style_light_json",
-      JAVA_INT,
-      JAVA_LONG,
-      mln_buffer_view,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_map_set_style_light_property =
-    Ffm.downcall(
-      "mln_map_set_style_light_property",
+      "mln_map_set_style_root_property",
       JAVA_INT,
       JAVA_LONG,
       mln_buffer_view,
@@ -962,14 +843,8 @@ internal actual object C {
     Ffm.downcall("mln_network_get_status", JAVA_INT, JAVA_LONG, JAVA_LONG)
   private val mln_network_set_status =
     Ffm.downcall("mln_network_set_status", JAVA_INT, JAVA_INT, JAVA_LONG)
-  private val mln_offscreen_device_create =
-    Ffm.downcall("mln_offscreen_device_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_offscreen_device_release =
-    Ffm.downcall("mln_offscreen_device_release", null, JAVA_LONG)
   private val mln_open_gl_supported_context_provider_mask =
     Ffm.downcall("mln_open_gl_supported_context_provider_mask", JAVA_INT)
-  private val mln_plugin_get_register_function_v1 =
-    Ffm.downcall("mln_plugin_get_register_function_v1", JAVA_LONG)
   private val mln_projected_meters_for_lat_lng =
     Ffm.downcall("mln_projected_meters_for_lat_lng", JAVA_INT, mln_lat_lng, JAVA_LONG, JAVA_LONG)
   private val mln_render_frame_batch_release =
@@ -1078,107 +953,17 @@ internal actual object C {
       "mln_render_session_resize",
       JAVA_INT,
       JAVA_LONG,
-      mln_logical_size,
+      mln_logical_extent,
       JAVA_LONG,
       JAVA_LONG,
     )
   private val mln_render_session_service_driver_work =
     Ffm.downcall("mln_render_session_service_driver_work", JAVA_INT, JAVA_LONG, JAVA_LONG)
-  private val mln_render_session_set_android_surface_target =
+  private val mln_render_session_set_frame_pacing =
+    Ffm.downcall("mln_render_session_set_frame_pacing", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_render_session_set_target =
     Ffm.downcall(
-      "mln_render_session_set_android_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_frame_pacer =
-    Ffm.downcall("mln_render_session_set_frame_pacer", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_render_session_set_metal_borrowed_texture_target =
-    Ffm.downcall(
-      "mln_render_session_set_metal_borrowed_texture_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_metal_surface_target =
-    Ffm.downcall(
-      "mln_render_session_set_metal_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_open_gl_borrowed_texture_target =
-    Ffm.downcall(
-      "mln_render_session_set_open_gl_borrowed_texture_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_open_gl_surface_target =
-    Ffm.downcall(
-      "mln_render_session_set_open_gl_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_vulkan_borrowed_texture_target =
-    Ffm.downcall(
-      "mln_render_session_set_vulkan_borrowed_texture_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_vulkan_surface_target =
-    Ffm.downcall(
-      "mln_render_session_set_vulkan_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_wayland_surface_target =
-    Ffm.downcall(
-      "mln_render_session_set_wayland_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_web_gpu_borrowed_texture_target =
-    Ffm.downcall(
-      "mln_render_session_set_web_gpu_borrowed_texture_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_web_gpu_surface_target =
-    Ffm.downcall(
-      "mln_render_session_set_web_gpu_surface_target",
-      JAVA_INT,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-      JAVA_LONG,
-    )
-  private val mln_render_session_set_win32_window_target =
-    Ffm.downcall(
-      "mln_render_session_set_win32_window_target",
+      "mln_render_session_set_target",
       JAVA_INT,
       JAVA_LONG,
       JAVA_LONG,
@@ -1265,6 +1050,15 @@ internal actual object C {
   private val mln_runtime_get_offline_region =
     Ffm.downcall(
       "mln_runtime_get_offline_region",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
+  private val mln_runtime_get_offline_region_expiry =
+    Ffm.downcall(
+      "mln_runtime_get_offline_region_expiry",
       JAVA_INT,
       JAVA_LONG,
       JAVA_LONG,
@@ -1413,11 +1207,9 @@ internal actual object C {
     Ffm.downcall("mln_style_expression_release", null, JAVA_LONG)
   private val mln_supported_render_backend_mask =
     Ffm.downcall("mln_supported_render_backend_mask", JAVA_INT)
-  private val mln_vulkan_device_create =
-    Ffm.downcall("mln_vulkan_device_create", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_vulkan_device_get_context =
-    Ffm.downcall("mln_vulkan_device_get_context", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
-  private val mln_vulkan_device_release = Ffm.downcall("mln_vulkan_device_release", null, JAVA_LONG)
+  private val mln_web_alloc = Ffm.downcall("mln_web_alloc", JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_web_free = Ffm.downcall("mln_web_free", null, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_web_object_release = Ffm.downcall("mln_web_object_release", null, JAVA_INT)
 
   actual fun mln_acquired_frame_discard(frame: Long, outDiagnostic: Long): Int =
     mln_acquired_frame_discard.invokeExact(frame, outDiagnostic) as Int
@@ -1429,6 +1221,12 @@ internal actual object C {
   ): Int =
     mln_acquired_frame_get_android_hardware_buffer.invokeExact(frame, outFrame, outDiagnostic)
       as Int
+
+  actual fun mln_acquired_frame_get_d3d12_texture(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int = mln_acquired_frame_get_d3d12_texture.invokeExact(frame, outFrame, outDiagnostic) as Int
 
   actual fun mln_acquired_frame_get_dma_buf(frame: Long, outFrame: Long, outDiagnostic: Long): Int =
     mln_acquired_frame_get_dma_buf.invokeExact(frame, outFrame, outDiagnostic) as Int
@@ -1452,6 +1250,12 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int = mln_acquired_frame_get_metal_texture.invokeExact(frame, outFrame, outDiagnostic) as Int
 
+  actual fun mln_acquired_frame_get_opaque_fd(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int = mln_acquired_frame_get_opaque_fd.invokeExact(frame, outFrame, outDiagnostic) as Int
+
   actual fun mln_acquired_frame_get_open_gl_texture(
     frame: Long,
     outFrame: Long,
@@ -1473,6 +1277,12 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int = mln_acquired_frame_get_vulkan_texture.invokeExact(frame, outFrame, outDiagnostic) as Int
 
+  actual fun mln_acquired_frame_get_web_gl_texture(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int = mln_acquired_frame_get_web_gl_texture.invokeExact(frame, outFrame, outDiagnostic) as Int
+
   actual fun mln_acquired_frame_get_web_gpu_texture(
     frame: Long,
     outFrame: Long,
@@ -1492,17 +1302,8 @@ internal actual object C {
     mln_acquired_frame_view_end.invoke(scope)
   }
 
-  actual fun mln_android_frame_pacer_create(
-    options: Long,
-    outPacer: Long,
-    outDiagnostic: Long,
-  ): Int = mln_android_frame_pacer_create.invokeExact(options, outPacer, outDiagnostic) as Int
-
   actual fun mln_android_init(jniEnv: Long, context: Long, outDiagnostic: Long): Int =
     mln_android_init.invokeExact(jniEnv, context, outDiagnostic) as Int
-
-  actual fun mln_apple_frame_pacer_create(options: Long, outPacer: Long, outDiagnostic: Long): Int =
-    mln_apple_frame_pacer_create.invokeExact(options, outPacer, outDiagnostic) as Int
 
   actual fun mln_c_version(): Int = mln_c_version.invokeExact() as Int
 
@@ -1529,9 +1330,91 @@ internal actual object C {
     mln_delivery_queue_release.invoke(queue)
   }
 
-  actual fun mln_frame_pacer_release(pacer: Long) {
-    mln_frame_pacer_release.invoke(pacer)
+  actual fun mln_gesture_recognizer_create(
+    map: Long,
+    options: Long,
+    outRecognizer: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_gesture_recognizer_create.invokeExact(map, options, outRecognizer, outDiagnostic) as Int
+
+  actual fun mln_gesture_recognizer_handle(
+    recognizer: Long,
+    input: Long,
+    timeMs: Double,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_gesture_recognizer_handle.invokeExact(recognizer, input, timeMs, outResult, outDiagnostic)
+      as Int
+
+  actual fun mln_gesture_recognizer_release(recognizer: Long) {
+    mln_gesture_recognizer_release.invoke(recognizer)
   }
+
+  actual fun mln_gesture_recognizer_set_options(
+    recognizer: Long,
+    options: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gesture_recognizer_set_options.invokeExact(recognizer, options, outDiagnostic) as Int
+
+  actual fun mln_gesture_recognizer_tick(
+    recognizer: Long,
+    timeMs: Double,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_gesture_recognizer_tick.invokeExact(recognizer, timeMs, outResult, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
+    mln_gpu_device_create.invokeExact(options, outDevice, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_get_capabilities(
+    device: Long,
+    outCapabilities: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_gpu_device_get_capabilities.invokeExact(device, outCapabilities, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_get_d3d12_context(
+    device: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gpu_device_get_d3d12_context.invokeExact(device, outResult, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_get_vulkan_context(
+    device: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gpu_device_get_vulkan_context.invokeExact(device, outResult, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_release(device: Long) {
+    mln_gpu_device_release.invoke(device)
+  }
+
+  actual fun mln_gpu_device_wrap_d3d12(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gpu_device_wrap_d3d12.invokeExact(descriptor, outDevice, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_wrap_metal(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gpu_device_wrap_metal.invokeExact(descriptor, outDevice, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_wrap_open_gl(context: Long, outDevice: Long, outDiagnostic: Long): Int =
+    mln_gpu_device_wrap_open_gl.invokeExact(context, outDevice, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_wrap_vulkan(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int = mln_gpu_device_wrap_vulkan.invokeExact(descriptor, outDevice, outDiagnostic) as Int
+
+  actual fun mln_gpu_device_wrap_web_gpu(context: Long, outDevice: Long, outDiagnostic: Long): Int =
+    mln_gpu_device_wrap_web_gpu.invokeExact(context, outDevice, outDiagnostic) as Int
 
   actual fun mln_http_header_transform_response_set_header(
     response: Long,
@@ -1590,6 +1473,23 @@ internal actual object C {
       map,
       Ffm.value(sourceId, mln_buffer_view),
       options,
+      completion,
+      outDiagnostic,
+    ) as Int
+
+  actual fun mln_map_add_custom_layer(
+    map: Long,
+    layerId: Long,
+    beforeLayerId: Long,
+    host: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_map_add_custom_layer.invokeExact(
+      map,
+      Ffm.value(layerId, mln_buffer_view),
+      Ffm.value(beforeLayerId, mln_buffer_view),
+      host,
       completion,
       outDiagnostic,
     ) as Int
@@ -1682,291 +1582,17 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int = mln_map_apply_camera_delta.invokeExact(map, delta, completion, outDiagnostic) as Int
 
-  actual fun mln_map_attach_android_hardware_buffer_ring(
+  actual fun mln_map_attach(
     map: Long,
-    descriptor: Long,
+    target: Long,
     device: Long,
     options: Long,
     outSession: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    mln_map_attach_android_hardware_buffer_ring.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_android_surface(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_android_surface.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_dma_buf_ring(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_dma_buf_ring.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_dxgi_shared_texture_ring(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_dxgi_shared_texture_ring.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_io_surface_ring(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_io_surface_ring.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_metal_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_metal_borrowed_texture.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_metal_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_metal_surface.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_offscreen(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    device: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_offscreen.invokeExact(
-      map,
-      descriptor,
-      options,
-      device,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_open_gl_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_open_gl_borrowed_texture.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_open_gl_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_open_gl_surface.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_vulkan_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_vulkan_borrowed_texture.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_vulkan_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_vulkan_surface.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_wayland_surface(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_wayland_surface.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_web_gpu_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_web_gpu_borrowed_texture.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_web_gpu_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_web_gpu_surface.invokeExact(
-      map,
-      descriptor,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_attach_win32_window(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_attach_win32_window.invokeExact(
-      map,
-      descriptor,
-      device,
-      options,
-      outSession,
-      completion,
-      outDiagnostic,
-    ) as Int
+    mln_map_attach.invokeExact(map, target, device, options, outSession, completion, outDiagnostic)
+      as Int
 
   actual fun mln_map_begin_command_group(map: Long, completion: Long, outDiagnostic: Long): Int =
     mln_map_begin_command_group.invokeExact(map, completion, outDiagnostic) as Int
@@ -2179,13 +1805,13 @@ internal actual object C {
       outDiagnostic,
     ) as Int
 
-  actual fun mln_map_get_style_light_property(
+  actual fun mln_map_get_style_root_property(
     map: Long,
     propertyName: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    mln_map_get_style_light_property.invokeExact(
+    mln_map_get_style_root_property.invokeExact(
       map,
       Ffm.value(propertyName, mln_buffer_view),
       completion,
@@ -2303,14 +1929,44 @@ internal actual object C {
       outDiagnostic,
     ) as Int
 
-  actual fun mln_map_projection_create(view: Long, outProjection: Long, outDiagnostic: Long): Int =
-    mln_map_projection_create.invokeExact(view, outProjection, outDiagnostic) as Int
+  actual fun mln_map_projection_create(
+    map: Long,
+    view: Long,
+    outProjection: Long,
+    outDiagnostic: Long,
+  ): Int = mln_map_projection_create.invokeExact(map, view, outProjection, outDiagnostic) as Int
 
   actual fun mln_map_projection_get_camera(
     projection: Long,
     outResult: Long,
     outDiagnostic: Long,
   ): Int = mln_map_projection_get_camera.invokeExact(projection, outResult, outDiagnostic) as Int
+
+  actual fun mln_map_projection_get_terrain_elevation(
+    projection: Long,
+    coordinate: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_map_projection_get_terrain_elevation.invokeExact(
+      projection,
+      Ffm.value(coordinate, mln_lat_lng),
+      outResult,
+      outDiagnostic,
+    ) as Int
+
+  actual fun mln_map_projection_is_location_occluded(
+    projection: Long,
+    coordinate: Long,
+    outOccluded: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_map_projection_is_location_occluded.invokeExact(
+      projection,
+      Ffm.value(coordinate, mln_lat_lng),
+      outOccluded,
+      outDiagnostic,
+    ) as Int
 
   actual fun mln_map_projection_lat_lng_for_pixel(
     projection: Long,
@@ -2474,15 +2130,10 @@ internal actual object C {
   actual fun mln_map_request_still_image(map: Long, completion: Long, outDiagnostic: Long): Int =
     mln_map_request_still_image.invokeExact(map, completion, outDiagnostic) as Int
 
-  actual fun mln_map_resize(
-    map: Long,
-    logicalSize: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
+  actual fun mln_map_resize(map: Long, extent: Long, completion: Long, outDiagnostic: Long): Int =
     mln_map_resize.invokeExact(
       map,
-      Ffm.value(logicalSize, mln_logical_size),
+      Ffm.value(extent, mln_logical_extent),
       completion,
       outDiagnostic,
     ) as Int
@@ -2493,14 +2144,6 @@ internal actual object C {
     completion: Long,
     outDiagnostic: Long,
   ): Int = mln_map_set_bounds.invokeExact(map, options, completion, outDiagnostic) as Int
-
-  actual fun mln_map_set_center_clamped_to_ground(
-    map: Long,
-    clamped: Boolean,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_set_center_clamped_to_ground.invokeExact(map, clamped, completion, outDiagnostic) as Int
 
   actual fun mln_map_set_custom_geometry_source_tile_data(
     map: Long,
@@ -2571,13 +2214,6 @@ internal actual object C {
       completion,
       outDiagnostic,
     ) as Int
-
-  actual fun mln_map_set_debug_flags(
-    map: Long,
-    flags: Int,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int = mln_map_set_debug_flags.invokeExact(map, flags, completion, outDiagnostic) as Int
 
   actual fun mln_map_set_event_mask(
     map: Long,
@@ -2723,15 +2359,6 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int = mln_map_set_projection_mode.invokeExact(map, options, completion, outDiagnostic) as Int
 
-  actual fun mln_map_set_rendering_stats_view_enabled(
-    map: Long,
-    enabled: Boolean,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_set_rendering_stats_view_enabled.invokeExact(map, enabled, completion, outDiagnostic)
-      as Int
-
   actual fun mln_map_set_style_image(
     map: Long,
     imageId: Long,
@@ -2779,27 +2406,14 @@ internal actual object C {
       outDiagnostic,
     ) as Int
 
-  actual fun mln_map_set_style_light_json(
-    map: Long,
-    lightJson: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_map_set_style_light_json.invokeExact(
-      map,
-      Ffm.value(lightJson, mln_buffer_view),
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_map_set_style_light_property(
+  actual fun mln_map_set_style_root_property(
     map: Long,
     propertyName: Long,
     value: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    mln_map_set_style_light_property.invokeExact(
+    mln_map_set_style_root_property.invokeExact(
       map,
       Ffm.value(propertyName, mln_buffer_view),
       Ffm.value(value, mln_buffer_view),
@@ -2870,18 +2484,8 @@ internal actual object C {
   actual fun mln_network_set_status(status: Int, outDiagnostic: Long): Int =
     mln_network_set_status.invokeExact(status, outDiagnostic) as Int
 
-  actual fun mln_offscreen_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
-    mln_offscreen_device_create.invokeExact(options, outDevice, outDiagnostic) as Int
-
-  actual fun mln_offscreen_device_release(device: Long) {
-    mln_offscreen_device_release.invoke(device)
-  }
-
   actual fun mln_open_gl_supported_context_provider_mask(): Int =
     mln_open_gl_supported_context_provider_mask.invokeExact() as Int
-
-  actual fun mln_plugin_get_register_function_v1(): Long =
-    mln_plugin_get_register_function_v1.invokeExact() as Long
 
   actual fun mln_projected_meters_for_lat_lng(
     coordinate: Long,
@@ -3074,13 +2678,13 @@ internal actual object C {
 
   actual fun mln_render_session_resize(
     session: Long,
-    logicalSize: Long,
+    extent: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
     mln_render_session_resize.invokeExact(
       session,
-      Ffm.value(logicalSize, mln_logical_size),
+      Ffm.value(extent, mln_logical_extent),
       completion,
       outDiagnostic,
     ) as Int
@@ -3088,154 +2692,19 @@ internal actual object C {
   actual fun mln_render_session_service_driver_work(session: Long, outDiagnostic: Long): Int =
     mln_render_session_service_driver_work.invokeExact(session, outDiagnostic) as Int
 
-  actual fun mln_render_session_set_android_surface_target(
+  actual fun mln_render_session_set_frame_pacing(
     session: Long,
-    replacement: Long,
+    options: Long,
+    outDiagnostic: Long,
+  ): Int = mln_render_session_set_frame_pacing.invokeExact(session, options, outDiagnostic) as Int
+
+  actual fun mln_render_session_set_target(
+    session: Long,
+    target: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    mln_render_session_set_android_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_frame_pacer(
-    session: Long,
-    pacer: Long,
-    outDiagnostic: Long,
-  ): Int = mln_render_session_set_frame_pacer.invokeExact(session, pacer, outDiagnostic) as Int
-
-  actual fun mln_render_session_set_metal_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_metal_borrowed_texture_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_metal_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_metal_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_open_gl_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_open_gl_borrowed_texture_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_open_gl_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_open_gl_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_vulkan_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_vulkan_borrowed_texture_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_vulkan_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_vulkan_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_wayland_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_wayland_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_web_gpu_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_web_gpu_borrowed_texture_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_web_gpu_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_web_gpu_surface_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
-
-  actual fun mln_render_session_set_win32_window_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    mln_render_session_set_win32_window_target.invokeExact(
-      session,
-      replacement,
-      completion,
-      outDiagnostic,
-    ) as Int
+    mln_render_session_set_target.invokeExact(session, target, completion, outDiagnostic) as Int
 
   actual fun mln_resource_request_complete(handle: Long, response: Long, outDiagnostic: Long): Int =
     mln_resource_request_complete.invokeExact(handle, response, outDiagnostic) as Int
@@ -3362,6 +2831,15 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int =
     mln_runtime_get_offline_region.invokeExact(runtime, regionId, completion, outDiagnostic) as Int
+
+  actual fun mln_runtime_get_offline_region_expiry(
+    runtime: Long,
+    regionId: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_runtime_get_offline_region_expiry.invokeExact(runtime, regionId, completion, outDiagnostic)
+      as Int
 
   actual fun mln_runtime_get_offline_region_status(
     runtime: Long,
@@ -3550,17 +3028,15 @@ internal actual object C {
   actual fun mln_supported_render_backend_mask(): Int =
     mln_supported_render_backend_mask.invokeExact() as Int
 
-  actual fun mln_vulkan_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
-    mln_vulkan_device_create.invokeExact(options, outDevice, outDiagnostic) as Int
+  actual fun mln_web_alloc(size: Long, align: Long): Long =
+    mln_web_alloc.invokeExact(size, align) as Long
 
-  actual fun mln_vulkan_device_get_context(
-    device: Long,
-    outResult: Long,
-    outDiagnostic: Long,
-  ): Int = mln_vulkan_device_get_context.invokeExact(device, outResult, outDiagnostic) as Int
+  actual fun mln_web_free(pointer: Long, size: Long, align: Long) {
+    mln_web_free.invoke(pointer, size, align)
+  }
 
-  actual fun mln_vulkan_device_release(device: Long) {
-    mln_vulkan_device_release.invoke(device)
+  actual fun mln_web_object_release(`object`: Int) {
+    mln_web_object_release.invoke(`object`)
   }
 }
 

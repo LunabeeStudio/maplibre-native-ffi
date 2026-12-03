@@ -56,7 +56,7 @@ public sealed class GeneratedValueTests
     public async Task SynchronousCallsFillCallerSizedOutputsInInputOrder()
     {
         await using var fixture = await NativeFixture.CreateAsync();
-        using var projection = MapProjectionHandle.Create(fixture.Map.GetSnapshot().View);
+        using var projection = fixture.Map.ProjectionCreate();
         LatLng[] coordinates = [new(0, 0), new(10, 20), new(-12, -30)];
         var points = projection.PixelsForLatLngs(coordinates);
         Assert.Equal(coordinates.Select(projection.PixelForLatLng), points);
@@ -74,13 +74,17 @@ public sealed class GeneratedValueTests
         """{"type":"geojson","data":{"type":"FeatureCollection","features":[]}}""";
 
     [Fact]
-    public async Task HostStringsUseViewsAndNativeLentStringsDecode()
+    public async Task HostTextWithAnEmbeddedNulIsRejectedAndNativeLentStringsDecode()
     {
         await using var fixture = await NativeFixture.WithEmptyStyleAsync();
 
-        // A source ID crosses as an explicit-length view, so an embedded NUL is part of the ID.
-        await fixture.Map.AddStyleSourceJsonAsync("before\0after", EmptyGeoJsonSource);
-        Assert.NotNull(await fixture.Map.GetStyleSourceAsync("before\0after"));
+        // A source ID crosses as an explicit-length view, and native code rejects the embedded
+        // NUL rather than reading the ID up to it.
+        var rejection = await Assert.ThrowsAsync<MaplibreException>(() =>
+            fixture.Map.AddStyleSourceJsonAsync("before\0after", EmptyGeoJsonSource)
+        );
+        Assert.Equal(Status.InvalidArgument, rejection.Status);
+        Assert.Contains("embedded NUL", rejection.Diagnostic);
         Assert.Null(await fixture.Map.GetStyleSourceAsync("before"));
 
         // The layer ID comes back as text that native lends for the completion.
@@ -150,6 +154,35 @@ public sealed class GeneratedValueTests
         );
         Assert.Equal(2u, line.data.line_string.point_count);
         Assert.Equal(9, line.data.line_string.points[1].x);
+    }
+
+    // A fixed array that a count field sizes copies only the elements the count covers, and a
+    // count past the array's end fails instead of reading beyond it.
+    [Fact]
+    public unsafe void ACountedInlineArrayCopiesOnlyItsCountedElements()
+    {
+        var result = new mln_gesture_result
+        {
+            size = (uint)sizeof(mln_gesture_result),
+            event_count = 2,
+        };
+        for (var i = 0; i < 4; i++)
+        {
+            result.events[i].type = mln_gesture_event_type.MLN_GESTURE_EVENT_TAP;
+            result.events[i].data.tap.id = (uint)i;
+        }
+        result.events[1].type = mln_gesture_event_type.MLN_GESTURE_EVENT_LONG_PRESS;
+
+        Assert.Equal(
+            [
+                new GestureEvent.Tap(new GestureTap(0, default)),
+                new GestureEvent.LongPress(new GestureTap(1, default)),
+            ],
+            GeneratedValues.CopyGestureResult(result).Events
+        );
+
+        result.event_count = 5;
+        Assert.Throws<InvalidOperationException>(() => GeneratedValues.CopyGestureResult(result));
     }
 
     [Fact]

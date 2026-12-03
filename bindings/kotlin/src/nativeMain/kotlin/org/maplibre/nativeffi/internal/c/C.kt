@@ -25,6 +25,17 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
+  actual fun mln_acquired_frame_get_d3d12_texture(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_acquired_frame_get_d3d12_texture(
+      frame.toULong(),
+      outFrame.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
   actual fun mln_acquired_frame_get_dma_buf(frame: Long, outFrame: Long, outDiagnostic: Long): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_acquired_frame_get_dma_buf(
       frame.toULong(),
@@ -60,6 +71,17 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_acquired_frame_get_metal_texture(
+      frame.toULong(),
+      outFrame.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_acquired_frame_get_opaque_fd(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_acquired_frame_get_opaque_fd(
       frame.toULong(),
       outFrame.toCPointer(),
       outDiagnostic.toCPointer(),
@@ -105,6 +127,17 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
+  actual fun mln_acquired_frame_get_web_gl_texture(
+    frame: Long,
+    outFrame: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_acquired_frame_get_web_gl_texture(
+      frame.toULong(),
+      outFrame.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
   actual fun mln_acquired_frame_get_web_gpu_texture(
     frame: Long,
     outFrame: Long,
@@ -140,28 +173,10 @@ internal actual object C {
     )
   }
 
-  actual fun mln_android_frame_pacer_create(
-    options: Long,
-    outPacer: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_android_frame_pacer_create(
-      options.toCPointer(),
-      outPacer.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
   actual fun mln_android_init(jniEnv: Long, context: Long, outDiagnostic: Long): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_android_init(
       jniEnv.toCPointer<CPointed>(),
       context.toCPointer<CPointed>(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_apple_frame_pacer_create(options: Long, outPacer: Long, outDiagnostic: Long): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_apple_frame_pacer_create(
-      options.toCPointer(),
-      outPacer.toCPointer(),
       outDiagnostic.toCPointer(),
     )
 
@@ -197,9 +212,152 @@ internal actual object C {
     org.maplibre.nativeffi.internal.cinterop.mln_delivery_queue_release(queue.toULong())
   }
 
-  actual fun mln_frame_pacer_release(pacer: Long) {
-    org.maplibre.nativeffi.internal.cinterop.mln_frame_pacer_release(pacer.toULong())
+  actual fun mln_gesture_recognizer_create(
+    map: Long,
+    options: Long,
+    outRecognizer: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gesture_recognizer_create(
+      map.toULong(),
+      options.toCPointer(),
+      outRecognizer.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gesture_recognizer_handle(
+    recognizer: Long,
+    input: Long,
+    timeMs: Double,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gesture_recognizer_handle(
+      recognizer.toULong(),
+      input.toCPointer(),
+      timeMs,
+      outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gesture_recognizer_release(recognizer: Long) {
+    org.maplibre.nativeffi.internal.cinterop.mln_gesture_recognizer_release(recognizer.toULong())
   }
+
+  actual fun mln_gesture_recognizer_set_options(
+    recognizer: Long,
+    options: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gesture_recognizer_set_options(
+      recognizer.toULong(),
+      options.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gesture_recognizer_tick(
+    recognizer: Long,
+    timeMs: Double,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gesture_recognizer_tick(
+      recognizer.toULong(),
+      timeMs,
+      outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_create(
+      options.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_get_capabilities(
+    device: Long,
+    outCapabilities: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_get_capabilities(
+      device.toULong(),
+      outCapabilities.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_get_d3d12_context(
+    device: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_get_d3d12_context(
+      device.toULong(),
+      outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_get_vulkan_context(
+    device: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_get_vulkan_context(
+      device.toULong(),
+      outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_release(device: Long) {
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_release(device.toULong())
+  }
+
+  actual fun mln_gpu_device_wrap_d3d12(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_wrap_d3d12(
+      descriptor.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_wrap_metal(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_wrap_metal(
+      descriptor.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_wrap_open_gl(context: Long, outDevice: Long, outDiagnostic: Long): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_wrap_open_gl(
+      context.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_wrap_vulkan(
+    descriptor: Long,
+    outDevice: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_wrap_vulkan(
+      descriptor.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_gpu_device_wrap_web_gpu(context: Long, outDevice: Long, outDiagnostic: Long): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_gpu_device_wrap_web_gpu(
+      context.toCPointer(),
+      outDevice.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
 
   actual fun mln_http_header_transform_response_set_header(
     response: Long,
@@ -264,6 +422,23 @@ internal actual object C {
       map.toULong(),
       sourceId.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
       options.toCPointer(),
+      completion.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_map_add_custom_layer(
+    map: Long,
+    layerId: Long,
+    beforeLayerId: Long,
+    host: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_map_add_custom_layer(
+      map.toULong(),
+      layerId.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
+      beforeLayerId.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
+      host.toCPointer(),
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -362,285 +537,18 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_attach_android_hardware_buffer_ring(
+  actual fun mln_map_attach(
     map: Long,
-    descriptor: Long,
+    target: Long,
     device: Long,
     options: Long,
     outSession: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_android_hardware_buffer_ring(
+    org.maplibre.nativeffi.internal.cinterop.mln_map_attach(
       map.toULong(),
-      descriptor.toCPointer(),
-      device.toULong(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_android_surface(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_android_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      device.toULong(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_dma_buf_ring(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_dma_buf_ring(
-      map.toULong(),
-      descriptor.toCPointer(),
-      device.toULong(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_dxgi_shared_texture_ring(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_dxgi_shared_texture_ring(
-      map.toULong(),
-      descriptor.toCPointer(),
-      device.toULong(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_io_surface_ring(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_io_surface_ring(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_metal_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_metal_borrowed_texture(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_metal_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_metal_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_offscreen(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    device: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_offscreen(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      device.toULong(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_open_gl_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_open_gl_borrowed_texture(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_open_gl_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_open_gl_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_vulkan_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_vulkan_borrowed_texture(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_vulkan_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_vulkan_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_wayland_surface(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_wayland_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      device.toULong(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_web_gpu_borrowed_texture(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_web_gpu_borrowed_texture(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_web_gpu_surface(
-    map: Long,
-    descriptor: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_web_gpu_surface(
-      map.toULong(),
-      descriptor.toCPointer(),
-      options.toCPointer(),
-      outSession.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_attach_win32_window(
-    map: Long,
-    descriptor: Long,
-    device: Long,
-    options: Long,
-    outSession: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_attach_win32_window(
-      map.toULong(),
-      descriptor.toCPointer(),
+      target.toCPointer(),
       device.toULong(),
       options.toCPointer(),
       outSession.toCPointer(),
@@ -901,13 +809,13 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_get_style_light_property(
+  actual fun mln_map_get_style_root_property(
     map: Long,
     propertyName: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_get_style_light_property(
+    org.maplibre.nativeffi.internal.cinterop.mln_map_get_style_root_property(
       map.toULong(),
       propertyName.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
       completion.toCPointer(),
@@ -1047,8 +955,14 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_projection_create(view: Long, outProjection: Long, outDiagnostic: Long): Int =
+  actual fun mln_map_projection_create(
+    map: Long,
+    view: Long,
+    outProjection: Long,
+    outDiagnostic: Long,
+  ): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_map_projection_create(
+      map.toULong(),
       view.toCPointer(),
       outProjection.toCPointer(),
       outDiagnostic.toCPointer(),
@@ -1062,6 +976,32 @@ internal actual object C {
     org.maplibre.nativeffi.internal.cinterop.mln_map_projection_get_camera(
       projection.toULong(),
       outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_map_projection_get_terrain_elevation(
+    projection: Long,
+    coordinate: Long,
+    outResult: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_map_projection_get_terrain_elevation(
+      projection.toULong(),
+      coordinate.toCPointer<mln_lat_lng>()!!.pointed.readValue(),
+      outResult.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_map_projection_is_location_occluded(
+    projection: Long,
+    coordinate: Long,
+    outOccluded: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_map_projection_is_location_occluded(
+      projection.toULong(),
+      coordinate.toCPointer<mln_lat_lng>()!!.pointed.readValue(),
+      outOccluded.toCPointer(),
       outDiagnostic.toCPointer(),
     )
 
@@ -1250,15 +1190,10 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_resize(
-    map: Long,
-    logicalSize: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
+  actual fun mln_map_resize(map: Long, extent: Long, completion: Long, outDiagnostic: Long): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_map_resize(
       map.toULong(),
-      logicalSize.toCPointer<mln_logical_size>()!!.pointed.readValue(),
+      extent.toCPointer<mln_logical_extent>()!!.pointed.readValue(),
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -1272,19 +1207,6 @@ internal actual object C {
     org.maplibre.nativeffi.internal.cinterop.mln_map_set_bounds(
       map.toULong(),
       options.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_set_center_clamped_to_ground(
-    map: Long,
-    clamped: Boolean,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_set_center_clamped_to_ground(
-      map.toULong(),
-      clamped,
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -1355,19 +1277,6 @@ internal actual object C {
       sourceId.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
       tileId.toCPointer<mln_canonical_tile_id>()!!.pointed.readValue(),
       message.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_set_debug_flags(
-    map: Long,
-    flags: Int,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_set_debug_flags(
-      map.toULong(),
-      flags.toUInt(),
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -1533,19 +1442,6 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_set_rendering_stats_view_enabled(
-    map: Long,
-    enabled: Boolean,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_set_rendering_stats_view_enabled(
-      map.toULong(),
-      enabled,
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
   actual fun mln_map_set_style_image(
     map: Long,
     imageId: Long,
@@ -1593,27 +1489,14 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_map_set_style_light_json(
-    map: Long,
-    lightJson: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_set_style_light_json(
-      map.toULong(),
-      lightJson.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_map_set_style_light_property(
+  actual fun mln_map_set_style_root_property(
     map: Long,
     propertyName: Long,
     value: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_map_set_style_light_property(
+    org.maplibre.nativeffi.internal.cinterop.mln_map_set_style_root_property(
       map.toULong(),
       propertyName.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
       value.toCPointer<mln_buffer_view>()!!.pointed.readValue(),
@@ -1713,22 +1596,8 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_offscreen_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_offscreen_device_create(
-      options.toCPointer(),
-      outDevice.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_offscreen_device_release(device: Long) {
-    org.maplibre.nativeffi.internal.cinterop.mln_offscreen_device_release(device.toULong())
-  }
-
   actual fun mln_open_gl_supported_context_provider_mask(): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_open_gl_supported_context_provider_mask().toInt()
-
-  actual fun mln_plugin_get_register_function_v1(): Long =
-    org.maplibre.nativeffi.internal.cinterop.mln_plugin_get_register_function_v1().toLong()
 
   actual fun mln_projected_meters_for_lat_lng(
     coordinate: Long,
@@ -1987,13 +1856,13 @@ internal actual object C {
 
   actual fun mln_render_session_resize(
     session: Long,
-    logicalSize: Long,
+    extent: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_render_session_resize(
       session.toULong(),
-      logicalSize.toCPointer<mln_logical_size>()!!.pointed.readValue(),
+      extent.toCPointer<mln_logical_extent>()!!.pointed.readValue(),
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -2004,156 +1873,26 @@ internal actual object C {
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_render_session_set_android_surface_target(
+  actual fun mln_render_session_set_frame_pacing(
     session: Long,
-    replacement: Long,
-    completion: Long,
+    options: Long,
     outDiagnostic: Long,
   ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_android_surface_target(
+    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_frame_pacing(
       session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
+      options.toCPointer(),
       outDiagnostic.toCPointer(),
     )
 
-  actual fun mln_render_session_set_frame_pacer(
+  actual fun mln_render_session_set_target(
     session: Long,
-    pacer: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_frame_pacer(
-      session.toULong(),
-      pacer.toULong(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_metal_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
+    target: Long,
     completion: Long,
     outDiagnostic: Long,
   ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_metal_borrowed_texture_target(
+    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_target(
       session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_metal_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_metal_surface_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_open_gl_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_open_gl_borrowed_texture_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_open_gl_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_open_gl_surface_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_vulkan_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_vulkan_borrowed_texture_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_vulkan_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_vulkan_surface_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_wayland_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_wayland_surface_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_web_gpu_borrowed_texture_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_web_gpu_borrowed_texture_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_web_gpu_surface_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_web_gpu_surface_target(
-      session.toULong(),
-      replacement.toCPointer(),
-      completion.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
-
-  actual fun mln_render_session_set_win32_window_target(
-    session: Long,
-    replacement: Long,
-    completion: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_render_session_set_win32_window_target(
-      session.toULong(),
-      replacement.toCPointer(),
+      target.toCPointer(),
       completion.toCPointer(),
       outDiagnostic.toCPointer(),
     )
@@ -2336,6 +2075,19 @@ internal actual object C {
     outDiagnostic: Long,
   ): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_runtime_get_offline_region(
+      runtime.toULong(),
+      regionId,
+      completion.toCPointer(),
+      outDiagnostic.toCPointer(),
+    )
+
+  actual fun mln_runtime_get_offline_region_expiry(
+    runtime: Long,
+    regionId: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    org.maplibre.nativeffi.internal.cinterop.mln_runtime_get_offline_region_expiry(
       runtime.toULong(),
       regionId,
       completion.toCPointer(),
@@ -2572,25 +2324,18 @@ internal actual object C {
   actual fun mln_supported_render_backend_mask(): Int =
     org.maplibre.nativeffi.internal.cinterop.mln_supported_render_backend_mask().toInt()
 
-  actual fun mln_vulkan_device_create(options: Long, outDevice: Long, outDiagnostic: Long): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_vulkan_device_create(
-      options.toCPointer(),
-      outDevice.toCPointer(),
-      outDiagnostic.toCPointer(),
-    )
+  actual fun mln_web_alloc(size: Long, align: Long): Long =
+    org.maplibre.nativeffi.internal.cinterop.mln_web_alloc(size.convert(), align.convert()).toLong()
 
-  actual fun mln_vulkan_device_get_context(
-    device: Long,
-    outResult: Long,
-    outDiagnostic: Long,
-  ): Int =
-    org.maplibre.nativeffi.internal.cinterop.mln_vulkan_device_get_context(
-      device.toULong(),
-      outResult.toCPointer(),
-      outDiagnostic.toCPointer(),
+  actual fun mln_web_free(pointer: Long, size: Long, align: Long) {
+    org.maplibre.nativeffi.internal.cinterop.mln_web_free(
+      pointer.toCPointer<CPointed>(),
+      size.convert(),
+      align.convert(),
     )
+  }
 
-  actual fun mln_vulkan_device_release(device: Long) {
-    org.maplibre.nativeffi.internal.cinterop.mln_vulkan_device_release(device.toULong())
+  actual fun mln_web_object_release(`object`: Int) {
+    org.maplibre.nativeffi.internal.cinterop.mln_web_object_release(`object`.toUInt())
   }
 }

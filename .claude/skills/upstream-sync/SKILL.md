@@ -20,11 +20,9 @@ Remotes: `origin` = `LunabeeStudio/maplibre-native-ffi` (the fork), `upstream` =
 | `cumbly`                              | Lunabee's branch, the fork's default. It follows upstream: it takes the latest upstream release tag (`v*`) by **merge** (never rebase, never force-push), on a `sync/<tag>` branch, through a PR into `cumbly`. `--ref <ref>` merges another upstream ref instead, e.g. `upstream/main` for a fix not released yet. |
 | Others (`cumbly-center-clamped`, ...) | Ignore.                                                                                                                                                                                                                                                                                                             |
 
-`cumbly` follows upstream's engine too. Upstream replaced MapLibre Native (C++,
-`third_party/maplibre-native`, `patches/`) with
-[mln-rs](https://github.com/maplibre/mln-rs), its Rust port
-(`third_party/mln-rs`), after `v0.202611.0`. Take mln-rs, and drop the C++
-engine pin to `LunabeeStudio/maplibre-native` (`cumbly-ffi`).
+`cumbly` follows upstream's engine too. Since `v0.202612.1` it runs
+[mln-rs](https://github.com/maplibre/mln-rs), MapLibre Native's Rust port
+(`third_party/mln-rs`), at the commit the merged tag pins.
 
 The script is `sync.sh` next to this file. It re-runs itself from a temp copy,
 because it switches branches in the repo that holds it. This skill exists only
@@ -64,6 +62,10 @@ on `cumbly` and branches made from it.
      silently, and do not restore the deleted code.
    - Check: `git diff $base -- <file>` must show only Cumbly's own changes, and
      no conflict marker is left.
+   - Then check the whole tree: `git diff --cached $base --stat` must list only
+     files Cumbly changes on purpose. Files git merged cleanly can still carry a
+     Cumbly change that upstream's side no longer supports, e.g. generated
+     bindings of a C API function that upstream removed.
    - When a side's intent is unclear, or both sides changed behaviour in ways
      that do not combine, stop and ask the user. Do not guess.
    - Then `git add` the files and run `git commit --no-edit`.
@@ -117,7 +119,9 @@ on `cumbly` and branches made from it.
 
 ## Rules
 
-- Do not merge the PR. The user reviews it.
+- Do not merge the PR. The user reviews it, and merges it with a merge commit,
+  never squash or rebase, so that `cumbly` keeps the tag as a parent. Say so in
+  the report.
 - Do not push to `cumbly` directly, and do not force-push any branch.
 - Do not publish (`scripts/publish-cumbly.sh artifactory`) from a sync branch.
 - If any merged upstream commit touches a Cumbly area (the web build, the WebGPU

@@ -11,12 +11,17 @@ import org.maplibre.nativeffi.CameraUpdateMode
 import org.maplibre.nativeffi.FeatureId
 import org.maplibre.nativeffi.FeatureStateSelector
 import org.maplibre.nativeffi.FrameDemandFlag
+import org.maplibre.nativeffi.GestureEvent
+import org.maplibre.nativeffi.GestureInput
+import org.maplibre.nativeffi.GesturePointer
+import org.maplibre.nativeffi.GesturePointerDown
+import org.maplibre.nativeffi.GestureTap
 import org.maplibre.nativeffi.LatLng
 import org.maplibre.nativeffi.LogSeverityFlag
 import org.maplibre.nativeffi.MapMode
-import org.maplibre.nativeffi.MapProjectionHandle
 import org.maplibre.nativeffi.OfflineRegionDefinition
 import org.maplibre.nativeffi.PremultipliedRgba8Image
+import org.maplibre.nativeffi.ScreenPoint
 import org.maplibre.nativeffi.Status
 import org.maplibre.nativeffi.StyleExpressionHandle
 import org.maplibre.nativeffi.StyleExpressionInputs
@@ -51,7 +56,7 @@ class GeneratedShapesTest {
   @Test
   fun synchronousCallsFillCallerSizedOutputsInInputOrder() = runSuspendTest {
     withMap {
-      val projection = MapProjectionHandle.create(map.getSnapshot().view)
+      val projection = map.projectionCreate()
       try {
         val coordinates = listOf(LatLng(0.0, 0.0), LatLng(10.0, 20.0), LatLng(-12.0, -30.0))
         val points = projection.pixelsForLatLngs(coordinates)
@@ -71,6 +76,28 @@ class GeneratedShapesTest {
   }
 
   @Test
+  fun aCountedInlineArrayReadsOnlyTheEventsItCounts() = runSuspendTest {
+    withMap {
+      map.gestureRecognizerCreate().use { recognizer ->
+        val position = ScreenPoint(30.0, 16.0)
+        fun tap(timeMs: Double): List<GestureEvent> {
+          recognizer.handle(
+            GestureInput.PointerDown(GesturePointerDown(id = 2u, position = position)),
+            timeMs,
+          )
+          val up = GestureInput.PointerUp(GesturePointer(id = 2u, position = position))
+          return recognizer.handle(up, timeMs + 50).events
+        }
+        // The result holds room for more events than it counts, and each comes back as its own
+        // union variant.
+        val tap = GestureTap(id = 2u, position = position)
+        assertEquals(listOf(GestureEvent.Tap(tap)), tap(0.0))
+        assertEquals(listOf(GestureEvent.Tap(tap), GestureEvent.DoubleTap(tap)), tap(100.0))
+      }
+    }
+  }
+
+  @Test
   fun submittingAnUnknownUnionVariantIsAnIllegalArgument() {
     NativeArena().use { arena ->
       val definition = OfflineRegionDefinition.Unknown(900u, byteArrayOf())
@@ -79,24 +106,18 @@ class GeneratedShapesTest {
   }
 
   @Test
-  fun hostStringsUseViewsAndNativeLentStringsDecode() = runSuspendTest {
+  fun hostTextWithAnEmbeddedNulIsRejectedAndNativeLentStringsDecode() = runSuspendTest {
     NativeArena().use { arena ->
       assertEquals("native-lent é", readCString(arena.cString("native-lent é")))
     }
     withMap {
-      // Native rejects an embedded NUL in the URL view before a C-string consumer.
+      // Text crosses as a view with an explicit length, and native rejects an embedded NUL rather
+      // than reading the text up to it.
       assertFailsWithStatus(Status.INVALID_ARGUMENT) { map.setStyleUrl("custom://a\u0000b") }
-
-      // A feature ID crosses as an explicit-length view, so "a\u0000b" and "a" are two IDs.
       val withNul = FeatureStateSelector("source", featureId = FeatureId.StringValue("a\u0000b"))
-      map.setFeatureState(withNul, """{"hover":true}""").await()
-      assertEquals("""{"hover":true}""", map.getFeatureState(withNul).awaitWithin("the state"))
-      assertEquals(
-        "{}",
-        map
-          .getFeatureState(FeatureStateSelector("source", featureId = FeatureId.StringValue("a")))
-          .awaitWithin("the truncated ID's state"),
-      )
+      assertFailsWithStatus(Status.INVALID_ARGUMENT) {
+        map.setFeatureState(withNul, """{"hover":true}""")
+      }
     }
   }
 

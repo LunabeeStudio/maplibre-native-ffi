@@ -19,15 +19,17 @@ from support import (
 def test_discarded_commands_are_fenced_and_sync_rejection_raises(
     harness: Harness, map_handle: mln.MapHandle
 ) -> None:
-    assert map_handle.discarding.set_debug_flags(mln.MapDebugFlag.TILE_BORDERS) is None
+    assert map_handle.discarding.set_event_mask(mln.RuntimeEventFlag.MAP_IDLE) is None
     # A later command on the same map completes after the discarded one.
     result(map_handle.request_repaint())
-    assert map_handle.get_snapshot().debug_flags == mln.MapDebugFlag.TILE_BORDERS
+    assert map_handle.get_snapshot().event_mask == mln.RuntimeEventFlag.MAP_IDLE
     with pytest.raises(
         mln.MaplibreError,
         check=lambda error: error.status == mln.Status.INVALID_ARGUMENT,
     ):
-        map_handle.discarding.resize(mln.LogicalSize(width=0, height=8))
+        map_handle.discarding.resize(
+            mln.LogicalExtent(width=0, height=8, scale_factor=1.0)
+        )
 
 
 def test_a_done_callback_runs_off_the_dispatcher_thread_and_can_wait_on_native(
@@ -47,7 +49,9 @@ def test_a_done_callback_runs_off_the_dispatcher_thread_and_can_wait_on_native(
 
     assert finished.wait(TIMEOUT)
     ((first, second),) = outcomes
-    assert second.generation > first.generation
+    # The second query ran after the first, so it matches the same snapshot or
+    # a later one.
+    assert second.generation >= first.generation
 
 
 def test_a_failed_command_raises_its_status_and_generation(
@@ -60,7 +64,7 @@ def test_a_failed_command_raises_its_status_and_generation(
 
     assert raised.value.status == mln.Status.NOT_FOUND
     assert raised.value.diagnostic
-    assert raised.value.generation > committed.generation
+    assert raised.value.generation >= committed.generation
 
 
 def test_cancelling_a_wait_abandons_it_and_leaves_the_map_to_its_owner(

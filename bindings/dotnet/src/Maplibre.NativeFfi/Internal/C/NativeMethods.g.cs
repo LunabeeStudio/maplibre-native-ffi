@@ -21,6 +21,13 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_acquired_frame_get_d3d12_texture(
+        MlnAcquiredFrame frame,
+        mln_d3d12_texture_frame* out_frame,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
     internal static partial mln_status mln_acquired_frame_get_dma_buf(
         MlnAcquiredFrame frame,
         mln_dma_buf_frame* out_frame,
@@ -45,6 +52,13 @@ internal static unsafe partial class NativeMethods
     internal static partial mln_status mln_acquired_frame_get_metal_texture(
         MlnAcquiredFrame frame,
         mln_metal_texture_frame* out_frame,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_acquired_frame_get_opaque_fd(
+        MlnAcquiredFrame frame,
+        mln_opaque_fd_frame* out_frame,
         mln_diagnostic* out_diagnostic
     );
 
@@ -94,23 +108,9 @@ internal static unsafe partial class NativeMethods
     internal static partial void mln_acquired_frame_view_end(void* scope);
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_android_frame_pacer_create(
-        mln_frame_pacer_options* options,
-        MlnFramePacer* out_pacer,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
     internal static partial mln_status mln_android_init(
         void* jni_env,
         void* context,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_apple_frame_pacer_create(
-        mln_frame_pacer_options* options,
-        MlnFramePacer* out_pacer,
         mln_diagnostic* out_diagnostic
     );
 
@@ -126,7 +126,98 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial void mln_frame_pacer_release(MlnFramePacer pacer);
+    internal static partial mln_status mln_gesture_recognizer_create(
+        MlnMap map,
+        mln_gesture_options* options,
+        MlnGestureRecognizer* out_recognizer,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gesture_recognizer_handle(
+        MlnGestureRecognizer recognizer,
+        mln_gesture_input* input,
+        double time_ms,
+        mln_gesture_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial void mln_gesture_recognizer_release(MlnGestureRecognizer recognizer);
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gesture_recognizer_set_options(
+        MlnGestureRecognizer recognizer,
+        mln_gesture_options* options,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gesture_recognizer_tick(
+        MlnGestureRecognizer recognizer,
+        double time_ms,
+        mln_gesture_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_create(
+        mln_gpu_device_options* options,
+        MlnGpuDevice* out_device,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_get_capabilities(
+        MlnGpuDevice device,
+        mln_gpu_device_capabilities* out_capabilities,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_get_d3d12_context(
+        MlnGpuDevice device,
+        mln_gpu_device_d3d12_context_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_get_vulkan_context(
+        MlnGpuDevice device,
+        mln_gpu_device_vulkan_context_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial void mln_gpu_device_release(MlnGpuDevice device);
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_wrap_d3d12(
+        mln_d3d12_device_descriptor* descriptor,
+        MlnGpuDevice* out_device,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_wrap_metal(
+        mln_metal_device_descriptor* descriptor,
+        MlnGpuDevice* out_device,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_wrap_open_gl(
+        mln_open_gl_context_descriptor* context,
+        MlnGpuDevice* out_device,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_gpu_device_wrap_vulkan(
+        mln_vulkan_device_descriptor* descriptor,
+        MlnGpuDevice* out_device,
+        mln_diagnostic* out_diagnostic
+    );
 
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_http_header_transform_response_set_header(
@@ -171,6 +262,16 @@ internal static unsafe partial class NativeMethods
         MlnMap map,
         mln_buffer_view source_id,
         mln_custom_geometry_source_options* options,
+        mln_completion* completion,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_map_add_custom_layer(
+        MlnMap map,
+        mln_buffer_view layer_id,
+        mln_buffer_view before_layer_id,
+        mln_custom_layer_host* host,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -232,146 +333,10 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_android_hardware_buffer_ring(
+    internal static partial mln_status mln_map_attach(
         MlnMap map,
-        mln_android_hardware_buffer_ring_descriptor* descriptor,
-        MlnVulkanDevice device,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_android_surface(
-        MlnMap map,
-        mln_android_surface_descriptor* descriptor,
-        MlnVulkanDevice device,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_dma_buf_ring(
-        MlnMap map,
-        mln_dma_buf_ring_descriptor* descriptor,
-        MlnVulkanDevice device,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_dxgi_shared_texture_ring(
-        MlnMap map,
-        mln_dxgi_shared_texture_ring_descriptor* descriptor,
-        MlnVulkanDevice device,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_io_surface_ring(
-        MlnMap map,
-        mln_io_surface_ring_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_metal_borrowed_texture(
-        MlnMap map,
-        mln_metal_borrowed_texture_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_metal_surface(
-        MlnMap map,
-        mln_metal_surface_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_offscreen(
-        MlnMap map,
-        mln_offscreen_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnOffscreenDevice device,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_open_gl_borrowed_texture(
-        MlnMap map,
-        mln_open_gl_borrowed_texture_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_open_gl_surface(
-        MlnMap map,
-        mln_open_gl_surface_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_vulkan_borrowed_texture(
-        MlnMap map,
-        mln_vulkan_borrowed_texture_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_vulkan_surface(
-        MlnMap map,
-        mln_vulkan_surface_descriptor* descriptor,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_wayland_surface(
-        MlnMap map,
-        mln_wayland_surface_descriptor* descriptor,
-        MlnVulkanDevice device,
-        mln_render_session_attach_options* options,
-        MlnRenderSession* out_session,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_attach_win32_window(
-        MlnMap map,
-        mln_win32_window_descriptor* descriptor,
-        MlnVulkanDevice device,
+        mln_render_target* target,
+        MlnGpuDevice device,
         mln_render_session_attach_options* options,
         MlnRenderSession* out_session,
         mln_completion* completion,
@@ -551,7 +516,7 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_get_style_light_property(
+    internal static partial mln_status mln_map_get_style_root_property(
         MlnMap map,
         mln_buffer_view property_name,
         mln_completion* completion,
@@ -649,6 +614,7 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_map_projection_create(
+        MlnMap map,
         mln_map_view* view,
         MlnMapProjection* out_projection,
         mln_diagnostic* out_diagnostic
@@ -658,6 +624,22 @@ internal static unsafe partial class NativeMethods
     internal static partial mln_status mln_map_projection_get_camera(
         MlnMapProjection projection,
         mln_map_projection_camera_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_map_projection_get_terrain_elevation(
+        MlnMapProjection projection,
+        mln_lat_lng coordinate,
+        mln_map_projection_terrain_elevation_result* out_result,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_map_projection_is_location_occluded(
+        MlnMapProjection projection,
+        mln_lat_lng coordinate,
+        bool* out_occluded,
         mln_diagnostic* out_diagnostic
     );
 
@@ -786,7 +768,7 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_map_resize(
         MlnMap map,
-        mln_logical_size logical_size,
+        mln_logical_extent extent,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -795,14 +777,6 @@ internal static unsafe partial class NativeMethods
     internal static partial mln_status mln_map_set_bounds(
         MlnMap map,
         mln_bound_options* options,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_set_center_clamped_to_ground(
-        MlnMap map,
-        byte clamped,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -844,14 +818,6 @@ internal static unsafe partial class NativeMethods
         mln_buffer_view source_id,
         mln_canonical_tile_id tile_id,
         mln_buffer_view message,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_set_debug_flags(
-        MlnMap map,
-        uint flags,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -954,14 +920,6 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_set_rendering_stats_view_enabled(
-        MlnMap map,
-        byte enabled,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
     internal static partial mln_status mln_map_set_style_image(
         MlnMap map,
         mln_buffer_view image_id,
@@ -990,15 +948,7 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_set_style_light_json(
-        MlnMap map,
-        mln_buffer_view light_json,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_map_set_style_light_property(
+    internal static partial mln_status mln_map_set_style_root_property(
         MlnMap map,
         mln_buffer_view property_name,
         mln_buffer_view value,
@@ -1068,20 +1018,7 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_offscreen_device_create(
-        mln_offscreen_device_options* options,
-        MlnOffscreenDevice* out_device,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial void mln_offscreen_device_release(MlnOffscreenDevice device);
-
-    [LibraryImport(LibraryName)]
     internal static partial uint mln_open_gl_supported_context_provider_mask();
-
-    [LibraryImport(LibraryName)]
-    internal static partial void* mln_plugin_get_register_function_v1();
 
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_projected_meters_for_lat_lng(
@@ -1257,7 +1194,7 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_render_session_resize(
         MlnRenderSession session,
-        mln_logical_size logical_size,
+        mln_logical_extent extent,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -1269,80 +1206,16 @@ internal static unsafe partial class NativeMethods
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_android_surface_target(
+    internal static partial mln_status mln_render_session_set_frame_pacing(
         MlnRenderSession session,
-        mln_android_surface_replacement* replacement,
-        mln_completion* completion,
+        mln_frame_pacing_options* options,
         mln_diagnostic* out_diagnostic
     );
 
     [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_frame_pacer(
+    internal static partial mln_status mln_render_session_set_target(
         MlnRenderSession session,
-        MlnFramePacer pacer,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_metal_borrowed_texture_target(
-        MlnRenderSession session,
-        mln_metal_borrowed_texture_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_metal_surface_target(
-        MlnRenderSession session,
-        mln_metal_surface_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_open_gl_borrowed_texture_target(
-        MlnRenderSession session,
-        mln_open_gl_borrowed_texture_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_open_gl_surface_target(
-        MlnRenderSession session,
-        mln_open_gl_surface_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_vulkan_borrowed_texture_target(
-        MlnRenderSession session,
-        mln_vulkan_borrowed_texture_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_vulkan_surface_target(
-        MlnRenderSession session,
-        mln_vulkan_surface_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_wayland_surface_target(
-        MlnRenderSession session,
-        mln_wayland_surface_replacement* replacement,
-        mln_completion* completion,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_render_session_set_win32_window_target(
-        MlnRenderSession session,
-        mln_win32_window_replacement* replacement,
+        mln_render_target* target,
         mln_completion* completion,
         mln_diagnostic* out_diagnostic
     );
@@ -1467,6 +1340,14 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial mln_status mln_runtime_get_offline_region(
+        MlnRuntime runtime,
+        long region_id,
+        mln_completion* completion,
+        mln_diagnostic* out_diagnostic
+    );
+
+    [LibraryImport(LibraryName)]
+    internal static partial mln_status mln_runtime_get_offline_region_expiry(
         MlnRuntime runtime,
         long region_id,
         mln_completion* completion,
@@ -1617,21 +1498,4 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial uint mln_supported_render_backend_mask();
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_vulkan_device_create(
-        mln_vulkan_device_options* options,
-        MlnVulkanDevice* out_device,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial mln_status mln_vulkan_device_get_context(
-        MlnVulkanDevice device,
-        mln_vulkan_device_context_result* out_result,
-        mln_diagnostic* out_diagnostic
-    );
-
-    [LibraryImport(LibraryName)]
-    internal static partial void mln_vulkan_device_release(MlnVulkanDevice device);
 }

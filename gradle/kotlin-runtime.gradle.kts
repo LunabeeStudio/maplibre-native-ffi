@@ -10,11 +10,11 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.tasks.CInteropProcess
 import org.maplibre.nativeffi.gradle.AndroidTarget
-import org.maplibre.nativeffi.gradle.MaplibreRuntimeBackend
+import org.maplibre.nativeffi.gradle.MaplibreRuntime
 import org.maplibre.nativeffi.gradle.MaplibreRuntimeConvention
-import org.maplibre.nativeffi.gradle.VerifyAndroidRuntimeBackend
 import org.maplibre.nativeffi.gradle.canonicalizeKmpRootMetadata
 import org.maplibre.nativeffi.gradle.catalogVersionInt
+import org.maplibre.nativeffi.gradle.checkDefinitionLinkerOptions
 import org.maplibre.nativeffi.gradle.embedMaplibreMetadata
 import org.maplibre.nativeffi.gradle.kotlinNativeTargetPlatform
 import org.maplibre.nativeffi.gradle.nativeInstall
@@ -64,61 +64,38 @@ fun runtimeSbom(suffix: String, module: String, inventories: List<File>, classif
     )
   }
 
-fun nativeTargets(backend: MaplibreRuntimeBackend): Map<String, NativeTargetConfiguration> =
-  when (backend) {
-    MaplibreRuntimeBackend.OPENGL,
-    MaplibreRuntimeBackend.VULKAN ->
+fun nativeTargets(runtime: MaplibreRuntime): Map<String, NativeTargetConfiguration> =
+  when (runtime) {
+    MaplibreRuntime.NATIVE ->
       buildMap {
         AndroidTarget.entries.forEach { target ->
-          put(
-            target.kotlinNativeTarget,
-            NativeTargetConfiguration(
-              "android-${backend.id}.def",
-              listOf("libmaplibre-native-c.a", "libmln_ffi_platform.a"),
-            ),
-          )
+          put(target.kotlinNativeTarget, NativeTargetConfiguration("android.def"))
         }
-        put(
-          "linuxArm64",
-          NativeTargetConfiguration(
-            "linux-${backend.id}.def",
-            listOf("libmaplibre-native-c.a", "libmln_ffi_platform.a"),
-          ),
-        )
-        put(
-          "linuxX64",
-          NativeTargetConfiguration(
-            "linux-${backend.id}.def",
-            listOf("libmaplibre-native-c.a", "libmln_ffi_platform.a"),
-          ),
-        )
-        put("macosArm64", NativeTargetConfiguration("macos-${backend.id}.def"))
+        put("linuxArm64", NativeTargetConfiguration("linux.def"))
+        put("linuxX64", NativeTargetConfiguration("linux.def"))
+        put("iosArm64", NativeTargetConfiguration("ios.def"))
+        put("iosSimulatorArm64", NativeTargetConfiguration("ios.def"))
+        put("tvosArm64", NativeTargetConfiguration("ios.def"))
+        put("tvosSimulatorArm64", NativeTargetConfiguration("ios.def"))
+        put("macosArm64", NativeTargetConfiguration("macos.def"))
+        put("macosX64", NativeTargetConfiguration("macos.def"))
       }
 
-    MaplibreRuntimeBackend.WEBGPU -> emptyMap()
-
-    MaplibreRuntimeBackend.METAL ->
-      mapOf(
-        "iosArm64" to NativeTargetConfiguration("ios-metal.def"),
-        "iosSimulatorArm64" to NativeTargetConfiguration("ios-metal.def"),
-        "tvosArm64" to NativeTargetConfiguration("ios-metal.def"),
-        "tvosSimulatorArm64" to NativeTargetConfiguration("ios-metal.def"),
-        "macosArm64" to NativeTargetConfiguration("macos-metal.def"),
-        "macosX64" to NativeTargetConfiguration("macos-metal.def"),
-      )
+    MaplibreRuntime.WEBGL,
+    MaplibreRuntime.WEBGPU -> emptyMap()
   }
 
-fun configureJvmRuntimeArtifacts(backend: String, classifiers: Map<String, String>) {
+fun configureJvmRuntimeArtifacts(classifiers: Map<String, String>) {
   val runtimeJars = classifiers.map { (classifier, targetPlatform) ->
     val taskSuffix = classifier.taskSuffix()
-    val nativeInstall = nativeInstall(targetPlatform, backend)
+    val nativeInstall = nativeInstall(targetPlatform)
     val verifyLocalBuild =
       registerLocalBuildVerification("verifyJvm${taskSuffix}LocalBuild", nativeInstall)
     val install = nativeInstall.prefix
     val sbom = install?.let {
       runtimeSbom(
         "Jvm$taskSuffix",
-        "maplibre-native-ffi-runtime-$backend-jvm",
+        "maplibre-native-ffi-runtime-jvm",
         listOf(it.resolve("share/maplibre-native-c/sbom.cdx.json")),
         classifier,
       )
@@ -126,7 +103,7 @@ fun configureJvmRuntimeArtifacts(backend: String, classifiers: Map<String, Strin
 
     tasks.register<Jar>("jvm${taskSuffix}RuntimeJar") {
       group = "build"
-      description = "Packages the $backend native runtime for $classifier."
+      description = "Packages the native runtime for $classifier."
       dependsOn(verifyLocalBuild)
       sbom?.let { from(it) { into("META-INF/sbom") } }
       archiveClassifier.set(classifier)
@@ -166,18 +143,10 @@ fun configureJvmRuntimeArtifacts(backend: String, classifiers: Map<String, Strin
   }
 }
 
-fun configureAndroidRuntimePublication(backend: MaplibreRuntimeBackend) {
-  val selectedBackend =
-    providers.gradleProperty("maplibre.android.backend").orElse(AndroidTarget.DEFAULT_BACKEND)
-  val verifyBackend =
-    tasks.register<VerifyAndroidRuntimeBackend>("verifyAndroidRuntimeBackend") {
-      this.selectedBackend.set(selectedBackend)
-      expectedBackend.set(backend.id)
-    }
-
+fun configureAndroidRuntimePublication() {
   tasks.configureEach {
     if (name == "preAndroidMainBuild" || name == "mergeAndroidMainJniLibFolders") {
-      dependsOn(verifyBackend, ":bindings:kotlin:packageAndroidRuntimeLibraries")
+      dependsOn(":bindings:kotlin:packageAndroidRuntimeLibraries")
     }
   }
 
@@ -185,8 +154,7 @@ fun configureAndroidRuntimePublication(backend: MaplibreRuntimeBackend) {
     AndroidTarget.parseAbis(
       providers.gradleProperty("maplibre.android.abis").getOrElse(AndroidTarget.DEFAULT_ABIS),
     )
-  val referenceInstall =
-    nativeInstall(androidTargets.first().targetPlatform, backend.id).prefix ?: return
+  val referenceInstall = nativeInstall(androidTargets.first().targetPlatform).prefix ?: return
   // Resolve the NOTICE from the SDK Gradle selected, which is the same SDK whose
   // NDK supplies the statically linked libc++. Reading ANDROID_HOME directly
   // would pair the library with a notice from a different NDK whenever
@@ -203,9 +171,9 @@ fun configureAndroidRuntimePublication(backend: MaplibreRuntimeBackend) {
   val sbom =
     runtimeSbom(
       "Android",
-      "maplibre-native-ffi-runtime-${backend.id}-android",
+      "maplibre-native-ffi-runtime-android",
       androidTargets.mapNotNull { target ->
-        nativeInstall(target.targetPlatform, backend.id)
+        nativeInstall(target.targetPlatform)
           .prefix
           ?.resolve("share/maplibre-native-c/sbom.cdx.json")
       },
@@ -213,14 +181,13 @@ fun configureAndroidRuntimePublication(backend: MaplibreRuntimeBackend) {
 
   // Prefab doesn't read jni/, so the Prefab module carries its own copy of each
   // library, taken from the directories that the AAR's jni/ entries come from.
-  // The module declares the STL none because Prefab rejects a shared library that
-  // declares c++_static, and this library exports only mln_* symbols.
+  // The module declares the STL none, since the library uses no C++ runtime.
   val prefabModule = "modules/maplibre-native-c"
   val prefabAbis = androidTargets.map(AndroidTarget::ndkAbi)
   val prefabMinSdk = catalogVersionInt("android-minSdk")
   val prefabNdkMajorVersion = androidNdkVersion.substringBefore('.').toInt()
   val runtimeLibraries =
-    project(":bindings:kotlin").layout.buildDirectory.dir("generated/jniLibs/runtime/${backend.id}")
+    project(":bindings:kotlin").layout.buildDirectory.dir("generated/jniLibs/runtime")
   val generatePrefabPackage =
     tasks.register<Sync>("generateAndroidPrefabPackage") {
       dependsOn(":bindings:kotlin:packageAndroidRuntimeLibraries")
@@ -281,16 +248,14 @@ fun configureAndroidRuntimePublication(backend: MaplibreRuntimeBackend) {
   }
 }
 
-val runtime = extensions.getByType<MaplibreRuntimeConvention>()
-val backend = runtime.backend
-val runtimeBackend = backend.id
+val runtime = extensions.getByType<MaplibreRuntimeConvention>().runtime
 val mavenGroup = providers.gradleProperty("maplibre.maven.group").get()
 val mavenVersion = providers.gradleProperty("maplibre.maven.version").get()
-val mavenArtifact = "maplibre-native-ffi-runtime-${backend.id}"
+val mavenArtifact = runtime.artifact
 
 val runtimeInteropDirectory =
   rootProject.layout.projectDirectory.dir("bindings/kotlin/runtimes/common")
-val configuredNativeTargets = nativeTargets(backend)
+val configuredNativeTargets = nativeTargets(runtime)
 val jvmRuntimePlan =
   providers
     .exec {
@@ -301,11 +266,7 @@ val jvmRuntimePlan =
     .asText
     .get()
 @Suppress("UNCHECKED_CAST")
-val jvmClassifiers =
-  (JsonSlurper().parseText(jvmRuntimePlan) as Map<String, Map<String, String>>).getOrDefault(
-    runtimeBackend,
-    emptyMap(),
-  )
+val jvmClassifiers = JsonSlurper().parseText(jvmRuntimePlan) as Map<String, String>
 
 // The native library must come from the same release as the binding, so each
 // runtime requires the binding at exactly its own version, as Python's runtime
@@ -324,9 +285,9 @@ extensions.configure<KotlinMultiplatformExtension> {
   targets.withType<KotlinNativeTarget>().configureEach {
     val targetConfiguration =
       requireNotNull(configuredNativeTargets[name]) {
-        "Unsupported ${backend.displayName} Kotlin/Native runtime target: $name"
+        "Unsupported ${runtime.displayName} Kotlin/Native runtime target: $name"
       }
-    val install = nativeInstall(kotlinNativeTargetPlatform(name), runtimeBackend)
+    val install = nativeInstall(kotlinNativeTargetPlatform(name))
     val verifyLocalBuild =
       registerLocalBuildVerification("verify${name.capitalized()}LocalBuild", install)
     val runtimeInstallDir = install.prefix
@@ -357,6 +318,9 @@ extensions.configure<KotlinMultiplatformExtension> {
     tasks.named<CInteropProcess>(runtimeInterop.interopProcessingTaskName) {
       dependsOn(verifyLocalBuild)
       if (runtimeInstallDir != null) {
+        val definition = runtimeInteropDirectory.file(targetConfiguration.definitionFileName).asFile
+        val descriptor = runtimeInstallDir.resolve("share/maplibre-native-c/artifact.json")
+        doFirst { checkDefinitionLinkerOptions(definition, descriptor) }
         // Track archives that cinterop receives through -staticLibrary.
         inputs
           .files(targetConfiguration.staticLibraries.map { runtimeInstallDir.resolve("lib/$it") })
@@ -372,50 +336,54 @@ extensions.configure<KotlinMultiplatformExtension> {
 }
 
 if ("jvm" in extensions.getByType<KotlinMultiplatformExtension>().targets.names) {
-  configureJvmRuntimeArtifacts(runtimeBackend, jvmClassifiers)
+  configureJvmRuntimeArtifacts(jvmClassifiers)
 }
 
-if (backend == MaplibreRuntimeBackend.OPENGL || backend == MaplibreRuntimeBackend.VULKAN) {
-  configureAndroidRuntimePublication(backend)
+if (runtime == MaplibreRuntime.NATIVE) {
+  configureAndroidRuntimePublication()
 }
 
-if ("wasmJs" in extensions.getByType<KotlinMultiplatformExtension>().targets.names) {
-  val install = nativeInstall("emscripten-wasm32", runtimeBackend)
+// The browser targets that the runtime builds for, by the suffix of their tasks and of their Maven
+// modules.
+val browserTargets =
+  mapOf("js" to ("Js" to "js"), "wasmJs" to ("Wasm" to "wasm-js")).filterKeys {
+    it in extensions.getByType<KotlinMultiplatformExtension>().targets.names
+  }
+
+if (browserTargets.isNotEmpty()) {
+  // The browser package of the web preset, which the runtime's index.mjs imports beside it.
+  val install = nativeInstall("web-wasm32", requireNotNull(runtime.webBackend))
   val verifyLocalBuild = registerLocalBuildVerification("verifyWasmLocalBuild", install)
-  val moduleDirectory = install.prefix?.resolve("share/maplibre-native-kotlin")
-  val sbom = moduleDirectory?.let {
-    runtimeSbom(
-      "Wasm",
-      "$mavenArtifact-wasm-js",
-      listOf(it.resolve("sbom/maplibre-native-ffi.cdx.json")),
-    )
-  }
-  extensions.configure<KotlinMultiplatformExtension> {
-    sourceSets.getByName("wasmJsMain") {
-      resources.srcDir(runtimeInteropDirectory.dir("src/wasmJsMain/resources"))
-      moduleDirectory?.let(resources::srcDir)
+  val share = install.prefix?.resolve("share/maplibre-native-c")
+  val packageDirectory = share?.resolve("web")
+  val packageProperties = mapOf("version" to mavenVersion, "backend" to runtime.id)
+  browserTargets.forEach { (target, names) ->
+    val (suffix, module) = names
+    val sbom = share?.let {
+      runtimeSbom(suffix, "$mavenArtifact-$module", listOf(it.resolve("sbom.cdx.json")))
     }
-  }
-  val packageProperties = mapOf("version" to mavenVersion, "backend" to runtimeBackend)
-  tasks.named<Copy>("wasmJsProcessResources") {
-    dependsOn(verifyLocalBuild)
-    sbom?.let { from(it) { into("resources/sbom") } }
-    exclude("sbom/**")
-    exclude("licenses/**")
-    filesMatching("package.json") {
-      // Different backend versions keep KGP's generated npm packages distinct.
-      expand(packageProperties)
-    }
-    from(rootProject.file("LICENSE")) { into("META-INF") }
-    install.prefix?.let {
-      from(requireNotNull(moduleDirectory).resolve("licenses")) {
-        into("META-INF/licenses/maplibre-native-c")
+    extensions.configure<KotlinMultiplatformExtension> {
+      sourceSets.getByName("${target}Main") {
+        resources.srcDir(runtimeInteropDirectory.dir("src/webMain/resources"))
+        packageDirectory?.let(resources::srcDir)
       }
     }
-    doFirst {
-      for (name in listOf("maplibre-native-kotlin.mjs", "maplibre-native-kotlin.wasm")) {
-        check(moduleDirectory?.resolve(name)?.isFile == true) {
-          "Missing browser runtime $name; link bindings/kotlin/wasm into $moduleDirectory"
+    tasks.named<Copy>("${target}ProcessResources") {
+      dependsOn(verifyLocalBuild)
+      sbom?.let { from(it) { into("resources/sbom") } }
+      filesMatching("package.json") {
+        // Different backend versions keep KGP's generated npm packages distinct.
+        expand(packageProperties)
+      }
+      from(rootProject.file("LICENSE")) { into("META-INF") }
+      share?.let {
+        from(it.resolve("licenses")) { into("META-INF/licenses/maplibre-native-c") }
+      }
+      doFirst {
+        for (name in listOf("index.js", "maplibre_native_c.js", "maplibre_native_c_bg.wasm")) {
+          check(packageDirectory?.resolve(name)?.isFile == true) {
+            "Missing browser package $name in $packageDirectory; build a web preset"
+          }
         }
       }
     }
@@ -426,10 +394,22 @@ extensions.configure<MavenPublishBaseExtension> {
   coordinates(mavenGroup, mavenArtifact, mavenVersion)
   publishToMavenCentral()
   pom {
-    name.set("MapLibre Native FFI ${backend.displayName} runtime")
-    description.set(
-      "Native ${backend.displayName} runtime for the MapLibre Native FFI Kotlin binding.",
-    )
+    when (runtime) {
+      MaplibreRuntime.NATIVE -> {
+        name.set("MapLibre Native FFI runtime")
+        description.set(
+          "Native runtime for the MapLibre Native FFI Kotlin binding, with every render " +
+            "backend of each platform.",
+        )
+      }
+      MaplibreRuntime.WEBGL,
+      MaplibreRuntime.WEBGPU -> {
+        name.set("MapLibre Native FFI ${runtime.displayName} runtime")
+        description.set(
+          "Browser ${runtime.displayName} runtime for the MapLibre Native FFI Kotlin binding.",
+        )
+      }
+    }
   }
 }
 
@@ -437,9 +417,8 @@ canonicalizeKmpRootMetadata(
   group = mavenGroup,
   version = mavenVersion,
   targetModules =
-    when (backend) {
-      MaplibreRuntimeBackend.OPENGL,
-      MaplibreRuntimeBackend.VULKAN ->
+    when (runtime) {
+      MaplibreRuntime.NATIVE ->
         buildMap {
           put("android", "$mavenArtifact-android")
           AndroidTarget.entries.forEach { target ->
@@ -448,26 +427,19 @@ canonicalizeKmpRootMetadata(
               "$mavenArtifact-${target.kotlinNativeTarget.lowercase()}",
             )
           }
+          put("iosArm64", "$mavenArtifact-iosarm64")
+          put("iosSimulatorArm64", "$mavenArtifact-iossimulatorarm64")
+          put("tvosArm64", "$mavenArtifact-tvosarm64")
+          put("tvosSimulatorArm64", "$mavenArtifact-tvossimulatorarm64")
           put("jvm", "$mavenArtifact-jvm")
           put("linuxArm64", "$mavenArtifact-linuxarm64")
           put("linuxX64", "$mavenArtifact-linuxx64")
           put("macosArm64", "$mavenArtifact-macosarm64")
-          if (backend == MaplibreRuntimeBackend.OPENGL) {
-            put("wasmJs", "$mavenArtifact-wasm-js")
-          }
+          put("macosX64", "$mavenArtifact-macosx64")
         }
 
-      MaplibreRuntimeBackend.WEBGPU -> mapOf("wasmJs" to "$mavenArtifact-wasm-js")
-
-      MaplibreRuntimeBackend.METAL ->
-        mapOf(
-          "iosArm64" to "$mavenArtifact-iosarm64",
-          "iosSimulatorArm64" to "$mavenArtifact-iossimulatorarm64",
-          "tvosArm64" to "$mavenArtifact-tvosarm64",
-          "tvosSimulatorArm64" to "$mavenArtifact-tvossimulatorarm64",
-          "jvm" to "$mavenArtifact-jvm",
-          "macosArm64" to "$mavenArtifact-macosarm64",
-          "macosX64" to "$mavenArtifact-macosx64",
-        )
+      MaplibreRuntime.WEBGL,
+      MaplibreRuntime.WEBGPU ->
+        browserTargets.mapValues { (_, names) -> "$mavenArtifact-${names.second}" }
     },
 )

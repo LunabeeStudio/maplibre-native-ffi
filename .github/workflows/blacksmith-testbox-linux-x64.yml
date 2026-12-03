@@ -19,21 +19,21 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 120
     steps:
-      - uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1.8.2
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
-      - uses: useblacksmith/begin-testbox@22ff2ea5697369864347140857d218e42815b33c # v2
+      - uses: useblacksmith/begin-testbox@d5b883fecd6a7581c3f7467543b819abf8b80bbf # v2
         with:
           testbox_id: ${{ inputs.testbox_id }}
-      # Matches the linux-gnu-x64-egl target job, including source/submodule
-      # sync. Covers x64 GNU and musl presets with EGL or Vulkan. Android/OHOS
-      # emulators and Emscripten need the setup-ci-deps inputs of their matrix
-      # rows, which name their SDKs and devices. FreeBSD presets build here too,
+      # Matches the linux-gnu-x64 target job, including source/submodule
+      # sync. Covers the x64 GNU and musl presets, with EGL and Vulkan. Android/OHOS
+      # emulators and the web presets need the setup-ci-deps inputs of their
+      # matrix rows, which name their SDKs, tools and devices. FreeBSD presets build here too,
       # and their suites need QEMU and KVM access; see the FreeBSD steps in
       # setup-ci-deps.
       - uses: ./.github/actions/setup-ci-deps
         with:
-          software-gpu: egl
+          software-gpu: vulkan,egl
           zig: cache
           save-toolchains: true
       - name: Preserve the environment for Testbox SSH commands

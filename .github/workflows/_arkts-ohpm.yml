@@ -32,11 +32,11 @@ jobs:
       PACKAGE_SHA: ${{ inputs.sha }}
       PACKAGE_VERSION: ${{ inputs.version }}
     steps:
-      - uses: useblacksmith/checkout@2b9fe87d796feea153b455ec2f3125b471a7b0e7 # v1.8.2
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ env.PACKAGE_SHA }}
           persist-credentials: false
-      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: false
           install_args: core:node aqua:pnpm/pnpm python

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#MISE description="Run the Kotlin/JS and Kotlin/Wasm suites in headless Chromium against a web preset's browser package."
+#MISE dir="../.."
+#MISE shell="bash"
+#USAGE arg "<preset>"
+#USAGE arg "[backend]" default="" help="The preset's backend, which its module carries alone"
+#USAGE flag "--filter <filter>" help="Run only the tests that match this Gradle test filter"
+set -euo pipefail
+
+# The preset is checked before it builds, so a refusal names its reason.
+case "$usage_preset" in
+  web-wasm32-webgl) render_backend=webgl ;;
+  web-wasm32-webgpu) render_backend=webgpu ;;
+  *)
+    echo "The browser suites test the web-wasm32 presets, got: $usage_preset" >&2
+    exit 2
+    ;;
+esac
+mise run //:build "$usage_preset"
+module_dir="$(bindings/kotlin/scripts/stage-wasm-runtime.sh "$usage_preset")"
+gradle_args=(
+  -Pmaplibre.wasm.moduleDir="$module_dir"
+  -Pmaplibre.wasm.renderBackend="$render_backend"
+  -Pmaplibre.wasm.chromium="$(node scripts/find-chromium.mjs)"
+)
+# A filter applies to the test task before it, so each suite takes its own.
+tasks=()
+for task in :bindings:kotlin:jsBrowserTest :bindings:kotlin:wasmJsBrowserTest; do
+  tasks+=("$task")
+  if [[ -n "${usage_filter:-}" ]]; then
+    tasks+=(--tests "$usage_filter")
+  fi
+done
+./gradlew "${gradle_args[@]}" --continue "${tasks[@]}"

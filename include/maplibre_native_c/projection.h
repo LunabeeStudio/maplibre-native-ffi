@@ -6,6 +6,10 @@
 #ifndef MAPLIBRE_NATIVE_C_PROJECTION_H
 #define MAPLIBRE_NATIVE_C_PROJECTION_H
 
+#ifndef __cplusplus
+#include <stdbool.h>
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -17,14 +21,25 @@ extern "C" {
 #endif
 
 /**
- * Creates a projection that converts coordinates for one view of a map.
+ * Creates a projection that converts coordinates as a map does, for one view
+ * of it.
  *
- * Create it from the `view` of an mln_map_snapshot or an
- * mln_render_frame_result. The projection doesn't follow the map, so create a
- * new one after the map's camera or size changes.
+ * `view` is the view to convert for, such as a frame result's, or null for the
+ * map's current view. Over terrain, coordinates convert on the ground that the
+ * map drew. The projection doesn't follow the map, so create a new one after
+ * the map's view or terrain changes.
+ *
+ * When the map's style projection is a registered one, such as `identity`,
+ * coordinates convert in it for any `view`, even one from before the style
+ * projection changed: a view doesn't record a registered projection.
+ *
+ * Returns:
+ * - MLN_STATUS_INVALID_STATE until mln_runtime_create_map() completes with
+ *   MLN_STATUS_OK.
  */
+MLN_BINDING("execution=snapshot")
 MLN_API mln_status mln_map_projection_create(
-  const mln_map_view* view,
+  mln_map map, const mln_map_view* view MLN_BINDING("nullable=true"),
   mln_map_projection* out_projection MLN_BINDING("direction=out"),
   mln_diagnostic* out_diagnostic
 ) MLN_NOEXCEPT;
@@ -50,7 +65,8 @@ MLN_API mln_status mln_map_projection_get_camera(
 /**
  * Moves the projection's camera, without changing the map.
  *
- * Camera fields that `camera` doesn't set keep their values.
+ * Camera fields that `camera` doesn't set keep their values. The style
+ * projection stays as the view had it, even at another zoom.
  */
 MLN_API mln_status mln_map_projection_set_camera(
   mln_map_projection projection, const mln_camera_options* camera,
@@ -60,11 +76,25 @@ MLN_API mln_status mln_map_projection_set_camera(
 /**
  * Finds the screen point of a coordinate.
  *
- * The point is in the copy of the world nearest the camera's center.
+ * The point is in the copy of the world nearest the camera's center. On a
+ * globe, a coordinate on the far side also gets a point;
+ * mln_map_projection_is_location_occluded() says whether the globe hides it.
  */
 MLN_API mln_status mln_map_projection_pixel_for_lat_lng(
   mln_map_projection projection, mln_lat_lng coordinate,
   mln_screen_point* out_point MLN_BINDING("direction=out"),
+  mln_diagnostic* out_diagnostic
+) MLN_NOEXCEPT;
+
+/**
+ * Reports whether the globe hides a coordinate from the camera.
+ *
+ * Mercator hides nothing, so this reports false unless the view's style
+ * projection draws a globe.
+ */
+MLN_API mln_status mln_map_projection_is_location_occluded(
+  mln_map_projection projection, mln_lat_lng coordinate,
+  bool* out_occluded MLN_BINDING("direction=out"),
   mln_diagnostic* out_diagnostic
 ) MLN_NOEXCEPT;
 
@@ -137,11 +167,37 @@ MLN_API mln_status mln_map_projection_lat_lngs_for_pixels_unwrapped(
   mln_diagnostic* out_diagnostic
 ) MLN_NOEXCEPT;
 
+/** The height of the ground at a coordinate. */
+typedef struct mln_map_projection_terrain_elevation_result {
+  uint32_t size;
+  /** Whether the map drew terrain at the coordinate. */
+  bool has_elevation;
+  /**
+   * Meters above sea level, with the terrain's exaggeration. 0 without
+   * `has_elevation`.
+   */
+  double elevation_meters;
+} mln_map_projection_terrain_elevation_result;
+
+/** Reads the height of the terrain that the map drew at a coordinate. */
+MLN_API mln_status mln_map_projection_get_terrain_elevation(
+  mln_map_projection projection, mln_lat_lng coordinate,
+  mln_map_projection_terrain_elevation_result* out_result
+    MLN_BINDING("direction=out"),
+  mln_diagnostic* out_diagnostic
+) MLN_NOEXCEPT;
+
 /**
  * Computes how many meters one screen pixel covers at `latitude`, at the
  * projection's zoom.
  *
  * The result ignores the camera's pitch.
+ *
+ * When the map's style projection is a registered one, such as `identity`, a
+ * pixel can cover more meters in one direction than in another. The result is
+ * then the meters that a pixel covers from left to right on the screen, at
+ * `latitude` on the longitude of the camera's center, which a scale bar or an
+ * accuracy circle there measures with.
  */
 MLN_API mln_status mln_map_projection_meters_per_pixel_at_latitude(
   mln_map_projection projection, double latitude,
