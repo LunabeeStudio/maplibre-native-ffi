@@ -20,7 +20,18 @@ rules: `CLAUDE.md`.
   `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`), so syncs
   stay clean.
 - Ticket PRs target `cumbly`, squash-merged. Cut upstream PRs from `main`.
-- Send engine changes to mln-rs (upstream or Lunabee fork), then move pin.
+- Engine change needed → first look for FFI-side fix (bindgen, runtime) the
+  mln-rs C contract (`ffi/c/README.md`) allows. Unavoidable → Lunabee fork of
+  mln-rs (LunabeeStudio org), never PR to upstream mln-rs. Then move pin.
+- **Engine-only bump**, ahead of upstream FFI:
+  `.claude/skills/upstream-sync/sync.sh --engine <mln-rs ref> [--branch <name>]`
+  (default branch `sync/mln-rs-<sha>`), then `sync-c-headers` +
+  `bindings:generate`, PR. `sync.sh --report [<ref>]` lists mln-rs commits
+  between pins, flags breaking / C header / web / WebGPU. Pin conflict at a
+  sync: keep pin descending from other, ask when diverged.
+- Cumbly ahead of upstream (CUM-123, mln-rs `3f1dd02`): only kotlin, typescript,
+  swift, zig regenerated; dart, dotnet, go, gobject, python stale until
+  upstream's own bump.
 - History: up to `v0.202611.0` engine was MapLibre Native C++
   (`LunabeeStudio/maplibre-native`, branch `cumbly-ffi`). Sync to `v0.202612.1`
   dropped it. `mln_map_set_center_clamped_to_ground` became mln-rs viewport
