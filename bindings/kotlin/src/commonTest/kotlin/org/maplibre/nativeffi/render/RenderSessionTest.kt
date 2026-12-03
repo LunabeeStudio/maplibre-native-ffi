@@ -10,15 +10,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.maplibre.nativeffi.CustomGeometrySourceOptions
 import org.maplibre.nativeffi.GpuSync
 import org.maplibre.nativeffi.GpuSyncKind
 import org.maplibre.nativeffi.MapMode
-import org.maplibre.nativeffi.MaplibreException
+import org.maplibre.nativeffi.PluginGeometrySourceOptions
+import org.maplibre.nativeffi.PluginSourceHandler
+import org.maplibre.nativeffi.PluginSourceTypeOptions
+import org.maplibre.nativeffi.PluginSourceTypeOptionsKindOptions
+import org.maplibre.nativeffi.PluginTileFetchInfo
+import org.maplibre.nativeffi.PluginTileJson
+import org.maplibre.nativeffi.PluginTileResponse
+import org.maplibre.nativeffi.RegistryBuilderHandle
 import org.maplibre.nativeffi.RenderDriverKind
 import org.maplibre.nativeffi.RenderResult
 import org.maplibre.nativeffi.RenderSessionAttachOptions
 import org.maplibre.nativeffi.RenderSessionState
+import org.maplibre.nativeffi.RuntimeOptions
 import org.maplibre.nativeffi.Status
 import org.maplibre.nativeffi.assertFailsWithStatus
 import org.maplibre.nativeffi.awaitWithin
@@ -64,43 +71,48 @@ class RenderSessionTest {
 
   @OptIn(ExperimentalAtomicApi::class)
   @Test
-  fun aCustomSourceAnswersThroughTheMapItBorrows() = runSuspendTest {
-    // A continuous map asks for its tiles as it renders.
-    withOffscreenSession(mapMode = MapMode.CONTINUOUS) {
-      val map = mapFixture.map
-      val calls = AtomicReference(emptyList<Triple<ULong, String, Status?>>())
-      setStyle(RED_BACKGROUND_STYLE)
-      complete(
-        map.addCustomGeometrySource(
-          "custom",
-          CustomGeometrySourceOptions(
-            fetchTile = { borrowed, sourceId, tile ->
-              borrowed.discarding.setCustomGeometrySourceTileData(
-                sourceId,
-                tile,
-                """{"type":"FeatureCollection","features":[]}""",
+  fun aPluginSourceAnswersThroughTheRegistryTheRuntimeUses() = runSuspendTest {
+    val fetches = AtomicReference(emptyList<PluginTileFetchInfo>())
+    val registry =
+      RegistryBuilderHandle.create().use { builder ->
+        builder.registerBuiltins()
+        builder.registerSourceType(
+          PluginSourceTypeOptions(
+            name = "app-data",
+            kindOptions =
+              PluginSourceTypeOptionsKindOptions.Geometry(PluginGeometrySourceOptions()),
+          ),
+          PluginSourceHandler(
+            fetchTile = { info, request ->
+              request.deliver(
+                PluginTileResponse.Geojson(
+                  PluginTileJson(json = """{"type":"FeatureCollection","features":[]}"""),
+                ),
               )
-              // The callback borrows the map, so it can't release it.
-              val refusal =
-                try {
-                  borrowed.dispose()
-                  null
-                } catch (error: MaplibreException) {
-                  error.status
-                }
-              calls.update { it + Triple(borrowed.id, sourceId, refusal) }
+              fetches.update { it + info }
             },
           ),
-        ),
-        "the source",
-      )
-      complete(
-        map.addStyleLayerJson("""{"id":"dots","type":"circle","source":"custom"}"""),
-        "the layer",
-      )
-      renderUntil("a tile fetch") { calls.load().isNotEmpty() }
-      assertEquals(Triple(map.id, "custom", Status.INVALID_STATE), calls.load().first())
-      assertFalse(map.isClosed)
+        )
+        builder.build()
+      }
+    try {
+      // A continuous map asks for its tiles as it renders.
+      withOffscreenSession(
+        mapMode = MapMode.CONTINUOUS,
+        runtimeOptions = RuntimeOptions(registry = registry),
+      ) {
+        val map = mapFixture.map
+        setStyle(RED_BACKGROUND_STYLE)
+        complete(map.addStyleSourceJson("custom", """{"type":"app-data"}"""), "the source")
+        complete(
+          map.addStyleLayerJson("""{"id":"dots","type":"circle","source":"custom"}"""),
+          "the layer",
+        )
+        renderUntil("a tile fetch") { fetches.load().isNotEmpty() }
+        assertEquals("custom", fetches.load().first().sourceId)
+      }
+    } finally {
+      registry.release()
     }
   }
 

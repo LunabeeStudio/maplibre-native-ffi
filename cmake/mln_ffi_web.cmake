@@ -76,8 +76,11 @@ function(mln_ffi_add_web_package target)
     CONFIGURE_DEPENDS
     "${MLN_FFI_MLN_RS_DIR}/crates/*.rs"
     "${MLN_FFI_MLN_RS_DIR}/crates/*.js"
+    "${MLN_FFI_MLN_RS_DIR}/ffi/*.rs"
+    "${MLN_FFI_MLN_RS_DIR}/ffi/*.js"
     "${MLN_FFI_MLN_RS_DIR}/vendor/*.rs"
     "${MLN_FFI_MLN_RS_DIR}/crates/*/Cargo.toml"
+    "${MLN_FFI_MLN_RS_DIR}/ffi/*/Cargo.toml"
     "${MLN_FFI_MLN_RS_DIR}/vendor/*/Cargo.toml")
   add_custom_command(
     OUTPUT "${package}/maplibre_native_c_bg.wasm"

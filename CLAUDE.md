@@ -26,13 +26,12 @@ It is built from two layers:
 
 The engine is [mln-rs](https://github.com/maplibre/mln-rs), MapLibre Native's
 Rust port, at the commit the merged upstream tag pins (`third_party/mln-rs`).
-Answer engine and C API questions from it: its `crates/mln_c` (`ffi/c` in later
-mln-rs) defines the C API, and `include/` copies its headers
-(`mise run sync-c-headers`). In the browser it is a wasm-bindgen package for
-`wasm32-unknown-unknown` with wgpu on the browser's WebGPU, built by the
-`web-wasm32-webgpu` preset with the tools of `mise -E web`. It runs on the
-thread that loads it and needs no cross-origin isolation. Make an engine change
-in mln-rs, upstream or in a Lunabee fork, and update the pin.
+Answer engine and C API questions from it: its `ffi/c` defines the C API, and
+`include/` copies its headers (`mise run sync-c-headers`). In the browser it is
+a wasm-bindgen package for `wasm32-unknown-unknown` with wgpu on the browser's
+WebGPU, built by the `web-wasm32-webgpu` preset with the tools of `mise -E web`.
+It runs on the thread that loads it and needs no cross-origin isolation. Make an
+engine change in mln-rs, upstream or in a Lunabee fork, and update the pin.
 
 Up to `v0.202611.0`, the branch ran MapLibre Native (C++): its submodule
 `third_party/maplibre-native` pinned `LunabeeStudio/maplibre-native`, branch

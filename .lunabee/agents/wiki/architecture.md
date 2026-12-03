@@ -6,16 +6,19 @@ How repo fits together. Source of truth: `AGENTS.md`,
 ## Layers
 
 1. **Engine: mln-rs** (`third_party/mln-rs`, submodule). Rust port of MapLibre
-   Native. `crates/mln_c` crate defines + implements C API (headers in
-   `crates/mln_c/include`). Preset build runs Cargo on it into `build/cargo`.
-   Never edit here: change mln-rs, then bump pin.
+   Native. `ffi/c` crate defines + implements C API (headers in `ffi/c/include`;
+   `crates/mln_c` before mln-rs#1307). Preset build runs Cargo on it into
+   `build/cargo`. Never edit here: change mln-rs, then bump pin.
 2. **C headers copy** (`include/`). `mise run sync-c-headers` refreshes from
    mln-rs. Preset configure fails while two differ.
 3. **Generator** (`tools/bindgen/`, Python). Reads C headers (`frontend.py`,
    `compiler.py`, `semantic.py`, `model.py`), writes each language's native
    declarations + public API via `emitters/<lang>*.py`. Run:
    `mise run bindings:generate`. `bindings/generated-files.json` lists outputs.
-   Never hand-edit generated files.
+   Never hand-edit generated files. Subset:
+   `-- --language kotlin --language typescript …` (others keep their files).
+   Skips `native_only` declarations (plugin layer SDK). Handle field of a
+   record = optional unless `required=true`.
 4. **Bindings** (`bindings/<lang>/`): dart, dotnet, go, gobject, kotlin, python,
    swift, typescript, zig. Each = generated code + handwritten runtime. Low
    level, mirrors C API + other bindings.
