@@ -47,7 +47,13 @@ fetch() { # source -> cached path
 
 toml_value() { # file key -> first value of `key = "..."` or `key = { version = "..." }`
   [[ -f "$1" ]] || return 0
-  sed -n -E "s/^\"?$2\"?[[:space:]]*=[[:space:]]*(\{[^}]*version[[:space:]]*=[[:space:]]*)?\"([^\"]+)\".*/\2/p" "$1" | head -n 1
+  awk -v k="$2" '{
+    i = index($0, "="); if (!i) next
+    key = substr($0, 1, i - 1); gsub(/[ \t"]/, "", key); if (key != k) next
+    rest = substr($0, i + 1)
+    if (match(rest, /version[ \t]*=[ \t]*"[^"]+"/)) rest = substr(rest, RSTART, RLENGTH)
+    if (match(rest, /"[^"]+"/)) { print substr(rest, RSTART + 1, RLENGTH - 2); exit }
+  }' "$1"
 }
 
 lock_version() { # Cargo.lock package
