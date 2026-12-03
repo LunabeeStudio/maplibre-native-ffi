@@ -19,20 +19,11 @@ When it builds, the package downloads the C library for your target.
 
 ## Choose a backend
 
-The package uses your platform's
-[default backend](/maplibre-native-ffi/install/#choose-a-backend). To choose
-another, map an operating system to a backend in your app's pubspec:
-
-```yaml title="pubspec.yaml"
-hooks:
-  user_defines:
-    maplibre_native_ffi:
-      backend:
-        android: vulkan
-```
-
-The operating systems are `android`, `ios`, `linux`, `macos`, and `windows`. The
-backends are `opengl`, `metal`, and `vulkan`.
+The C library carries every
+[backend](/maplibre-native-ffi/install/#choose-a-backend) of your platform. A
+render session draws with the backend of its GPU device: create one with
+`GpuDeviceHandle.create(options: GpuDeviceOptions(backend: RenderBackend.openGl))`
+to choose a backend, or attach without a device to take the platform's default.
 
 ## Android
 

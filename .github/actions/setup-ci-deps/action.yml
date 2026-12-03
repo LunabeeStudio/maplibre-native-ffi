@@ -6,8 +6,8 @@ description: Install the toolchain and target-specific CI prerequisites
 inputs:
   mise-env:
     description:
-      The mise configuration environment that supplies the target's SDK, such as
-      emscripten or ohos
+      The mise configuration environment that supplies the target's SDK or
+      tools, such as web or ohos
     required: false
     default: ""
   device:
@@ -18,8 +18,8 @@ inputs:
     default: ""
   software-gpu:
     description:
-      The render backend, egl, vulkan, or wgl, whose software driver stands in
-      for the GPU that the runners lack
+      The graphics APIs, separated by commas, such as vulkan,egl or vulkan,wgl,
+      whose software drivers stand in for the GPU that the runners lack
     required: false
     default: ""
   sccache-access-key-id:
@@ -107,11 +107,15 @@ runs:
     - name: Install MSYS2 MinGW toolchain
       if: ${{ runner.os == 'Windows' }}
       id: msys2
-      uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
       with:
         msystem: ${{ runner.arch == 'ARM64' && 'CLANGARM64' || 'MINGW64' }}
         path-type: inherit
         update: true
+        # Saving the package cache first prunes it with paccache, which the
+        # upgrade above can leave missing. The packages download in under a
+        # minute without it.
+        cache: false
         pacboy: clang:p llvm:p pkgconf:p
 
     - name: Select MSYS2 prefix
@@ -149,31 +153,36 @@ runs:
           echo "MISE_DISABLE_TOOLS=http:oniro-emulator" >> "$GITHUB_ENV"
         fi
 
-    # The gitlink SHA is what decides the checkout, so key on it directly. A
-    # tag file can be left behind by a pin bump; the recorded commit cannot.
-    - name: Resolve the MapLibre Native pin
-      id: mln-pin
+    # The gitlink SHAs are what decide the checkouts, so key on them directly.
+    # A tag file can be left behind by a pin bump; the recorded commit cannot.
+    - name: Resolve the submodule pins
+      id: submodule-pins
       shell: bash
       run: >-
-        echo "sha=$(git ls-tree HEAD third_party/maplibre-native | awk '{print
-        $3}')" >> "$GITHUB_OUTPUT"
+        echo "sha=$(git ls-tree HEAD third_party/mln-rs
+        third_party/Vulkan-Headers | awk '{print $3}' | tr '\n' '-')" >>
+        "$GITHUB_OUTPUT"
 
-    - name: Cache MapLibre Native source
+    - name: Cache submodule sources
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          third_party/maplibre-native
-          .git/modules/third_party/maplibre-native
+          third_party/mln-rs
+          third_party/Vulkan-Headers
+          .git/modules/third_party/mln-rs
+          .git/modules/third_party/Vulkan-Headers
         key:
-          mln-src-v4-${{ hashFiles('.gitmodules', 'tools/deps/sync-submodules')
-          }}-${{ steps.mln-pin.outputs.sha }}
-        # Restore only caches created with the current selective-sync logic.
-        # A stale submodule worktree can otherwise report the recorded commit
-        # while retaining files from the previous checkout.
+          submodules-v1-${{ hashFiles('.gitmodules',
+          'tools/deps/sync-submodules') }}-${{ steps.submodule-pins.outputs.sha
+          }}
+        # Restore only caches created with the current sync logic. A stale
+        # submodule worktree can otherwise report the recorded commit while
+        # retaining files from the previous checkout.
         restore-keys: |
-          mln-src-v4-${{ hashFiles('.gitmodules', 'tools/deps/sync-submodules') }}-
+          submodules-v1-${{ hashFiles('.gitmodules', 'tools/deps/sync-submodules') }}-
 
-    - name: Sync MapLibre Native source
+    # Checks out mln-rs and the Vulkan headers at their pins.
+    - name: Sync submodule sources
       shell: bash
       run: tools/deps/sync-submodules
 
@@ -194,21 +203,16 @@ runs:
       if: ${{ runner.os == 'Linux' && inputs.software-gpu != '' }}
       shell: bash
       run: |
-        # The native suites' Wayland cases run a compositor of their own on
-        # libwayland-server, and EGL presents to it through libwayland-egl.
         sudo apt-get update
         sudo apt-get install --no-install-recommends --yes \
           libegl-mesa0 \
           libgl1-mesa-dri \
           libvulkan1 \
-          libwayland-client0 \
-          libwayland-egl1 \
-          libwayland-server0 \
           mesa-utils \
           mesa-utils-extra \
           mesa-vulkan-drivers
-        # Software rendering is slower than hardware, so the native suites
-        # stretch their waits and hang watchdog to match.
+        # Software rendering is slower than hardware, so the test suites
+        # stretch their waits to match.
         {
           echo "EGL_PLATFORM=surfaceless"
           echo "LIBGL_ALWAYS_SOFTWARE=true"
@@ -216,8 +220,8 @@ runs:
         } >> "$GITHUB_ENV"
 
     # devices-cli runs one emulator per 8 GiB of RAM by default, which leaves a
-    # 16 GiB runner, whose kernel keeps some, room for one. The EGL job's
-    # suites run on API 26 and API 36 at once.
+    # 16 GiB runner, whose kernel keeps some, room for one. The x64 job's
+    # OpenGL ES suites run on API 26 and its other suites on API 36, at once.
     - name: Let the Android emulators run side by side
       if: ${{ runner.os == 'Linux' && inputs.device == 'Android emulator' }}
       shell: bash
@@ -275,11 +279,12 @@ runs:
         test -w /dev/kvm
 
     - name: Use Windows Vulkan software driver
-      if: ${{ runner.os == 'Windows' && inputs.software-gpu == 'vulkan' }}
+      if:
+        ${{ runner.os == 'Windows' && contains(inputs.software-gpu, 'vulkan') }}
       uses: ./.github/actions/setup-windows-vulkan-software
 
     - name: Use Windows OpenGL software driver
-      if: ${{ runner.os == 'Windows' && inputs.software-gpu == 'wgl' }}
+      if: ${{ runner.os == 'Windows' && contains(inputs.software-gpu, 'wgl') }}
       uses: ./.github/actions/setup-windows-opengl-software
 
     - name: Cache Cargo packages
@@ -289,14 +294,14 @@ runs:
           ~/.cargo/registry/index/
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
-        # The workspace lock file alone: a `**` glob also matches the
-        # submodule's, which an earlier step restores from another cache, so the
-        # key would depend on that cache's contents.
+        # The workspace's lock file, and mln-rs's, whose crates the native
+        # build compiles. The submodule's comes from the sync step above, and a
+        # `**` glob would also match lock files deeper in its tree.
         key:
-          ${{ runner.os }}-${{ runner.arch }}-cargo-registry-v2-${{
-          hashFiles('Cargo.lock') }}
+          ${{ runner.os }}-${{ runner.arch }}-cargo-registry-v3-${{
+          hashFiles('Cargo.lock', 'third_party/mln-rs/Cargo.lock') }}
         restore-keys: |
-          ${{ runner.os }}-${{ runner.arch }}-cargo-registry-v2-
+          ${{ runner.os }}-${{ runner.arch }}-cargo-registry-v3-
 
     # uv, pnpm, and NuGet each default to a different per-OS cache location, and
     # some of those paths carry a tool-version suffix. Pinning them under one
@@ -384,7 +389,7 @@ runs:
     # in the version catalog fixes all three, so the key is that file's hash,
     # and an exact hit skips the save.
     - name: Cache Kotlin/Wasm tooling
-      if: ${{ inputs.gradle == 'true' && inputs.mise-env == 'emscripten' }}
+      if: ${{ inputs.gradle == 'true' && inputs.mise-env == 'web' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -430,8 +435,9 @@ runs:
         "GRADLE_OPTS=$gradleOptions" >> $env:GITHUB_ENV
 
     - name: Install Windows Vulkan SDK
-      if: ${{ runner.os == 'Windows' && inputs.software-gpu == 'vulkan' }}
-      uses: jakoch/install-vulkan-sdk-action@d17de7e2f5e50efb5d2123efed18497d3c58c533 # v1.7.0
+      if:
+        ${{ runner.os == 'Windows' && contains(inputs.software-gpu, 'vulkan') }}
+      uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
       with:
         # The action's cache key is the OS, architecture and this version, and a
         # hit returns before the runtime is installed, so the entry saved
@@ -439,6 +445,12 @@ runs:
         # is the only part of that key this action exposes, so a patch bump is
         # what retires the entry.
         vulkan_version: 1.4.363.0
+        # The cache stores a folder outside the workspace by its path from the
+        # workspace, and runners don't keep the workspace on one drive, so the
+        # action's default of C:\VulkanSDK can restore to another drive's root
+        # where the action never looks. The runner's temp folder stays the
+        # same path from the workspace.
+        destination: ${{ runner.temp }}/VulkanSDK
         cache: true
         stripdown: true
         # The SDK alone carries vulkan-1.lib but not the loader it imports, so
@@ -450,7 +462,8 @@ runs:
     # directory to both ordinary processes and runtimes with isolated DLL
     # search paths, such as Python 3.8+.
     - name: Expose the Vulkan loader
-      if: ${{ runner.os == 'Windows' && inputs.software-gpu == 'vulkan' }}
+      if:
+        ${{ runner.os == 'Windows' && contains(inputs.software-gpu, 'vulkan') }}
       shell: pwsh
       run: |
         # Where the loader sits differs by runner: the x64 SDK groups it under
@@ -505,16 +518,14 @@ runs:
         # repository cache. Re-fetching one costs less than the eviction pressure an
         # entry that size adds.
         #
-        # mise keeps emsdk and the OpenHarmony SDK in content-addressed
-        # `<tool>-<hash>` directories, which `<tool>/` links to, so `emsdk*` and
-        # `ohos-sdk*` exclude both. The `http:` backend's installs have no hash.
+        # mise keeps the OpenHarmony SDK in content-addressed `<tool>-<hash>`
+        # directories, which `<tool>/` links to, so `ohos-sdk*` excludes both. The `http:` backend's installs have no hash.
         # The OpenHarmony SDK's hash covers the archive but not the plugin, so a
         # cached install could also predate the plugin's current layout. Its
         # plugin is excluded too: mise keeps an installed plugin when its
         # `[plugins]` tag changes, so a near-miss restore would run the old tag.
         path: |
           ~/.local/share/mise
-          !~/.local/share/mise/installs/emsdk*
           !~/.local/share/mise/installs/http-oniro-emulator
           !~/.local/share/mise/installs/ohos-sdk*
           !~/.local/share/mise/plugins/ohos-sdk
@@ -528,7 +539,7 @@ runs:
           ${{ steps.toolchain-key.outputs.prefix }}-
 
     - name: Bootstrap repository
-      uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       env:
         GITHUB_TOKEN: ${{ github.token }}
       with:
@@ -609,7 +620,6 @@ runs:
         # Matches the restore above, exclusions included.
         path: |
           ~/.local/share/mise
-          !~/.local/share/mise/installs/emsdk*
           !~/.local/share/mise/installs/http-oniro-emulator
           !~/.local/share/mise/installs/ohos-sdk*
           !~/.local/share/mise/plugins/ohos-sdk

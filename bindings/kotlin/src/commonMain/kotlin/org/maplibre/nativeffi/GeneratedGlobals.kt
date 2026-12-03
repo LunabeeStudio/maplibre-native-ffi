@@ -114,8 +114,15 @@ public fun setLogCallback(handler: LogHandler): Unit =
 /**
  * Computes the size in pixels of a target with a logical size and scale factor.
  *
+ * This is the size at which the library draws a surface or exported target of `extent`. A dimension
+ * is zero for a target too small to cover a pixel, which the library draws no frames into.
+ *
  * See `mln_logical_extent_physical_size` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ *
+ * Errors:
+ *
+ * - `Status.INVALID_ARGUMENT` when the scaled size doesn't fit in `uint32_t`.
  */
 public fun logicalExtentPhysicalSize(extent: LogicalExtent): LogicalExtentPhysicalSizeResult =
   nativeCall(null, null) {
@@ -161,22 +168,6 @@ public fun openGlSupportedContextProviderMask(): OpenGlContextProviderFlag =
   nativeCall(null, null) {
     val raw = C.mln_open_gl_supported_context_provider_mask()
     OpenGlContextProviderFlag.of(raw.toUInt())
-  }
-
-/**
- * Returns the function that registers a plugin's style layer types.
- *
- * Pass the function to the plugin's registration entry point before loading a style that uses the
- * plugin's layer types. Plugin callbacks run on library threads and can keep running while the
- * process exits, so they must not use state that the process destroys at exit.
- *
- * See `mln_plugin_get_register_function_v1` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin_8h.html).
- */
-public fun getPluginRegisterFunctionV1(): NativePointer =
-  nativeCall(null, null) {
-    val raw = C.mln_plugin_get_register_function_v1()
-    NativePointer.ofAddress(raw)
   }
 
 /**

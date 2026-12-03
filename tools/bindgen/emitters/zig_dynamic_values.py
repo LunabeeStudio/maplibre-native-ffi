@@ -3,16 +3,31 @@
 from dataclasses import replace
 
 from ..model import Unsupported
-from ..semantic import required_callbacks
-from .rust_dynamic_values import dynamic
+from ..semantic import empty_variant_name, required_callbacks
 from .zig import doc, identifier
 from .zig_values import field_default
+
+
+def dynamic(value):
+    """Whether a value holds a buffer, an array, a reference, a union, or a
+    callback registration, itself or in a member."""
+    return (
+        bool(value.registration)
+        or value.kind in {"buffer", "array", "reference", "union"}
+        or any(dynamic(f.value) for f in value.fields if f.role == "value")
+    )
 
 
 def slice_of(values, value):
     """The array field of a `kind=slice` record, which Zig presents as a slice
     in place of the record."""
     return values.bound.slices.get(value.native) if value.kind == "record" else None
+
+
+def fixed(value):
+    """Whether an array fills the fixed extent that its record holds in place,
+    which Zig presents as an array of that length. A counted one is a slice."""
+    return value.extent is not None and not value.counted_inline
 
 
 def public(values, value):
@@ -23,7 +38,7 @@ def public(values, value):
     elif value.kind == "array":
         typ = (
             f"[{value.length}]{values.public(value.element)}"
-            if value.ctype.kind == "array"
+            if fixed(value)
             else f"[]const {values.public(value.element)}"
         )
     elif value.kind == "reference":
@@ -54,16 +69,21 @@ def encode(values, value, source, depth=0):
     if value.kind == "reference":
         return f"try marshal.store(allocator, {encode(values, value.element, source)})"
     if value.kind == "array":
-        if value.element.kind == "scalar" and value.ctype.kind != "array":
+        if value.element.kind == "scalar" and value.extent is None:
             return f"{source}.ptr"
         native = values.native_type(value.element)
-        fixed = value.ctype.kind == "array"
-        storage = (
-            f"var items: [{value.length}]{native} = undefined;"
-            if fixed
-            else f"const items = try allocator.alloc({native}, {source}.len);"
-        )
-        return f"blk: {{ {storage} for ({source}, 0..) |{item}, index| items[index] = {encode(values, value.element, item, depth + 1)}; break :blk items{'' if fixed else '.ptr'}; }}"
+        inline = value.extent is not None
+        if value.counted_inline:
+            # The elements in use, then zeroed storage up to the extent.
+            storage = (
+                f"if ({source}.len > {value.extent}) return error.InvalidArgument; "
+                f"var items = std.mem.zeroes([{value.extent}]{native});"
+            )
+        elif inline:
+            storage = f"var items: [{value.length}]{native} = undefined;"
+        else:
+            storage = f"const items = try allocator.alloc({native}, {source}.len);"
+        return f"blk: {{ {storage} for ({source}, 0..) |{item}, index| items[index] = {encode(values, value.element, item, depth + 1)}; break :blk items{'' if inline else '.ptr'}; }}"
     if value.kind in {"scalar", "native_pointer"}:
         return source
     return to_native(value, source)
@@ -80,7 +100,7 @@ def encoding(value) -> tuple[bool, bool]:
         return True, encoding(value.element)[1]
     if value.kind == "array":
         allocates, roots = encoding(value.element)
-        if value.ctype.kind == "array":
+        if value.extent is not None:
             return allocates, roots
         return value.element.kind != "scalar" or allocates, roots
     if value.kind in {"record", "union"}:
@@ -124,7 +144,7 @@ def borrows(values, value):
     if slice_of(values, value):
         return False
     if value.kind == "array":
-        return value.ctype.kind == "array" and borrows(values, value.element)
+        return fixed(value) and borrows(values, value.element)
     if value.kind == "reference":
         return borrows(values, value.element)
     if value.kind in {"record", "union"}:
@@ -195,23 +215,27 @@ def decode(values, value, source, context="raw", borrowed=False):
             borrowed,
         )
     if value.kind == "array":
-        fixed = value.ctype.kind == "array"
         count = (
             value.length
             if value.length.isdigit()
             else context + "." + identifier(value.length)
         )
-        items = (
-            source
-            if fixed
-            else f"try marshal.nativeSlice({values.native_type(value.element)}, {source}, {count})"
-        )
+        if fixed(value):
+            items = source
+        elif value.counted_inline:
+            # The count selects the elements in use, never past the extent.
+            items = f"(if ({count} <= {value.extent}) {source}[0..{count}] else return error.NativeError)"
+        else:
+            items = f"try marshal.nativeSlice({values.native_type(value.element)}, {source}, {count})"
         storage = (
             f"var copied: [{value.length}]{values.public(value.element)} = undefined;"
-            if fixed
+            if fixed(value)
             else f"const copied = try allocator.alloc({values.public(value.element)}, {count});"
         )
         copied = decode(values, value.element, "item", context, borrowed)
+        if value.counted_inline:
+            # Checks the count before it allocates for it.
+            return f"blk: {{ const in_use = {items}; const copied = try allocator.alloc({values.public(value.element)}, in_use.len); for (in_use, 0..) |item, index| copied[index] = {copied}; break :blk copied; }}"
         if value.stride:
             return f"blk: {{ {storage} for (0..{count}) |index| {{ const item = try marshal.stridedAt({values.native_type(value.element)}, {source}, {count}, {context}.{identifier(value.stride)}, index); copied[index] = {copied}; }} break :blk copied; }}"
         return f"blk: {{ {storage} for ({items}, 0..) |item, index| copied[index] = {copied}; break :blk copied; }}"
@@ -233,8 +257,8 @@ def variant(values, union, owner, source, context, borrowed=False):
         f"c.{field.presence.variant} => .{{ .{identifier(field.name)} = {decode(values, field.value, source + '.' + identifier(field.name), context, borrowed)} }}"
         for field in union.fields
     )
-    if union.empty_variant:
-        cases += f", c.{union.empty_variant[0]} => .empty"
+    if (empty := empty_variant_name(union)) is not None:
+        cases += f", c.{union.empty_variant[0]} => .{identifier(empty)}"
     unknown = (
         "else => |tag| .{ .unknown = @intCast(tag) }"
         if owner.native in values.bound.returned
@@ -250,8 +274,8 @@ def submit(values, union, owner, source, place):
         f".{identifier(member.name)} => |item| {{ {tag} = c.{member.presence.variant}; {place}.{identifier(member.name)} = {encode(values, member.value, 'item')}; }},"
         for member in union.fields
     ]
-    if union.empty_variant:
-        cases.append(f".empty => {tag} = c.{union.empty_variant[0]},")
+    if (empty := empty_variant_name(union)) is not None:
+        cases.append(f".{identifier(empty)} => {tag} = c.{union.empty_variant[0]},")
     if owner.native in values.bound.returned:
         cases.append(".unknown => return error.InvalidArgument,")
     return f"        switch ({source}) {{ {' '.join(cases)} }}"

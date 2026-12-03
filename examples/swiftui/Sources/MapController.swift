@@ -1,12 +1,11 @@
-// A continuous map on a CAMetalLayer. The view reports its layer, size, and
-// scale factor, and the scene reports whether the window is visible. The
-// controller attaches a session to the layer, and keeps the map and session
-// as these change. Everything else matches the browser example in
+// A continuous map on a CAMetalLayer. The view reports itself, its size, and
+// its scale factor, and the scene reports whether the window is visible. The
+// controller attaches a session to the view's layer, and keeps the map and
+// session as these change. Everything else matches the browser example in
 // examples/browser.
 
 import MaplibreNativeFFI
 import Observation
-import QuartzCore
 
 private let styleUrl = "https://tiles.openfreemap.org/styles/liberty"
 
@@ -30,20 +29,19 @@ final class MapController {
   @ObservationIgnored private var failed = false
 
   @ObservationIgnored private var runtime: RuntimeHandle?
-  @ObservationIgnored private var pacer: FramePacerHandle?
-  @ObservationIgnored private(set) var map: MapHandle?
+  @ObservationIgnored private var map: MapHandle?
   @ObservationIgnored private var session: RenderSessionHandle?
+  /// Moves the map's camera with the view's input.
+  @ObservationIgnored private(set) var gestures: GestureRecognizerHandle?
 
   // What the view reports.
-  @ObservationIgnored private var layer: CAMetalLayer?
+  @ObservationIgnored private weak var view: MetalView?
   @ObservationIgnored private var size: LogicalSize?
   @ObservationIgnored private var scaleFactor: Double?
   @ObservationIgnored private var visible = true
 
-  // What the map and session have.
-  @ObservationIgnored private var mapScaleFactor: Double?
-  @ObservationIgnored private var camera = initialCamera
-  @ObservationIgnored private var sessionSize: LogicalSize?
+  // What the session has.
+  @ObservationIgnored private var sessionExtent: LogicalExtent?
   @ObservationIgnored private var hasTarget = false
 
   // Changes to the map and session run one at a time, in order.
@@ -63,22 +61,23 @@ final class MapController {
     let previous = changes
     changes = Task {
       await previous?.value
-      let (session, map, runtime, pacer) = (session, map, runtime, pacer)
+      let (session, map, runtime) = (session, map, runtime)
+      gestures?.release()
+      gestures = nil
       self.session = nil
       self.map = nil
       self.runtime = nil
-      self.pacer = nil
-      mapScaleFactor = nil
+      sessionExtent = nil
       hasTarget = false
       try? await session?.release()
       try? map?.dispose()
       try? runtime?.dispose()
-      pacer?.release()
     }
   }
 
-  func setLayer(_ layer: CAMetalLayer?) {
-    self.layer = layer
+  /// The view, while it is in a window.
+  func setView(_ view: MetalView?) {
+    self.view = view
     update()
   }
 
@@ -119,74 +118,64 @@ final class MapController {
     // The platform takes the surface away, as when the app goes to the
     // background or the view leaves its window. Release it from the session,
     // and keep the session and its tiles for when the view shows again. This
-    // runs even after a failure, since the session can still render.
-    guard visible, let layer else {
+    // runs even after a failure, since the session can still render. A
+    // layer's release and replacement complete without a GPU sync.
+    guard visible, let view else {
       if let session, hasTarget {
         hasTarget = false
-        try await session.releaseTarget()
+        _ = try await session.releaseTarget()
       }
       return
     }
     guard !failed else { return }
 
-    // A map renders at one scale factor for its life, so a move to a display
-    // of another density takes a new map and session. The new map keeps the
-    // camera.
-    if let map, mapScaleFactor != scaleFactor {
-      let current = try map.getSnapshot().view.camera
-      camera = CameraOptions(
-        center: current.center,
-        zoom: current.zoom,
-        bearing: current.bearing,
-        pitch: current.pitch
-      )
-      // Frame wakes that are already queued find no session to drain.
-      let retired = session
-      session = nil
-      try await retired?.release()
-      try map.dispose()
-      self.map = nil
-    }
-
+    let extent = LogicalExtent(
+      width: size.width,
+      height: size.height,
+      scaleFactor: scaleFactor
+    )
     let map: MapHandle
     if let current = self.map {
       map = current
     } else {
-      map = try await createMap(size: size, scaleFactor: scaleFactor)
+      map = try await createMap(extent: extent)
     }
-    guard let session else {
-      try attach(map: map, layer: layer, size: size)
+    guard let session, let sessionExtent else {
+      try attach(map: map, view: view, extent: extent)
       return
     }
     if !hasTarget {
-      try await session.setMetalSurfaceTarget(
-        replacement: MetalSurfaceReplacement(logicalSize: size, layer: layer)
-      )
+      _ = try await session.setTarget(.metalLayer(
+        MetalLayerTarget(logicalSize: size, layer: view.metalLayer)
+      ))
       hasTarget = true
-      sessionSize = size
-    } else if sessionSize != size {
-      try session.discarding.resize(logicalSize: size)
-      sessionSize = size
+      self.sessionExtent = LogicalExtent(
+        width: size.width,
+        height: size.height,
+        scaleFactor: sessionExtent.scaleFactor
+      )
+    }
+    // The session resizes the map with it, and takes a new scale factor when
+    // the view moves to a display of another density.
+    if self.sessionExtent != extent {
+      try session.discarding.resize(extent: extent)
+      self.sessionExtent = extent
     }
   }
 
-  private func createMap(size: LogicalSize,
-                         scaleFactor: Double) async throws -> MapHandle
-  {
+  private func createMap(extent: LogicalExtent) async throws -> MapHandle {
     let runtime = try self.runtime ?? startRuntime()
     let map = try runtime.createMap(options: MapOptions(
-      initialExtent: LogicalExtent(
-        width: size.width,
-        height: size.height,
-        scaleFactor: scaleFactor
-      ),
+      initialExtent: extent,
       mapMode: .continuous,
       eventMask: [.mapStyleLoaded, .mapLoadingFailed, .mapRenderError]
     ))
     self.map = map
-    mapScaleFactor = scaleFactor
     try await map.ready
-    try map.discarding.updateCamera(CameraUpdate(mode: .jump, camera: camera))
+    gestures = try map.gestureRecognizerCreate()
+    try map.discarding.updateCamera(
+      CameraUpdate(mode: .jump, camera: initialCamera)
+    )
     try map.discarding.setStyleUrl(styleUrl)
     showStatus("Loading the style…")
     return map
@@ -200,18 +189,21 @@ final class MapController {
       .setEventHandler(RuntimeEventHandler { [weak self] events in
         Task { @MainActor [weak self] in self?.handle(events) }
       })
-    // The pacer demands each session's frames at the display's refreshes.
-    pacer = try appleFramePacerCreate()
     return runtime
   }
 
+  /// Attaches a session to the view's layer, on a device that the session
+  /// creates. The map was created at `extent`, which the session takes.
   private func attach(
     map: MapHandle,
-    layer: CAMetalLayer,
-    size: LogicalSize
+    view: MetalView,
+    extent: LogicalExtent
   ) throws {
-    let session = try map.attachMetalSurface(
-      descriptor: MetalSurfaceDescriptor(logicalSize: size, layer: layer),
+    let session = try map.attach(
+      target: .metalLayer(MetalLayerTarget(
+        logicalSize: LogicalSize(width: extent.width, height: extent.height),
+        layer: view.metalLayer
+      )),
       options: RenderSessionAttachOptions(
         driver: .coreWorker,
         // The wake runs on a library thread.
@@ -222,8 +214,10 @@ final class MapController {
     )
     self.session = session
     hasTarget = true
-    sessionSize = size
-    try session.setFramePacer(pacer)
+    sessionExtent = extent
+    // The library demands each frame at a refresh of the display that shows
+    // the view.
+    try session.setFramePacing(options: FramePacingOptions(view: view))
   }
 
   private func handle(_ events: [RuntimeEvent]) {

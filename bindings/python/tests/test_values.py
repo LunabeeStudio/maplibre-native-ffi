@@ -90,7 +90,7 @@ def test_a_strided_batch_decodes_and_an_unknown_union_arm_reaches_native(
         harness.runtime.create_offline_region(unknown, b"")
     # Native saw the arm's tag and refused it; the binding passed it through.
     assert raised.value.status == mln.Status.INVALID_ARGUMENT
-    assert "definition type is invalid" in raised.value.diagnostic
+    assert "type 999" in raised.value.diagnostic
 
 
 def test_integers_are_range_checked_enums_stay_open_and_64_bit_values_round_trip(
@@ -137,7 +137,7 @@ def test_public_type_hints_resolve() -> None:
 def test_synchronous_calls_fill_caller_sized_outputs_in_input_order(
     map_handle: mln.MapHandle,
 ) -> None:
-    projection = mln.MapProjectionHandle.create(map_handle.get_snapshot().view)
+    projection = map_handle.projection_create()
     try:
         coordinates = (mln.LatLng(0, 0), mln.LatLng(10, 20), mln.LatLng(-12, -30))
         points = projection.pixels_for_lat_lngs(coordinates)
@@ -245,6 +245,28 @@ def test_inputs_take_any_sequence_or_byte_buffer_and_require_their_subject(
     )
     with pytest.raises(TypeError, match="not str"):
         map_handle.camera_for_lat_lngs(typing.cast(typing.Any, "coordinates"))
-    # The logical size is the subject of a resize, which has no default.
+    # The logical extent is the subject of a resize, which has no default.
     with pytest.raises(TypeError):
         typing.cast(typing.Any, map_handle).resize()
+
+
+def test_a_gesture_result_decodes_only_the_events_that_its_count_covers(
+    map_handle: mln.MapHandle,
+) -> None:
+    at = mln.ScreenPoint(x=30, y=16)
+    tap = mln.GestureTap(id=2, position=at)
+
+    def tap_at(
+        recognizer: mln.GestureRecognizerHandle, time_ms: float
+    ) -> tuple[mln.GestureEvent, ...]:
+        down = mln.GesturePointerDown(id=2, kind=mln.PointerKind.MOUSE, position=at)
+        recognizer.handle(mln.GestureInputPointerDownVariant(down), time_ms)
+        up = mln.GestureInputPointerUpVariant(mln.GesturePointer(id=2, position=at))
+        return recognizer.handle(up, time_ms + 50).events
+
+    with map_handle.gesture_recognizer_create() as recognizer:
+        assert tap_at(recognizer, 0) == (mln.GestureEventTapVariant(tap),)
+        assert tap_at(recognizer, 100) == (
+            mln.GestureEventTapVariant(tap),
+            mln.GestureEventDoubleTapVariant(tap),
+        )

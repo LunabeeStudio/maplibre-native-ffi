@@ -41,9 +41,10 @@ typedef enum mln_cache_database_operation : uint32_t {
    */
   MLN_CACHE_DATABASE_OPERATION_CLEAR = 1,
   /**
-   * Keeps the ambient cache's resources, but makes maps check each one with the
-   * server before they use it again. Offline regions keep their resources as
-   * they are.
+   * Keeps the ambient cache's resources, but makes them stale: maps check each
+   * one with the server when they next use it, and show it meanwhile unless
+   * the server requires checking it first. Offline regions keep their
+   * resources as they are.
    */
   MLN_CACHE_DATABASE_OPERATION_INVALIDATE = 2,
   /**
@@ -121,6 +122,12 @@ typedef enum mln_runtime_event_type : uint32_t {
    * or redraw.
    */
   MLN_RUNTIME_EVENT_MAP_IDLE = 8,
+  /**
+   * Rendering a frame failed on the GPU, as when the device runs out of
+   * memory or the driver rejects a shader. The frame shows what did render.
+   * A map in MLN_MAP_MODE_CONTINUOUS raises it once for a run of failed
+   * frames, and renders again shortly in case the failure passes.
+   */
   MLN_RUNTIME_EVENT_MAP_RENDER_ERROR = 9,
   MLN_RUNTIME_EVENT_MAP_RENDER_FRAME_STARTED = 10,
   MLN_RUNTIME_EVENT_MAP_RENDER_FRAME_FINISHED = 11,
@@ -135,19 +142,12 @@ typedef enum mln_runtime_event_type : uint32_t {
   MLN_RUNTIME_EVENT_OFFLINE_REGION_STATUS_CHANGED = 17,
   /** A resource that the region needs failed to download. */
   MLN_RUNTIME_EVENT_OFFLINE_REGION_RESPONSE_ERROR = 18,
-  /**
-   * The region's download became inactive because the cache file's offline
-   * regions hold as many tiles from MapLibre's demo tile server as the limit
-   * allows. Only tiles of sources with a `maplibre://` URL count toward the
-   * limit.
-   */
-  MLN_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED = 19,
-  MLN_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED = 20,
-  MLN_RUNTIME_EVENT_MAP_GLYPHS_LOADED = 21,
-  MLN_RUNTIME_EVENT_MAP_GLYPHS_ERROR = 22,
-  MLN_RUNTIME_EVENT_MAP_SPRITE_REQUESTED = 23,
-  MLN_RUNTIME_EVENT_MAP_SPRITE_LOADED = 24,
-  MLN_RUNTIME_EVENT_MAP_SPRITE_ERROR = 25,
+  MLN_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED = 19,
+  MLN_RUNTIME_EVENT_MAP_GLYPHS_LOADED = 20,
+  MLN_RUNTIME_EVENT_MAP_GLYPHS_ERROR = 21,
+  MLN_RUNTIME_EVENT_MAP_SPRITE_REQUESTED = 22,
+  MLN_RUNTIME_EVENT_MAP_SPRITE_LOADED = 23,
+  MLN_RUNTIME_EVENT_MAP_SPRITE_ERROR = 24,
 } mln_runtime_event_type;
 
 /** An event type, as a bit in a set. */
@@ -188,8 +188,6 @@ typedef enum MLN_BINDING("kind=bitmask") mln_runtime_event_flag : uint64_t {
     << MLN_RUNTIME_EVENT_OFFLINE_REGION_STATUS_CHANGED,
   MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_RESPONSE_ERROR = 1ULL
     << MLN_RUNTIME_EVENT_OFFLINE_REGION_RESPONSE_ERROR,
-  MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED = 1ULL
-    << MLN_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED,
   MLN_RUNTIME_EVENT_FLAG_MAP_GLYPHS_REQUESTED = 1ULL
     << MLN_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED,
   MLN_RUNTIME_EVENT_FLAG_MAP_GLYPHS_LOADED = 1ULL
@@ -226,8 +224,7 @@ typedef enum MLN_BINDING("kind=bitmask") mln_runtime_event_flag : uint64_t {
     MLN_RUNTIME_EVENT_FLAG_MAP_SPRITE_ERROR,
   MLN_RUNTIME_EVENT_FLAG_ALL_RUNTIME_EVENTS =
       MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_STATUS_CHANGED |
-    MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_RESPONSE_ERROR |
-    MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED,
+    MLN_RUNTIME_EVENT_FLAG_OFFLINE_REGION_RESPONSE_ERROR,
   MLN_RUNTIME_EVENT_FLAG_ALL = MLN_RUNTIME_EVENT_FLAG_ALL_MAP_EVENTS |
     MLN_RUNTIME_EVENT_FLAG_ALL_RUNTIME_EVENTS,
 } mln_runtime_event_flag;
@@ -252,9 +249,8 @@ typedef enum mln_runtime_event_payload_type : uint32_t {
   MLN_RUNTIME_EVENT_PAYLOAD_SOURCE_CHANGED = 6,
   MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_STATUS = 7,
   MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_RESPONSE_ERROR = 8,
-  MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_TILE_COUNT_LIMIT = 9,
-  MLN_RUNTIME_EVENT_PAYLOAD_GLYPHS = 10,
-  MLN_RUNTIME_EVENT_PAYLOAD_SPRITE = 11,
+  MLN_RUNTIME_EVENT_PAYLOAD_GLYPHS = 9,
+  MLN_RUNTIME_EVENT_PAYLOAD_SPRITE = 10,
 } mln_runtime_event_payload_type;
 
 /** Whether a camera change jumps or animates. */
@@ -270,11 +266,32 @@ typedef enum mln_camera_change_source : uint32_t {
    * keeps the camera within its bounds.
    */
   MLN_CAMERA_CHANGE_SOURCE_COMMAND = 0,
-  /** A camera command with a gesture phase. */
+  /** A gesture that a gesture recognizer recognized. */
   MLN_CAMERA_CHANGE_SOURCE_GESTURE = 1,
-  /** The momentum and bearing snap that a gesture's end started. */
+  /** The glide and snap after a gesture recognizer's gesture. */
   MLN_CAMERA_CHANGE_SOURCE_MOMENTUM = 2,
 } mln_camera_change_source;
+
+/**
+ * A part of the camera that a gesture moves, as mln_gesture_options names it.
+ *
+ * A part that a limit holds, such as the zoom at its maximum, still reports
+ * that the gesture moves it. A zoom, a rotation, or a tilt about a screen
+ * point also moves the center to keep the point in place, but reports only its
+ * own part.
+ */
+typedef enum MLN_BINDING(
+  "kind=bitmask"
+) mln_camera_change_part_flag : uint32_t {
+  /** The center moves with the map's content, as a drag moves it. */
+  MLN_CAMERA_CHANGE_PART_PAN = 1U << 0U,
+  MLN_CAMERA_CHANGE_PART_ZOOM = 1U << 1U,
+  MLN_CAMERA_CHANGE_PART_BEARING = 1U << 2U,
+  MLN_CAMERA_CHANGE_PART_PITCH = 1U << 3U,
+} mln_camera_change_part_flag;
+
+/** A set of mln_camera_change_part_flag bits. */
+typedef uint32_t mln_camera_change_part_flags;
 
 /** Why a map failed to load a style. */
 typedef enum mln_map_load_error : uint32_t {
@@ -432,6 +449,11 @@ typedef struct mln_runtime_event_render_frame {
 typedef struct mln_runtime_event_camera_change {
   mln_camera_change_mode mode;
   mln_camera_change_source source;
+  /**
+   * The parts of the camera that a gesture or its momentum moves. Empty for
+   * MLN_CAMERA_CHANGE_SOURCE_COMMAND.
+   */
+  mln_camera_change_part_flags parts;
 } mln_runtime_event_camera_change;
 
 /** The details of MLN_RUNTIME_EVENT_MAP_LOADING_FAILED. */
@@ -510,18 +532,6 @@ typedef struct mln_runtime_event_offline_region_response_error {
   mln_resource_error_reason reason;
 } mln_runtime_event_offline_region_response_error;
 
-/**
- * The details of MLN_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED.
- */
-typedef struct mln_runtime_event_offline_region_tile_count_limit {
-  mln_offline_region_id region_id;
-  /**
-   * The number of demo server tiles that the cache file's offline regions may
-   * hold together.
-   */
-  uint64_t limit;
-} mln_runtime_event_offline_region_tile_count_limit;
-
 /** The details of an event, in the member that its `payload_type` names. */
 typedef union mln_runtime_event_payload {
   mln_runtime_event_camera_change camera_change
@@ -541,10 +551,6 @@ typedef union mln_runtime_event_payload {
   mln_runtime_event_offline_region_response_error offline_region_response_error
     MLN_BINDING(
       "variant=MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_RESPONSE_ERROR"
-    );
-  mln_runtime_event_offline_region_tile_count_limit
-    offline_region_tile_count_limit MLN_BINDING(
-      "variant=MLN_RUNTIME_EVENT_PAYLOAD_OFFLINE_REGION_TILE_COUNT_LIMIT"
     );
   mln_runtime_event_glyphs glyphs
     MLN_BINDING("variant=MLN_RUNTIME_EVENT_PAYLOAD_GLYPHS");
@@ -899,12 +905,14 @@ typedef struct mln_resource_response {
   /** A description of the error, for MLN_RESOURCE_RESPONSE_STATUS_ERROR. */
   mln_buffer_view error_message;
   /**
-   * Whether the library must request the resource again before it reuses this
-   * copy.
+   * Whether the library must not use this copy once it expires until it
+   * requests the resource again, not even while the server can't be reached,
+   * as `Cache-Control: must-revalidate` or `no-cache` says.
    */
   bool must_revalidate;
   int64_t modified_unix_ms
     MLN_BINDING("mask=fields;bit=MLN_RESOURCE_RESPONSE_MODIFIED");
+  /** When this copy stops being fresh. Without it, the copy never expires. */
   int64_t expires_unix_ms
     MLN_BINDING("mask=fields;bit=MLN_RESOURCE_RESPONSE_EXPIRES");
   /** Empty when the resource has no ETag. */
@@ -912,6 +920,11 @@ typedef struct mln_resource_response {
   /** When to retry, for MLN_RESOURCE_RESPONSE_STATUS_ERROR. */
   int64_t retry_after_unix_ms
     MLN_BINDING("mask=fields;bit=MLN_RESOURCE_RESPONSE_RETRY_AFTER");
+  /**
+   * Whether the library must not store this copy, as
+   * `Cache-Control: no-store` says.
+   */
+  bool no_store;
 } mln_resource_response;
 
 /**
@@ -975,14 +988,22 @@ typedef struct mln_resource_provider {
  * Creates a runtime.
  *
  * A runtime holds maps and the resource loading, cache, and offline regions
- * that they share. In a browser, create runtimes on a Web Worker, not on the
- * main thread.
+ * that they share.
+ *
+ * In a browser, the library runs on the thread that loaded its module and
+ * never blocks it: commands, render sessions, completions, wakes and callbacks
+ * all run on that thread, in tasks of the library's own after the call that
+ * started them returns. Wait for a completion with a callback, or yield to the
+ * event loop; a blocking wait can't end. Load the module on a dedicated Web
+ * Worker, so that the map's work doesn't delay the page. On the page's thread
+ * it works too, but every frame and style parse runs there.
  *
  * Returns:
  * - MLN_STATUS_INVALID_ARGUMENT when the cache database file that `options`
  *   names can't be opened or created.
+ * - MLN_STATUS_UNSUPPORTED in a browser for a cache path: the browser caches
+ *   the runtime's requests.
  */
-MLN_BINDING("blocks=thread_start")
 MLN_API mln_status mln_runtime_create(
   const mln_runtime_options* options MLN_BINDING("nullable=true"),
   mln_runtime* out_runtime MLN_BINDING("direction=out"),
@@ -1147,12 +1168,12 @@ MLN_API void mln_resource_transform_request_release(
 /**
  * Adds headers to the runtime's HTTP requests.
  *
- * The transform replaces the one set before. In a browser or on OpenHarmony,
- * serve the requests with mln_runtime_set_resource_provider() instead.
+ * The transform replaces the one set before. A redirect to another origin
+ * drops its headers. In a browser, serve the requests with
+ * mln_runtime_set_resource_provider() instead.
  *
  * Returns:
- * - MLN_STATUS_UNSUPPORTED when the library runs in a browser or on
- *   OpenHarmony.
+ * - MLN_STATUS_UNSUPPORTED when the library runs in a browser.
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_runtime_set_http_header_transform(

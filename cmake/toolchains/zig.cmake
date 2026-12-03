@@ -1,12 +1,9 @@
-# Builds the Linux and FreeBSD targets with `zig cc` / `zig c++` against the
-# selected libc and LLVM libc++, rather than the build host's GCC, libc, and
-# libstdc++.
+# Builds the Linux and FreeBSD targets with `zig cc` against the selected libc,
+# rather than the build host's GCC and libc.
 #
 # This sets the libc floor from the toolchain instead of from whichever image
-# the build runs on, and leaves the artifacts free of any libstdc++ ABI
-# requirement. Kotlin/Native's bundled Linux sysroot is the tightest consumer:
-# it supplies glibc 2.19 and GCC 8.3, and it statically links its own libstdc++
-# into every consumer binary.
+# the build runs on. Kotlin/Native's bundled Linux sysroot is the tightest
+# consumer: it supplies glibc 2.19.
 #
 # A same-architecture glibc preset is a native build, so CMAKE_SYSTEM_NAME stays
 # unset and try_run, find_package, and test binaries work on the host. Musl and
@@ -36,7 +33,7 @@ set(MLN_FFI_ZIG_FREEBSD "14.0"
     CACHE STRING "Oldest FreeBSD release the FreeBSD artifacts may require")
 
 set(MLN_FFI_ZIG_SYSROOT ""
-    CACHE PATH "Target-architecture graphics loaders for the test harness")
+    CACHE PATH "Target-architecture graphics loaders for CMake to find")
 
 list(
   APPEND
@@ -118,7 +115,7 @@ set(CMAKE_CXX_COMPILER "${MLN_FFI_ZIG_SHIM_DIR}/zig-c++")
 # zig ships no standalone ar/ranlib/nm/objcopy, and CMake's clang heuristics
 # look for llvm-* beside the compiler. The host's binutils know only its own
 # architecture, so these come from the Rust toolchain that every Linux build
-# already needs for the platform crate: its llvm-tools component and its lld.
+# already needs for mln-rs: its llvm-tools component and its lld.
 find_program(MLN_FFI_RUSTC NAMES rustc REQUIRED)
 execute_process(
   COMMAND "${MLN_FFI_RUSTC}" --print sysroot
@@ -164,20 +161,33 @@ if(MLN_FFI_ZIG_SYSROOT)
     COMMAND_ERROR_IS_FATAL ANY)
   set(CMAKE_FIND_ROOT_PATH "${MLN_FFI_ZIG_SYSROOT}")
   set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
-  # The loaders stand in for the target's system libraries, so the test
-  # executables find the target's own at run time rather than these.
+  # The loaders stand in for the target's system libraries, which the tests
+  # find at run time rather than these.
   list(APPEND CMAKE_PLATFORM_IMPLICIT_LINK_DIRECTORIES
        "${MLN_FFI_ZIG_SYSROOT}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}")
 endif()
 
-# zig builds libc++, libc++abi, and libunwind from source the first time a
-# target needs them, and those vendored headers carry nullability annotations
-# the rest of the tree does not use.
-set(MLN_FFI_ZIG_DIAGNOSTIC_FLAGS
-    "-Wno-nullability-completeness -Wno-unused-command-line-argument")
-set(CMAKE_C_FLAGS_INIT "${MLN_FFI_ZIG_DIAGNOSTIC_FLAGS}")
-set(CMAKE_CXX_FLAGS_INIT "${MLN_FFI_ZIG_DIAGNOSTIC_FLAGS}")
+# zig links FreeBSD's libc from stubs of its own, which leave out the base
+# system's libdevstat, libkvm, libmemstat, and libprocstat. The libc crate names
+# them for every Rust program, so rustc links them and lists them among the
+# static archive's link libraries, though the library calls none of them. Empty
+# linker scripts under their shared libraries' names stand in for them, in the
+# library's link and in a consumer's link of the archive. rustc asks for shared
+# libraries alone, and a script adds no dependency to what it links.
+if(MLN_FFI_ZIG_OS STREQUAL "freebsd")
+  set(MLN_FFI_ZIG_FREEBSD_STUBS "${MLN_FFI_ZIG_SHIM_DIR}/freebsd-libs")
+  file(MAKE_DIRECTORY "${MLN_FFI_ZIG_FREEBSD_STUBS}")
+  foreach(MLN_FFI_ZIG_FREEBSD_LIBRARY devstat kvm memstat procstat)
+    file(
+      WRITE "${MLN_FFI_ZIG_FREEBSD_STUBS}/lib${MLN_FFI_ZIG_FREEBSD_LIBRARY}.so"
+      "/* An empty stand-in; see cmake/toolchains/zig.cmake. */\n")
+  endforeach()
+  foreach(MLN_FFI_ZIG_LINK_KIND EXE SHARED MODULE)
+    string(APPEND CMAKE_${MLN_FFI_ZIG_LINK_KIND}_LINKER_FLAGS_INIT
+           " -L${MLN_FFI_ZIG_FREEBSD_STUBS}")
+  endforeach()
+endif()
 
-# zig links libc++ into every binary it produces, so the platform layer bundles
-# that runtime into the distributed archive rather than leaving it to consumers.
-set(MLN_FFI_CXX_RUNTIME_IS_BUNDLED TRUE)
+# Clang warns about each argument that a compilation leaves unused.
+set(CMAKE_C_FLAGS_INIT "-Wno-unused-command-line-argument")
+set(CMAKE_CXX_FLAGS_INIT "-Wno-unused-command-line-argument")

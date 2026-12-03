@@ -104,9 +104,9 @@ class HandlePlan:
     @property
     def scoped_dispose(self) -> str | None:
         """The operation that every other scope calls, such as TypeScript's
-        `Symbol.dispose`, .NET's `Dispose`, Kotlin's `AutoCloseable.close`,
-        Python's `with`, or Rust's `Drop`: the dispose, which is the release of
-        a handle that its release frees at once."""
+        `Symbol.dispose`, .NET's `Dispose`, Kotlin's `AutoCloseable.close`, or
+        Python's `with`: the dispose, which is the release of a handle that its
+        release frees at once."""
         return None if self.discard else self.dispose
 
 
@@ -185,6 +185,8 @@ class ValuePlan:
     lifetime: str = "call"
     nullable: bool = False
     length: str | None = None
+    # The fixed extent of an array that its record holds in place.
+    extent: int | None = None
     stride: str | None = None
     fields: tuple[FieldPlan, ...] = ()
     element: ValuePlan | None = None
@@ -214,6 +216,12 @@ class ValuePlan:
             return self
         assert self.element is not None
         return self.element
+
+    @property
+    def counted_inline(self) -> bool:
+        """An array that its record holds in place, whose sibling field counts
+        the elements in use, up to its extent."""
+        return self.extent is not None and self.length != str(self.extent)
 
     @property
     def union_member(self) -> FieldPlan | None:
@@ -289,8 +297,9 @@ def required_member(field: FieldPlan) -> bool:
     to, so that a host must always supply it.
 
     That is a member C marks required, a callback C does not mark nullable, a
-    union with no empty variant, and a record or registration that holds such a
-    member. A masked member is absent at zero, so it is never required.
+    union whose empty variant, if any, names a value rather than none, and a
+    record or registration that holds such a member. A masked member is absent
+    at zero, so it is never required.
     """
     if field.required:
         return True
@@ -300,7 +309,7 @@ def required_member(field: FieldPlan) -> bool:
     if value.kind == "callback":
         return not value.nullable
     if value.kind == "union":
-        return value.empty_variant is None
+        return not empty_variant_absent(value)
     if value.kind == "record":
         return any(required_member(f) for f in value.fields if f.public)
     return False
@@ -447,7 +456,6 @@ class AbsencePlan:
 # - "release_async": a release that consumes its receiver and completes later.
 # - "answer": an immediate call that ends its receiver whatever it returns,
 #   but is no release.
-# - "thread_start": an immediate call that waits for a native thread to start.
 # - "attach": a completion that readies the owner the call creates at once.
 # - "command": a completion that reports map generations.
 # - "query": a completion that delivers a result.
@@ -461,7 +469,6 @@ OperationShape = Literal[
     "release",
     "release_async",
     "answer",
-    "thread_start",
     "attach",
     "command",
     "query",
@@ -479,7 +486,6 @@ def operation_shape(
     discard: bool,
     release: bool,
     consumes: str | None,
-    blocks: str | None,
     completion: CompletionPlan | None,
     result: ValuePlan | None,
     view: BorrowedViewPlan | None,
@@ -493,8 +499,6 @@ def operation_shape(
         return "release_async" if completion else "release"
     if consumes and not completion:
         return "answer"
-    if blocks:
-        return "thread_start"
     if completion:
         if completion.immediate_owners:
             return "attach"
@@ -535,9 +539,6 @@ class OperationPlan:
     drain: DrainPlan | None = None
     # The handle output that native may leave null on success.
     absence: AbsencePlan | None = None
-    # What an immediate call waits for before it returns, such as a native
-    # thread start, which some host threads cannot wait for.
-    blocks: str | None = None
     # Whether the call stays valid on its receiver after native accepted the
     # receiver's release, until the handle retires.
     after_release: bool = False
@@ -847,6 +848,28 @@ def enum_member_prefix(constants, native: str | None = None) -> str:
     return shared.rsplit("_", 1)[0] + "_"
 
 
+def empty_variant_name(union: ValuePlan) -> str | None:
+    """The name of a union's empty variant in lower snake case, or None when it
+    has none: its constant, without the prefix that it shares with the union's
+    variant constants. A binding spells it in its own case."""
+    if union.empty_variant is None:
+        return None
+    constant = union.empty_variant[0]
+    prefix = enum_member_prefix(
+        [
+            constant,
+            *(field.presence.variant for field in union.fields if field.presence),
+        ]
+    )
+    return constant.removeprefix(prefix).lower()
+
+
+def empty_variant_absent(union: ValuePlan) -> bool:
+    """Whether a union's empty variant means that it holds no value, so that a
+    binding with a null value may present it as null."""
+    return empty_variant_name(union) == "none"
+
+
 # Integer typedefs whose width every target shares, kept by name rather than
 # by Clang's host ABI expansion.
 PORTABLE_SCALARS = frozenset(
@@ -1112,9 +1135,12 @@ class Binder:
         if resolved.kind == "array":
             if resolved.element is None or resolved.length is None:
                 raise ModelError([f"{context}: array requires a fixed extent"])
-            common["length"] = str(resolved.length)
+            # A fixed array fills its extent unless a sibling counts the
+            # elements in use.
+            common["length"] = common["length"] or str(resolved.length)
             return ValuePlan(
                 kind="array",
+                extent=resolved.length,
                 element=self.value(resolved.element, {}, context + " element"),
                 **common,
             )
@@ -1436,11 +1462,12 @@ class Binder:
                     stride=COMPLETION_VALUE_SIZE,
                     element=replace(result, nullable=False),
                 )
-        elif not any(is_completion(p.type) for p in function.parameters):
-            if function.return_type.kind != "void" and not is_status(
-                function.return_type
-            ):
-                result = self.value(function.return_type, metadata, context + " return")
+        elif (
+            not any(is_completion(p.type) for p in function.parameters)
+            and function.return_type.kind != "void"
+            and not is_status(function.return_type)
+        ):
+            result = self.value(function.return_type, metadata, context + " return")
         support: DisposeSupport | ViewSupport | DeliverySupport | None = None
         for parameter in function.parameters:
             if type_name(parameter.type.pointee or parameter.type) == DELIVERY_QUEUE:
@@ -1616,7 +1643,6 @@ class Binder:
                 discard=discard,
                 release=release,
                 consumes=consumes,
-                blocks=metadata.get("blocks"),
                 completion=completion,
                 result=result,
                 view=view,
@@ -1639,7 +1665,6 @@ class Binder:
             member,
             drain=drain,
             absence=absence,
-            blocks=metadata.get("blocks"),
             after_release=metadata.get("after_release") == "true",
             factory=factory,
             unchecked=function.name == ABI_VERSION,

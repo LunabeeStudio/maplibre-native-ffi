@@ -2,9 +2,6 @@
 
 import type {
   AndroidHardwareBufferFrame,
-  AndroidHardwareBufferRingDescriptor,
-  AndroidSurfaceDescriptor,
-  AndroidSurfaceReplacement,
   BoundOptions,
   CacheDatabaseOperation,
   CameraDelta,
@@ -14,50 +11,48 @@ import type {
   CameraUpdate,
   CanonicalTileId,
   CustomGeometrySourceOptions,
+  CustomLayerHost,
   CustomVectorSourceOptions,
+  D3d12DeviceDescriptor,
+  D3d12TextureFrame,
   DmaBufFrame,
-  DmaBufRingDescriptor,
   DxgiSharedTextureFrame,
-  DxgiSharedTextureRingDescriptor,
   FeatureStateSelector,
   FrameDemand,
-  FramePacerOptions,
+  FramePacingOptions,
   FreeCameraOptions,
   GeoJsonSourceOptions,
+  GestureInput,
+  GestureOptions,
+  GestureResult,
+  GpuDeviceCapabilities,
+  GpuDeviceD3d12ContextResult,
+  GpuDeviceOptions,
+  GpuDeviceVulkanContextResult,
   GpuSync,
   HttpHeaderTransform,
   IoSurfaceFrame,
-  IoSurfaceRingDescriptor,
   LatLng,
   LatLngBounds,
   LogHandler,
   LogSeverityFlag,
   LogicalExtent,
   LogicalSize,
-  MapDebugFlag,
   MapOptions,
   MapProjectionCameraResult,
+  MapProjectionTerrainElevationResult,
   MapSnapshot,
   MapTileOptions,
   MapView,
   MapViewportOptions,
-  MetalBorrowedTextureDescriptor,
-  MetalBorrowedTextureReplacement,
-  MetalSurfaceDescriptor,
-  MetalSurfaceReplacement,
+  MetalDeviceDescriptor,
   MetalTextureFrame,
   NetworkStatus,
   OfflineRegionDefinition,
   OfflineRegionDownloadState,
-  OffscreenDescriptor,
-  OffscreenDeviceOptions,
-  OhosSurfaceDescriptor,
-  OhosSurfaceReplacement,
-  OpenGlBorrowedTextureDescriptor,
-  OpenGlBorrowedTextureReplacement,
+  OpaqueFdFrame,
+  OpenGlContextDescriptor,
   OpenGlContextProviderFlag,
-  OpenGlSurfaceDescriptor,
-  OpenGlSurfaceReplacement,
   OpenGlTextureFrame,
   PremultipliedRgba8Image,
   ProjectedMeters,
@@ -68,6 +63,7 @@ import type {
   RenderSessionAttachOptions,
   RenderSessionCapabilities,
   RenderSessionSnapshot,
+  RenderTarget,
   RenderedFeatureQueryOptions,
   RenderedQueryGeometry,
   ResourceProvider,
@@ -86,24 +82,13 @@ import type {
   StyleImageOptions,
   StyleTransitionOptions,
   StyleVectorTileEncoding,
-  VulkanBorrowedTextureDescriptor,
-  VulkanBorrowedTextureReplacement,
-  VulkanDeviceContextResult,
-  VulkanDeviceOptions,
-  VulkanSurfaceDescriptor,
-  VulkanSurfaceReplacement,
+  VulkanDeviceDescriptor,
   VulkanTextureFrame,
-  WaylandSurfaceDescriptor,
-  WaylandSurfaceReplacement,
-  WebGpuBorrowedTextureDescriptor,
-  WebGpuBorrowedTextureReplacement,
-  WebGpuSurfaceDescriptor,
-  WebGpuSurfaceReplacement,
+  WebGlTextureFrame,
+  WebGpuContextDescriptor,
   WebGpuTextureFrame,
-  Win32WindowDescriptor,
-  Win32WindowReplacement,
 } from "./generated_values.ts";
-import type { NativeCompletion, NativeThreadStart } from "./internal/addon.ts";
+import type { NativeCompletion } from "./internal/addon.ts";
 
 /** The addon function of each generated operation, by C function name. */
 export interface NativeOperations {
@@ -111,33 +96,64 @@ export interface NativeOperations {
   mln_acquired_frame_get_android_hardware_buffer(
     frame: bigint,
   ): AndroidHardwareBufferFrame;
+  mln_acquired_frame_get_d3d12_texture(frame: bigint): D3d12TextureFrame;
   mln_acquired_frame_get_dma_buf(frame: bigint): DmaBufFrame;
   mln_acquired_frame_get_dxgi_shared_texture(
     frame: bigint,
   ): DxgiSharedTextureFrame;
   mln_acquired_frame_get_io_surface(frame: bigint): IoSurfaceFrame;
   mln_acquired_frame_get_metal_texture(frame: bigint): MetalTextureFrame;
+  mln_acquired_frame_get_opaque_fd(frame: bigint): OpaqueFdFrame;
   mln_acquired_frame_get_open_gl_texture(frame: bigint): OpenGlTextureFrame;
   mln_acquired_frame_get_producer_sync(frame: bigint): GpuSync;
   mln_acquired_frame_get_result(frame: bigint): RenderFrameResult;
   mln_acquired_frame_get_vulkan_texture(frame: bigint): VulkanTextureFrame;
+  mln_acquired_frame_get_web_gl_texture(frame: bigint): WebGlTextureFrame;
   mln_acquired_frame_get_web_gpu_texture(frame: bigint): WebGpuTextureFrame;
   mln_acquired_frame_release(
     frame: bigint,
     token: object | undefined,
     consumerCompletion: GpuSync,
   ): void;
-  mln_android_frame_pacer_create(
-    options: FramePacerOptions | undefined,
-  ): bigint;
   mln_android_init(jniEnv: bigint, context: bigint): void;
-  mln_apple_frame_pacer_create(options: FramePacerOptions | undefined): bigint;
   mln_c_version(): number;
   mln_camera_for_tile(
     tile: CanonicalTileId,
     logicalSize: LogicalSize,
   ): CameraOptions;
-  mln_frame_pacer_release(pacer: bigint, token: object | undefined): void;
+  mln_gesture_recognizer_create(
+    map: bigint,
+    options: GestureOptions | undefined,
+  ): bigint;
+  mln_gesture_recognizer_handle(
+    recognizer: bigint,
+    input: GestureInput,
+    timeMs: number,
+  ): GestureResult;
+  mln_gesture_recognizer_release(
+    recognizer: bigint,
+    token: object | undefined,
+  ): void;
+  mln_gesture_recognizer_set_options(
+    recognizer: bigint,
+    options: GestureOptions,
+  ): void;
+  mln_gesture_recognizer_tick(
+    recognizer: bigint,
+    timeMs: number,
+  ): GestureResult;
+  mln_gpu_device_create(options: GpuDeviceOptions | undefined): bigint;
+  mln_gpu_device_get_capabilities(device: bigint): GpuDeviceCapabilities;
+  mln_gpu_device_get_d3d12_context(device: bigint): GpuDeviceD3d12ContextResult;
+  mln_gpu_device_get_vulkan_context(
+    device: bigint,
+  ): GpuDeviceVulkanContextResult;
+  mln_gpu_device_release(device: bigint, token: object | undefined): void;
+  mln_gpu_device_wrap_d3d12(descriptor: D3d12DeviceDescriptor): bigint;
+  mln_gpu_device_wrap_metal(descriptor: MetalDeviceDescriptor): bigint;
+  mln_gpu_device_wrap_open_gl(context: OpenGlContextDescriptor): bigint;
+  mln_gpu_device_wrap_vulkan(descriptor: VulkanDeviceDescriptor): bigint;
+  mln_gpu_device_wrap_web_gpu(context: WebGpuContextDescriptor): bigint;
   mln_lat_lng_for_projected_meters(meters: ProjectedMeters): LatLng;
   mln_log_clear_callback(): void;
   mln_log_set_async_severity_mask(mask: LogSeverityFlag): void;
@@ -150,6 +166,13 @@ export interface NativeOperations {
     map: bigint,
     sourceId: string,
     options: CustomGeometrySourceOptions,
+    completion: NativeCompletion | undefined,
+  ): void;
+  mln_map_add_custom_layer(
+    map: bigint,
+    layerId: string,
+    beforeLayerId: string | undefined,
+    host: CustomLayerHost | undefined,
     completion: NativeCompletion | undefined,
   ): void;
   mln_map_add_custom_vector_source(
@@ -189,112 +212,9 @@ export interface NativeOperations {
     delta: CameraDelta,
     completion: NativeCompletion | undefined,
   ): void;
-  mln_map_attach_android_hardware_buffer_ring(
+  mln_map_attach(
     map: bigint,
-    descriptor: AndroidHardwareBufferRingDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_android_surface(
-    map: bigint,
-    descriptor: AndroidSurfaceDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_dma_buf_ring(
-    map: bigint,
-    descriptor: DmaBufRingDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_dxgi_shared_texture_ring(
-    map: bigint,
-    descriptor: DxgiSharedTextureRingDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_io_surface_ring(
-    map: bigint,
-    descriptor: IoSurfaceRingDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_metal_borrowed_texture(
-    map: bigint,
-    descriptor: MetalBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_metal_surface(
-    map: bigint,
-    descriptor: MetalSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_offscreen(
-    map: bigint,
-    descriptor: OffscreenDescriptor,
-    options: RenderSessionAttachOptions,
-    device: bigint | undefined,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_ohos_surface(
-    map: bigint,
-    descriptor: OhosSurfaceDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_open_gl_borrowed_texture(
-    map: bigint,
-    descriptor: OpenGlBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_open_gl_surface(
-    map: bigint,
-    descriptor: OpenGlSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_vulkan_borrowed_texture(
-    map: bigint,
-    descriptor: VulkanBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_vulkan_surface(
-    map: bigint,
-    descriptor: VulkanSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_wayland_surface(
-    map: bigint,
-    descriptor: WaylandSurfaceDescriptor,
-    device: bigint | undefined,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_web_gpu_borrowed_texture(
-    map: bigint,
-    descriptor: WebGpuBorrowedTextureDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_web_gpu_surface(
-    map: bigint,
-    descriptor: WebGpuSurfaceDescriptor,
-    options: RenderSessionAttachOptions,
-    completion: NativeCompletion,
-  ): bigint;
-  mln_map_attach_win32_window(
-    map: bigint,
-    descriptor: Win32WindowDescriptor,
+    target: RenderTarget,
     device: bigint | undefined,
     options: RenderSessionAttachOptions,
     completion: NativeCompletion,
@@ -395,7 +315,7 @@ export interface NativeOperations {
     propertyName: string,
     completion: NativeCompletion,
   ): void;
-  mln_map_get_style_light_property(
+  mln_map_get_style_root_property(
     map: bigint,
     propertyName: string,
     completion: NativeCompletion,
@@ -447,8 +367,16 @@ export interface NativeOperations {
     beforeLayerId: string | undefined,
     completion: NativeCompletion | undefined,
   ): void;
-  mln_map_projection_create(view: MapView): bigint;
+  mln_map_projection_create(map: bigint, view: MapView | undefined): bigint;
   mln_map_projection_get_camera(projection: bigint): MapProjectionCameraResult;
+  mln_map_projection_get_terrain_elevation(
+    projection: bigint,
+    coordinate: LatLng,
+  ): MapProjectionTerrainElevationResult;
+  mln_map_projection_is_location_occluded(
+    projection: bigint,
+    coordinate: LatLng,
+  ): boolean;
   mln_map_projection_lat_lng_for_pixel(
     projection: bigint,
     point: ScreenPoint,
@@ -517,17 +445,12 @@ export interface NativeOperations {
   mln_map_request_still_image(map: bigint, completion: NativeCompletion): void;
   mln_map_resize(
     map: bigint,
-    logicalSize: LogicalSize,
+    extent: LogicalExtent,
     completion: NativeCompletion | undefined,
   ): void;
   mln_map_set_bounds(
     map: bigint,
     options: BoundOptions,
-    completion: NativeCompletion | undefined,
-  ): void;
-  mln_map_set_center_clamped_to_ground(
-    map: bigint,
-    clamped: boolean,
     completion: NativeCompletion | undefined,
   ): void;
   mln_map_set_custom_geometry_source_tile_data(
@@ -557,11 +480,6 @@ export interface NativeOperations {
     sourceId: string,
     tileId: CanonicalTileId,
     message: string,
-    completion: NativeCompletion | undefined,
-  ): void;
-  mln_map_set_debug_flags(
-    map: bigint,
-    flags: MapDebugFlag,
     completion: NativeCompletion | undefined,
   ): void;
   mln_map_set_event_mask(
@@ -627,11 +545,6 @@ export interface NativeOperations {
     options: ProjectionModeOptions,
     completion: NativeCompletion | undefined,
   ): void;
-  mln_map_set_rendering_stats_view_enabled(
-    map: bigint,
-    enabled: boolean,
-    completion: NativeCompletion | undefined,
-  ): void;
   mln_map_set_style_image(
     map: bigint,
     imageId: string,
@@ -651,12 +564,7 @@ export interface NativeOperations {
     value: unknown,
     completion: NativeCompletion | undefined,
   ): void;
-  mln_map_set_style_light_json(
-    map: bigint,
-    lightJson: unknown,
-    completion: NativeCompletion | undefined,
-  ): void;
-  mln_map_set_style_light_property(
+  mln_map_set_style_root_property(
     map: bigint,
     propertyName: string,
     value: unknown,
@@ -695,13 +603,7 @@ export interface NativeOperations {
   ): void;
   mln_network_get_status(): NetworkStatus;
   mln_network_set_status(status: NetworkStatus): void;
-  mln_offscreen_device_create(
-    options: OffscreenDeviceOptions | undefined,
-  ): bigint;
-  mln_offscreen_device_release(device: bigint, token: object | undefined): void;
-  mln_ohos_frame_pacer_create(options: FramePacerOptions | undefined): bigint;
   mln_open_gl_supported_context_provider_mask(): OpenGlContextProviderFlag;
-  mln_plugin_get_register_function_v1(): bigint;
   mln_projected_meters_for_lat_lng(coordinate: LatLng): ProjectedMeters;
   mln_render_session_abandon(session: bigint): RenderAbandonResult;
   mln_render_session_acquire_frame(session: bigint): bigint | undefined;
@@ -782,72 +684,17 @@ export interface NativeOperations {
   ): void;
   mln_render_session_resize(
     session: bigint,
-    logicalSize: LogicalSize,
+    extent: LogicalExtent,
     completion: NativeCompletion | undefined,
   ): void;
   mln_render_session_service_driver_work(session: bigint): void;
-  mln_render_session_set_android_surface_target(
+  mln_render_session_set_frame_pacing(
     session: bigint,
-    replacement: AndroidSurfaceReplacement,
-    completion: NativeCompletion,
+    options: FramePacingOptions | undefined,
   ): void;
-  mln_render_session_set_frame_pacer(
+  mln_render_session_set_target(
     session: bigint,
-    pacer: bigint | undefined,
-  ): void;
-  mln_render_session_set_metal_borrowed_texture_target(
-    session: bigint,
-    replacement: MetalBorrowedTextureReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_metal_surface_target(
-    session: bigint,
-    replacement: MetalSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_ohos_surface_target(
-    session: bigint,
-    replacement: OhosSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_open_gl_borrowed_texture_target(
-    session: bigint,
-    replacement: OpenGlBorrowedTextureReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_open_gl_surface_target(
-    session: bigint,
-    replacement: OpenGlSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_vulkan_borrowed_texture_target(
-    session: bigint,
-    replacement: VulkanBorrowedTextureReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_vulkan_surface_target(
-    session: bigint,
-    replacement: VulkanSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_wayland_surface_target(
-    session: bigint,
-    replacement: WaylandSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_web_gpu_borrowed_texture_target(
-    session: bigint,
-    replacement: WebGpuBorrowedTextureReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_web_gpu_surface_target(
-    session: bigint,
-    replacement: WebGpuSurfaceReplacement,
-    completion: NativeCompletion,
-  ): void;
-  mln_render_session_set_win32_window_target(
-    session: bigint,
-    replacement: Win32WindowReplacement,
+    target: RenderTarget,
     completion: NativeCompletion,
   ): void;
   mln_resource_request_complete(
@@ -895,10 +742,7 @@ export interface NativeOperations {
     runtime: bigint,
     completion: NativeCompletion | undefined,
   ): void;
-  mln_runtime_create(
-    options: RuntimeOptions | undefined,
-    start: NativeThreadStart,
-  ): void;
+  mln_runtime_create(options: RuntimeOptions | undefined): bigint;
   mln_runtime_create_map(
     runtime: bigint,
     options: MapOptions,
@@ -917,6 +761,11 @@ export interface NativeOperations {
   ): void;
   mln_runtime_dispose(runtime: bigint, token: object | undefined): void;
   mln_runtime_get_offline_region(
+    runtime: bigint,
+    regionId: bigint,
+    completion: NativeCompletion,
+  ): void;
+  mln_runtime_get_offline_region_expiry(
     runtime: bigint,
     regionId: bigint,
     completion: NativeCompletion,
@@ -1007,9 +856,9 @@ export interface NativeOperations {
     token: object | undefined,
   ): void;
   mln_supported_render_backend_mask(): RenderBackendFlag;
-  mln_vulkan_device_create(options: VulkanDeviceOptions | undefined): bigint;
-  mln_vulkan_device_get_context(device: bigint): VulkanDeviceContextResult;
-  mln_vulkan_device_release(device: bigint, token: object | undefined): void;
+  mln_web_alloc(size: bigint, align: bigint): bigint;
+  mln_web_free(pointer: bigint, size: bigint, align: bigint): void;
+  mln_web_object_release(object: number): void;
   mln_acquired_frame_view_begin(handle: bigint): bigint;
   mln_acquired_frame_view_end(scope: bigint): void;
 }

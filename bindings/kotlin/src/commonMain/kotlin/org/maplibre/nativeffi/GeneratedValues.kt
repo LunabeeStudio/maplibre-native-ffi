@@ -47,8 +47,9 @@ public class CacheDatabaseOperation(@get:JvmName("getRawValue") public val rawVa
     /** The `rawValue` of [CLEAR]. */
     public const val CLEAR_VALUE: UInt = 1u
     /**
-     * Keeps the ambient cache's resources, but makes maps check each one with the server before
-     * they use it again. Offline regions keep their resources as they are.
+     * Keeps the ambient cache's resources, but makes them stale: maps check each one with the
+     * server when they next use it, and show it meanwhile unless the server requires checking it
+     * first. Offline regions keep their resources as they are.
      */
     @JvmField
     public val INVALIDATE: CacheDatabaseOperation = CacheDatabaseOperation(INVALIDATE_VALUE)
@@ -119,6 +120,76 @@ public class CameraChangeMode(@get:JvmName("getRawValue") public val rawValue: U
 }
 
 /**
+ * A part of the camera that a gesture moves, as `GestureOptions` names it.
+ *
+ * A part that a limit holds, such as the zoom at its maximum, still reports that the gesture moves
+ * it. A zoom, a rotation, or a tilt about a screen point also moves the center to keep the point in
+ * place, but reports only its own part.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_camera_change_part_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
+ */
+public class CameraChangePartFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: CameraChangePartFlag): CameraChangePartFlag =
+    of(rawValue or other.rawValue)
+
+  public infix fun and(other: CameraChangePartFlag): CameraChangePartFlag =
+    of(rawValue and other.rawValue)
+
+  public operator fun contains(other: CameraChangePartFlag): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(1uL to "PAN", 2uL to "ZOOM", 4uL to "BEARING", 8uL to "PITCH"),
+    )
+
+  override fun equals(other: Any?): Boolean =
+    other is CameraChangePartFlag && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: CameraChangePartFlag = CameraChangePartFlag(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /** The center moves with the map's content, as a drag moves it. */
+    @JvmField public val PAN: CameraChangePartFlag = CameraChangePartFlag(PAN_VALUE)
+    /** The `rawValue` of [PAN]. */
+    public const val PAN_VALUE: UInt = 1u
+    @JvmField public val ZOOM: CameraChangePartFlag = CameraChangePartFlag(ZOOM_VALUE)
+    /** The `rawValue` of [ZOOM]. */
+    public const val ZOOM_VALUE: UInt = 2u
+    @JvmField public val BEARING: CameraChangePartFlag = CameraChangePartFlag(BEARING_VALUE)
+    /** The `rawValue` of [BEARING]. */
+    public const val BEARING_VALUE: UInt = 4u
+    @JvmField public val PITCH: CameraChangePartFlag = CameraChangePartFlag(PITCH_VALUE)
+    /** The `rawValue` of [PITCH]. */
+    public const val PITCH_VALUE: UInt = 8u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): CameraChangePartFlag =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        PAN_VALUE -> PAN
+        ZOOM_VALUE -> ZOOM
+        BEARING_VALUE -> BEARING
+        PITCH_VALUE -> PITCH
+        else -> CameraChangePartFlag(rawValue)
+      }
+  }
+}
+
+/**
  * What moved the camera.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
@@ -148,11 +219,11 @@ public class CameraChangeSource(@get:JvmName("getRawValue") public val rawValue:
     @JvmField public val COMMAND: CameraChangeSource = CameraChangeSource(COMMAND_VALUE)
     /** The `rawValue` of [COMMAND]. */
     public const val COMMAND_VALUE: UInt = 0u
-    /** A camera command with a gesture phase. */
+    /** A gesture that a gesture recognizer recognized. */
     @JvmField public val GESTURE: CameraChangeSource = CameraChangeSource(GESTURE_VALUE)
     /** The `rawValue` of [GESTURE]. */
     public const val GESTURE_VALUE: UInt = 1u
-    /** The momentum and bearing snap that a gesture's end started. */
+    /** The glide and snap after a gesture recognizer's gesture. */
     @JvmField public val MOMENTUM: CameraChangeSource = CameraChangeSource(MOMENTUM_VALUE)
     /** The `rawValue` of [MOMENTUM]. */
     public const val MOMENTUM_VALUE: UInt = 2u
@@ -203,10 +274,10 @@ public class CameraTransitionOutcome(@get:JvmName("getRawValue") public val rawV
     /** The `rawValue` of [COMPLETED]. */
     public const val COMPLETED_VALUE: UInt = 0u
     /**
-     * `MapHandle.cancelCameraTransitions()`, `MapHandle.cancelCameraTransitionsWithId()`, a
-     * gesture's `GesturePhase.BEGIN` or `GesturePhase.CANCEL`, `MapHandle.setFreeCameraOptions()`,
-     * or a resize that moved the camera back inside its bounds stopped the change. A command that
-     * fails before it moves the camera also reports this.
+     * `MapHandle.cancelCameraTransitions()`, `MapHandle.cancelCameraTransitionsWithId()`, a gesture
+     * that a gesture recognizer begins or cancels, `MapHandle.setFreeCameraOptions()`, or a resize
+     * that moved the camera back inside its bounds stopped the change. A command that fails before
+     * it moves the camera also reports this.
      */
     @JvmField
     public val CANCELLED: CameraTransitionOutcome = CameraTransitionOutcome(CANCELLED_VALUE)
@@ -293,6 +364,52 @@ public class CameraUpdateMode(@get:JvmName("getRawValue") public val rawValue: U
 }
 
 /**
+ * How a graphics API's clip space holds depth.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_clip_depth_range` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public class ClipDepthRange(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      1u -> "ZERO_TO_ONE"
+      2u -> "NEGATIVE_ONE_TO_ONE"
+      else -> "ClipDepthRange($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is ClipDepthRange && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /**
+     * Clip z runs from 0 to w, as in Metal, Vulkan, WebGPU, Direct3D, and OpenGL with
+     * `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)`.
+     */
+    @JvmField public val ZERO_TO_ONE: ClipDepthRange = ClipDepthRange(ZERO_TO_ONE_VALUE)
+    /** The `rawValue` of [ZERO_TO_ONE]. */
+    public const val ZERO_TO_ONE_VALUE: UInt = 1u
+    /** Clip z runs from -w to w, as in OpenGL by default. */
+    @JvmField
+    public val NEGATIVE_ONE_TO_ONE: ClipDepthRange = ClipDepthRange(NEGATIVE_ONE_TO_ONE_VALUE)
+    /** The `rawValue` of [NEGATIVE_ONE_TO_ONE]. */
+    public const val NEGATIVE_ONE_TO_ONE_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): ClipDepthRange =
+      when (rawValue) {
+        ZERO_TO_ONE_VALUE -> ZERO_TO_ONE
+        NEGATIVE_ONE_TO_ONE_VALUE -> NEGATIVE_ONE_TO_ONE
+        else -> ClipDepthRange(rawValue)
+      }
+  }
+}
+
+/**
  * How the map keeps the camera within the world or within its bounds.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
@@ -341,6 +458,124 @@ public class ConstrainMode(@get:JvmName("getRawValue") public val rawValue: UInt
         WIDTH_AND_HEIGHT_VALUE -> WIDTH_AND_HEIGHT
         SCREEN_VALUE -> SCREEN
         else -> ConstrainMode(rawValue)
+      }
+  }
+}
+
+/**
+ * What shows a D3D12 composition swap chain.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_d3d12_composition_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public class D3d12CompositionKind(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      1u -> "VISUAL"
+      2u -> "SWAP_CHAIN_PANEL"
+      else -> "D3d12CompositionKind($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean =
+    other is D3d12CompositionKind && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** An `IDCompositionVisual`, whose content the session sets to its swap chain. */
+    @JvmField public val VISUAL: D3d12CompositionKind = D3d12CompositionKind(VISUAL_VALUE)
+    /** The `rawValue` of [VISUAL]. */
+    public const val VISUAL_VALUE: UInt = 1u
+    /**
+     * A XAML `SwapChainPanel`'s `ISwapChainPanelNative`, of WinUI or UWP, whose swap chain the
+     * session sets.
+     */
+    @JvmField
+    public val SWAP_CHAIN_PANEL: D3d12CompositionKind = D3d12CompositionKind(SWAP_CHAIN_PANEL_VALUE)
+    /** The `rawValue` of [SWAP_CHAIN_PANEL]. */
+    public const val SWAP_CHAIN_PANEL_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): D3d12CompositionKind =
+      when (rawValue) {
+        VISUAL_VALUE -> VISUAL
+        SWAP_CHAIN_PANEL_VALUE -> SWAP_CHAIN_PANEL
+        else -> D3d12CompositionKind(rawValue)
+      }
+  }
+}
+
+/**
+ * A format of depth and stencil textures, as a bit in a set.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_depth_stencil_format_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public class DepthStencilFormatFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: DepthStencilFormatFlag): DepthStencilFormatFlag =
+    of(rawValue or other.rawValue)
+
+  public infix fun and(other: DepthStencilFormatFlag): DepthStencilFormatFlag =
+    of(rawValue and other.rawValue)
+
+  public operator fun contains(other: DepthStencilFormatFlag): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(1uL to "DEPTH24_STENCIL8", 2uL to "DEPTH32_FLOAT_STENCIL8"),
+    )
+
+  override fun equals(other: Any?): Boolean =
+    other is DepthStencilFormatFlag && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: DepthStencilFormatFlag = DepthStencilFormatFlag(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /**
+     * 24-bit normalized depth and 8-bit stencil: VK_FORMAT_D24_UNORM_S8_UINT,
+     * MTLPixelFormatDepth24Unorm_Stencil8, GL_DEPTH24_STENCIL8, or
+     * WGPUTextureFormat_Depth24PlusStencil8 (`depth24plus-stencil8`).
+     */
+    @JvmField
+    public val DEPTH24_STENCIL8: DepthStencilFormatFlag =
+      DepthStencilFormatFlag(DEPTH24_STENCIL8_VALUE)
+    /** The `rawValue` of [DEPTH24_STENCIL8]. */
+    public const val DEPTH24_STENCIL8_VALUE: UInt = 1u
+    /**
+     * 32-bit float depth and 8-bit stencil: VK_FORMAT_D32_SFLOAT_S8_UINT,
+     * MTLPixelFormatDepth32Float_Stencil8, GL_DEPTH32F_STENCIL8, or
+     * WGPUTextureFormat_Depth32FloatStencil8 (`depth32float-stencil8`).
+     */
+    @JvmField
+    public val DEPTH32_FLOAT_STENCIL8: DepthStencilFormatFlag =
+      DepthStencilFormatFlag(DEPTH32_FLOAT_STENCIL8_VALUE)
+    /** The `rawValue` of [DEPTH32_FLOAT_STENCIL8]. */
+    public const val DEPTH32_FLOAT_STENCIL8_VALUE: UInt = 2u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): DepthStencilFormatFlag =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        DEPTH24_STENCIL8_VALUE -> DEPTH24_STENCIL8
+        DEPTH32_FLOAT_STENCIL8_VALUE -> DEPTH32_FLOAT_STENCIL8
+        else -> DepthStencilFormatFlag(rawValue)
       }
   }
 }
@@ -408,71 +643,475 @@ public class FrameDemandFlag(@get:JvmName("getRawValue") public val rawValue: UI
 }
 
 /**
- * Where a camera change falls in a gesture that the user makes.
- *
- * `GesturePhase.BEGIN` and `GesturePhase.UPDATE` mark a gesture in progress, and `GesturePhase.END`
- * and `GesturePhase.CANCEL` end it.
+ * The point that a gesture's zoom or rotation holds in place.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
  *
- * See `mln_gesture_phase` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * See `mln_gesture_anchor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
-public class GesturePhase(@get:JvmName("getRawValue") public val rawValue: UInt) {
+public class GestureAnchor(@get:JvmName("getRawValue") public val rawValue: UInt) {
   override fun toString(): String =
     when (rawValue) {
-      0u -> "NONE"
-      1u -> "BEGIN"
-      2u -> "UPDATE"
-      3u -> "END"
-      4u -> "CANCEL"
-      else -> "GesturePhase($rawValue)"
+      0u -> "FOCAL_POINT"
+      1u -> "CAMERA_CENTER"
+      else -> "GestureAnchor($rawValue)"
     }
 
-  override fun equals(other: Any?): Boolean = other is GesturePhase && other.rawValue == rawValue
+  override fun equals(other: Any?): Boolean = other is GestureAnchor && other.rawValue == rawValue
 
   override fun hashCode(): Int = rawValue.hashCode()
 
   public companion object {
-    /** The change isn't part of a gesture. */
-    @JvmField public val NONE: GesturePhase = GesturePhase(NONE_VALUE)
-    /** The `rawValue` of [NONE]. */
-    public const val NONE_VALUE: UInt = 0u
-    /**
-     * The gesture starts. This cancels every running camera animation before the change applies.
-     */
-    @JvmField public val BEGIN: GesturePhase = GesturePhase(BEGIN_VALUE)
-    /** The `rawValue` of [BEGIN]. */
-    public const val BEGIN_VALUE: UInt = 1u
-    /**
-     * The gesture continues. To start a gesture that keeps the running camera animations, start it
-     * with this phase instead of `GesturePhase.BEGIN`.
-     */
-    @JvmField public val UPDATE: GesturePhase = GesturePhase(UPDATE_VALUE)
-    /** The `rawValue` of [UPDATE]. */
-    public const val UPDATE_VALUE: UInt = 2u
-    @JvmField public val END: GesturePhase = GesturePhase(END_VALUE)
-    /** The `rawValue` of [END]. */
-    public const val END_VALUE: UInt = 3u
-    /**
-     * The platform cancelled the gesture. This also cancels every running camera animation after
-     * the change applies.
-     */
-    @JvmField public val CANCEL: GesturePhase = GesturePhase(CANCEL_VALUE)
-    /** The `rawValue` of [CANCEL]. */
-    public const val CANCEL_VALUE: UInt = 4u
+    /** The gesture's focal point: pointer position, pinch midpoint, or press. */
+    @JvmField public val FOCAL_POINT: GestureAnchor = GestureAnchor(FOCAL_POINT_VALUE)
+    /** The `rawValue` of [FOCAL_POINT]. */
+    public const val FOCAL_POINT_VALUE: UInt = 0u
+    /** The camera's center, which the viewport's padding offsets. */
+    @JvmField public val CAMERA_CENTER: GestureAnchor = GestureAnchor(CAMERA_CENTER_VALUE)
+    /** The `rawValue` of [CAMERA_CENTER]. */
+    public const val CAMERA_CENTER_VALUE: UInt = 1u
 
     /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
     @JvmStatic
     @JvmName("of")
-    public fun of(rawValue: UInt): GesturePhase =
+    public fun of(rawValue: UInt): GestureAnchor =
+      when (rawValue) {
+        FOCAL_POINT_VALUE -> FOCAL_POINT
+        CAMERA_CENTER_VALUE -> CAMERA_CENTER
+        else -> GestureAnchor(rawValue)
+      }
+  }
+}
+
+/**
+ * The part of the camera that a notch is on.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_gesture_axis` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class GestureAxis(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "ZOOM"
+      1u -> "BEARING"
+      2u -> "PITCH"
+      else -> "GestureAxis($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is GestureAxis && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    @JvmField public val ZOOM: GestureAxis = GestureAxis(ZOOM_VALUE)
+    /** The `rawValue` of [ZOOM]. */
+    public const val ZOOM_VALUE: UInt = 0u
+    @JvmField public val BEARING: GestureAxis = GestureAxis(BEARING_VALUE)
+    /** The `rawValue` of [BEARING]. */
+    public const val BEARING_VALUE: UInt = 1u
+    @JvmField public val PITCH: GestureAxis = GestureAxis(PITCH_VALUE)
+    /** The `rawValue` of [PITCH]. */
+    public const val PITCH_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GestureAxis =
+      when (rawValue) {
+        ZOOM_VALUE -> ZOOM
+        BEARING_VALUE -> BEARING
+        PITCH_VALUE -> PITCH
+        else -> GestureAxis(rawValue)
+      }
+  }
+}
+
+/**
+ * What a single-pointer drag does once the pointer crosses its slop.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_gesture_drag_action` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class GestureDragAction(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "PAN"
+      1u -> "NONE"
+      2u -> "ROTATE"
+      3u -> "BOX_ZOOM"
+      else -> "GestureDragAction($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean =
+    other is GestureDragAction && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** Pans the map, unless held modes override it. */
+    @JvmField public val PAN: GestureDragAction = GestureDragAction(PAN_VALUE)
+    /** The `rawValue` of [PAN]. */
+    public const val PAN_VALUE: UInt = 0u
+    /**
+     * Never starts a single-pointer drag; taps, long presses, and any gestures opted into via
+     * `GesturePointerFlag` (pinch, double-tap drag) still run.
+     */
+    @JvmField public val NONE: GestureDragAction = GestureDragAction(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 1u
+    /** Sideways turns the map and up and down tilts it. */
+    @JvmField public val ROTATE: GestureDragAction = GestureDragAction(ROTATE_VALUE)
+    /** The `rawValue` of [ROTATE]. */
+    public const val ROTATE_VALUE: UInt = 2u
+    /** Draws a box that the map zooms to when the pointer lifts. */
+    @JvmField public val BOX_ZOOM: GestureDragAction = GestureDragAction(BOX_ZOOM_VALUE)
+    /** The `rawValue` of [BOX_ZOOM]. */
+    public const val BOX_ZOOM_VALUE: UInt = 3u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GestureDragAction =
+      when (rawValue) {
+        PAN_VALUE -> PAN
+        NONE_VALUE -> NONE
+        ROTATE_VALUE -> ROTATE
+        BOX_ZOOM_VALUE -> BOX_ZOOM
+        else -> GestureDragAction(rawValue)
+      }
+  }
+}
+
+/**
+ * What held keys select for `GestureDragAction.PAN` drags and double taps (`GestureInput.Modes`). A
+ * drag reads the modes when it crosses slop and keeps them until it ends, and a double tap when it
+ * lifts; rotating wins over a box zoom.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_gesture_mode` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class GestureMode(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: GestureMode): GestureMode = of(rawValue or other.rawValue)
+
+  public infix fun and(other: GestureMode): GestureMode = of(rawValue and other.rawValue)
+
+  public operator fun contains(other: GestureMode): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(1uL to "ROTATE", 2uL to "BOX_ZOOM", 4uL to "ZOOM_OUT"),
+    )
+
+  override fun equals(other: Any?): Boolean = other is GestureMode && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: GestureMode = GestureMode(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /** Sideways turns the map and up and down tilts it. */
+    @JvmField public val ROTATE: GestureMode = GestureMode(ROTATE_VALUE)
+    /** The `rawValue` of [ROTATE]. */
+    public const val ROTATE_VALUE: UInt = 1u
+    /** Draws a box that the map zooms to when the pointer lifts. */
+    @JvmField public val BOX_ZOOM: GestureMode = GestureMode(BOX_ZOOM_VALUE)
+    /** The `rawValue` of [BOX_ZOOM]. */
+    public const val BOX_ZOOM_VALUE: UInt = 2u
+    /** A double tap zooms out instead of in. */
+    @JvmField public val ZOOM_OUT: GestureMode = GestureMode(ZOOM_OUT_VALUE)
+    /** The `rawValue` of [ZOOM_OUT]. */
+    public const val ZOOM_OUT_VALUE: UInt = 4u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GestureMode =
       when (rawValue) {
         NONE_VALUE -> NONE
-        BEGIN_VALUE -> BEGIN
-        UPDATE_VALUE -> UPDATE
-        END_VALUE -> END
-        CANCEL_VALUE -> CANCEL
-        else -> GesturePhase(rawValue)
+        ROTATE_VALUE -> ROTATE
+        BOX_ZOOM_VALUE -> BOX_ZOOM
+        ZOOM_OUT_VALUE -> ZOOM_OUT
+        else -> GestureMode(rawValue)
+      }
+  }
+}
+
+/**
+ * When a gesture recognizer next needs `GestureRecognizerHandle.tick()`.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_gesture_next_tick` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class GestureNextTick(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "NONE"
+      1u -> "FRAME"
+      2u -> "AT"
+      else -> "GestureNextTick($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is GestureNextTick && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** Not until the next input. */
+    @JvmField public val NONE: GestureNextTick = GestureNextTick(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /**
+     * Every display frame, while a delta eases or a gesture, its glide, or its snap may reach a
+     * notch.
+     */
+    @JvmField public val FRAME: GestureNextTick = GestureNextTick(FRAME_VALUE)
+    /** The `rawValue` of [FRAME]. */
+    public const val FRAME_VALUE: UInt = 1u
+    /**
+     * At `next_tick_ms`, on the inputs' clock: when a press becomes a long press, or idle deltas
+     * end.
+     */
+    @JvmField public val AT: GestureNextTick = GestureNextTick(AT_VALUE)
+    /** The `rawValue` of [AT]. */
+    public const val AT_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GestureNextTick =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        FRAME_VALUE -> FRAME
+        AT_VALUE -> AT
+        else -> GestureNextTick(rawValue)
+      }
+  }
+}
+
+/**
+ * Per-pointer gesture capabilities on `GestureInput.PointerDown`.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_gesture_pointer_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class GesturePointerFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: GesturePointerFlag): GesturePointerFlag =
+    of(rawValue or other.rawValue)
+
+  public infix fun and(other: GesturePointerFlag): GesturePointerFlag =
+    of(rawValue and other.rawValue)
+
+  public operator fun contains(other: GesturePointerFlag): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(1uL to "ALLOW_PINCH", 2uL to "ALLOW_TAP_DRAG", 4uL to "ZOOM_OUT"),
+    )
+
+  override fun equals(other: Any?): Boolean =
+    other is GesturePointerFlag && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: GesturePointerFlag = GesturePointerFlag(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /** May join a two-pointer pinch, twist, or tilt (independent of drag_action). */
+    @JvmField public val ALLOW_PINCH: GesturePointerFlag = GesturePointerFlag(ALLOW_PINCH_VALUE)
+    /** The `rawValue` of [ALLOW_PINCH]. */
+    public const val ALLOW_PINCH_VALUE: UInt = 1u
+    /**
+     * May start a double-tap drag (quick zoom) when pressed right after a tap (takes precedence
+     * over drag_action, including `GestureDragAction.NONE`).
+     */
+    @JvmField
+    public val ALLOW_TAP_DRAG: GesturePointerFlag = GesturePointerFlag(ALLOW_TAP_DRAG_VALUE)
+    /** The `rawValue` of [ALLOW_TAP_DRAG]. */
+    public const val ALLOW_TAP_DRAG_VALUE: UInt = 2u
+    /** A double tap by this pointer zooms out instead of in. */
+    @JvmField public val ZOOM_OUT: GesturePointerFlag = GesturePointerFlag(ZOOM_OUT_VALUE)
+    /** The `rawValue` of [ZOOM_OUT]. */
+    public const val ZOOM_OUT_VALUE: UInt = 4u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GesturePointerFlag =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        ALLOW_PINCH_VALUE -> ALLOW_PINCH
+        ALLOW_TAP_DRAG_VALUE -> ALLOW_TAP_DRAG
+        ZOOM_OUT_VALUE -> ZOOM_OUT
+        else -> GesturePointerFlag(rawValue)
+      }
+  }
+}
+
+/**
+ * A way to share a texture's memory with another API or process.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_gpu_export_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public class GpuExportKind(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "NONE"
+      1u -> "IO_SURFACE"
+      2u -> "DMA_BUF"
+      3u -> "ANDROID_HARDWARE_BUFFER"
+      4u -> "DXGI_SHARED_HANDLE"
+      5u -> "OPAQUE_FD"
+      else -> "GpuExportKind($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is GpuExportKind && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** The texture isn't shared. */
+    @JvmField public val NONE: GpuExportKind = GpuExportKind(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    /** An `IOSurfaceRef`. */
+    @JvmField public val IO_SURFACE: GpuExportKind = GpuExportKind(IO_SURFACE_VALUE)
+    /** The `rawValue` of [IO_SURFACE]. */
+    public const val IO_SURFACE_VALUE: UInt = 1u
+    /** A Linux dmabuf, as file descriptors with a DRM format and modifier. */
+    @JvmField public val DMA_BUF: GpuExportKind = GpuExportKind(DMA_BUF_VALUE)
+    /** The `rawValue` of [DMA_BUF]. */
+    public const val DMA_BUF_VALUE: UInt = 2u
+    /** An `AHardwareBuffer*`. */
+    @JvmField
+    public val ANDROID_HARDWARE_BUFFER: GpuExportKind = GpuExportKind(ANDROID_HARDWARE_BUFFER_VALUE)
+    /** The `rawValue` of [ANDROID_HARDWARE_BUFFER]. */
+    public const val ANDROID_HARDWARE_BUFFER_VALUE: UInt = 3u
+    /** A DXGI shared texture's NT handle. */
+    @JvmField public val DXGI_SHARED_HANDLE: GpuExportKind = GpuExportKind(DXGI_SHARED_HANDLE_VALUE)
+    /** The `rawValue` of [DXGI_SHARED_HANDLE]. */
+    public const val DXGI_SHARED_HANDLE_VALUE: UInt = 4u
+    /** A Vulkan or OpenGL opaque memory file descriptor. */
+    @JvmField public val OPAQUE_FD: GpuExportKind = GpuExportKind(OPAQUE_FD_VALUE)
+    /** The `rawValue` of [OPAQUE_FD]. */
+    public const val OPAQUE_FD_VALUE: UInt = 5u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GpuExportKind =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        IO_SURFACE_VALUE -> IO_SURFACE
+        DMA_BUF_VALUE -> DMA_BUF
+        ANDROID_HARDWARE_BUFFER_VALUE -> ANDROID_HARDWARE_BUFFER
+        DXGI_SHARED_HANDLE_VALUE -> DXGI_SHARED_HANDLE
+        OPAQUE_FD_VALUE -> OPAQUE_FD
+        else -> GpuExportKind(rawValue)
+      }
+  }
+}
+
+/**
+ * A way to share a texture's memory, as a bit in a set.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_gpu_export_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public class GpuExportKindFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: GpuExportKindFlag): GpuExportKindFlag = of(rawValue or other.rawValue)
+
+  public infix fun and(other: GpuExportKindFlag): GpuExportKindFlag =
+    of(rawValue and other.rawValue)
+
+  public operator fun contains(other: GpuExportKindFlag): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(
+        1uL to "IO_SURFACE",
+        2uL to "DMA_BUF",
+        4uL to "ANDROID_HARDWARE_BUFFER",
+        8uL to "DXGI_SHARED_HANDLE",
+        16uL to "OPAQUE_FD",
+      ),
+    )
+
+  override fun equals(other: Any?): Boolean =
+    other is GpuExportKindFlag && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: GpuExportKindFlag = GpuExportKindFlag(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    @JvmField public val IO_SURFACE: GpuExportKindFlag = GpuExportKindFlag(IO_SURFACE_VALUE)
+    /** The `rawValue` of [IO_SURFACE]. */
+    public const val IO_SURFACE_VALUE: UInt = 1u
+    @JvmField public val DMA_BUF: GpuExportKindFlag = GpuExportKindFlag(DMA_BUF_VALUE)
+    /** The `rawValue` of [DMA_BUF]. */
+    public const val DMA_BUF_VALUE: UInt = 2u
+    @JvmField
+    public val ANDROID_HARDWARE_BUFFER: GpuExportKindFlag =
+      GpuExportKindFlag(ANDROID_HARDWARE_BUFFER_VALUE)
+    /** The `rawValue` of [ANDROID_HARDWARE_BUFFER]. */
+    public const val ANDROID_HARDWARE_BUFFER_VALUE: UInt = 4u
+    @JvmField
+    public val DXGI_SHARED_HANDLE: GpuExportKindFlag = GpuExportKindFlag(DXGI_SHARED_HANDLE_VALUE)
+    /** The `rawValue` of [DXGI_SHARED_HANDLE]. */
+    public const val DXGI_SHARED_HANDLE_VALUE: UInt = 8u
+    @JvmField public val OPAQUE_FD: GpuExportKindFlag = GpuExportKindFlag(OPAQUE_FD_VALUE)
+    /** The `rawValue` of [OPAQUE_FD]. */
+    public const val OPAQUE_FD_VALUE: UInt = 16u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): GpuExportKindFlag =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        IO_SURFACE_VALUE -> IO_SURFACE
+        DMA_BUF_VALUE -> DMA_BUF
+        ANDROID_HARDWARE_BUFFER_VALUE -> ANDROID_HARDWARE_BUFFER
+        DXGI_SHARED_HANDLE_VALUE -> DXGI_SHARED_HANDLE
+        OPAQUE_FD_VALUE -> OPAQUE_FD
+        else -> GpuExportKindFlag(rawValue)
       }
   }
 }
@@ -528,7 +1167,10 @@ public class GpuSyncKind(@get:JvmName("getRawValue") public val rawValue: UInt) 
     public val VULKAN_TIMELINE_SEMAPHORE: GpuSyncKind = GpuSyncKind(VULKAN_TIMELINE_SEMAPHORE_VALUE)
     /** The `rawValue` of [VULKAN_TIMELINE_SEMAPHORE]. */
     public const val VULKAN_TIMELINE_SEMAPHORE_VALUE: UInt = 3u
-    /** `handle` is a sync file descriptor. */
+    /**
+     * `handle` is a sync file descriptor. A descriptor of -1, as Vulkan exports for a semaphore
+     * that has already signaled, counts as `GpuSyncKind.CPU_COMPLETE`.
+     */
     @JvmField public val SYNC_FD: GpuSyncKind = GpuSyncKind(SYNC_FD_VALUE)
     /** The `rawValue` of [SYNC_FD]. */
     public const val SYNC_FD_VALUE: UInt = 4u
@@ -869,88 +1511,6 @@ public class LogSeverityFlag(@get:JvmName("getRawValue") public val rawValue: UI
 }
 
 /**
- * A debug overlay that the map draws.
- *
- * Later versions may add flags; unknown bits keep their place in `rawValue`.
- *
- * See `mln_map_debug_flag` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public class MapDebugFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
-  public infix fun or(other: MapDebugFlag): MapDebugFlag = of(rawValue or other.rawValue)
-
-  public infix fun and(other: MapDebugFlag): MapDebugFlag = of(rawValue and other.rawValue)
-
-  public operator fun contains(other: MapDebugFlag): Boolean =
-    (rawValue and other.rawValue) == other.rawValue
-
-  override fun toString(): String =
-    flagLabel(
-      rawValue.toULong(),
-      "NONE",
-      listOf(
-        2uL to "TILE_BORDERS",
-        4uL to "PARSE_STATUS",
-        8uL to "TIMESTAMPS",
-        16uL to "COLLISION",
-        32uL to "OVERDRAW",
-        64uL to "STENCIL_CLIP",
-        128uL to "DEPTH_BUFFER",
-      ),
-    )
-
-  override fun equals(other: Any?): Boolean = other is MapDebugFlag && other.rawValue == rawValue
-
-  override fun hashCode(): Int = rawValue.hashCode()
-
-  public companion object {
-    /** No flags. */
-    @JvmField public val NONE: MapDebugFlag = MapDebugFlag(NONE_VALUE)
-    /** The `rawValue` of [NONE]. */
-    public const val NONE_VALUE: UInt = 0u
-    @JvmField public val TILE_BORDERS: MapDebugFlag = MapDebugFlag(TILE_BORDERS_VALUE)
-    /** The `rawValue` of [TILE_BORDERS]. */
-    public const val TILE_BORDERS_VALUE: UInt = 2u
-    @JvmField public val PARSE_STATUS: MapDebugFlag = MapDebugFlag(PARSE_STATUS_VALUE)
-    /** The `rawValue` of [PARSE_STATUS]. */
-    public const val PARSE_STATUS_VALUE: UInt = 4u
-    @JvmField public val TIMESTAMPS: MapDebugFlag = MapDebugFlag(TIMESTAMPS_VALUE)
-    /** The `rawValue` of [TIMESTAMPS]. */
-    public const val TIMESTAMPS_VALUE: UInt = 8u
-    @JvmField public val COLLISION: MapDebugFlag = MapDebugFlag(COLLISION_VALUE)
-    /** The `rawValue` of [COLLISION]. */
-    public const val COLLISION_VALUE: UInt = 16u
-    @JvmField public val OVERDRAW: MapDebugFlag = MapDebugFlag(OVERDRAW_VALUE)
-    /** The `rawValue` of [OVERDRAW]. */
-    public const val OVERDRAW_VALUE: UInt = 32u
-    @JvmField public val STENCIL_CLIP: MapDebugFlag = MapDebugFlag(STENCIL_CLIP_VALUE)
-    /** The `rawValue` of [STENCIL_CLIP]. */
-    public const val STENCIL_CLIP_VALUE: UInt = 64u
-    @JvmField public val DEPTH_BUFFER: MapDebugFlag = MapDebugFlag(DEPTH_BUFFER_VALUE)
-    /** The `rawValue` of [DEPTH_BUFFER]. */
-    public const val DEPTH_BUFFER_VALUE: UInt = 128u
-
-    /**
-     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
-     */
-    @JvmStatic
-    @JvmName("of")
-    public fun of(rawValue: UInt): MapDebugFlag =
-      when (rawValue) {
-        NONE_VALUE -> NONE
-        TILE_BORDERS_VALUE -> TILE_BORDERS
-        PARSE_STATUS_VALUE -> PARSE_STATUS
-        TIMESTAMPS_VALUE -> TIMESTAMPS
-        COLLISION_VALUE -> COLLISION
-        OVERDRAW_VALUE -> OVERDRAW
-        STENCIL_CLIP_VALUE -> STENCIL_CLIP
-        DEPTH_BUFFER_VALUE -> DEPTH_BUFFER
-        else -> MapDebugFlag(rawValue)
-      }
-  }
-}
-
-/**
  * Why a map failed to load a style.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
@@ -1046,18 +1606,18 @@ public class MapMode(@get:JvmName("getRawValue") public val rawValue: UInt) {
 }
 
 /**
- * How a part of a gesture's momentum slows from its release speed.
+ * How a part's glide unfolds from its release speed.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
  *
  * See `mln_momentum_decay_model` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 public class MomentumDecayModel(@get:JvmName("getRawValue") public val rawValue: UInt) {
   override fun toString(): String =
     when (rawValue) {
       0u -> "FRICTION"
-      1u -> "EASE"
+      1u -> "CURVE"
       else -> "MomentumDecayModel($rawValue)"
     }
 
@@ -1075,13 +1635,15 @@ public class MomentumDecayModel(@get:JvmName("getRawValue") public val rawValue:
     /** The `rawValue` of [FRICTION]. */
     public const val FRICTION_VALUE: UInt = 0u
     /**
-     * The part eases `distance` over `duration_ms`, along `easing`, as a camera animation does. The
-     * caller plans the glide, for example from the platform's own fling physics, such as Android's
-     * OverScroller.
+     * The glide lasts `duration_ms` × (speed / `reference_speed`) to the power of
+     * `duration_exponent`, and follows `easing`, starting at the release speed. Its defaults are
+     * Android's OverScroller fling, in its density-independent pixels: a reference speed of 1000,
+     * 555.182 ms, an exponent of 0.7362676, the curve (0.175, 0.5, 0.35, 1), a minimum speed of 50
+     * and a maximum of 8000.
      */
-    @JvmField public val EASE: MomentumDecayModel = MomentumDecayModel(EASE_VALUE)
-    /** The `rawValue` of [EASE]. */
-    public const val EASE_VALUE: UInt = 1u
+    @JvmField public val CURVE: MomentumDecayModel = MomentumDecayModel(CURVE_VALUE)
+    /** The `rawValue` of [CURVE]. */
+    public const val CURVE_VALUE: UInt = 1u
 
     /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
     @JvmStatic
@@ -1089,7 +1651,7 @@ public class MomentumDecayModel(@get:JvmName("getRawValue") public val rawValue:
     public fun of(rawValue: UInt): MomentumDecayModel =
       when (rawValue) {
         FRICTION_VALUE -> FRICTION
-        EASE_VALUE -> EASE
+        CURVE_VALUE -> CURVE
         else -> MomentumDecayModel(rawValue)
       }
   }
@@ -1275,49 +1837,6 @@ public class OpenGlClientApi(@get:JvmName("getRawValue") public val rawValue: UI
 }
 
 /**
- * Whether a render session's OpenGL context shares objects with yours.
- *
- * Later versions may add values; an unknown one keeps its `rawValue`.
- *
- * See `mln_open_gl_context_ownership` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public class OpenGlContextOwnership(@get:JvmName("getRawValue") public val rawValue: UInt) {
-  override fun toString(): String =
-    when (rawValue) {
-      0u -> "SHARED"
-      1u -> "DEDICATED"
-      else -> "OpenGlContextOwnership($rawValue)"
-    }
-
-  override fun equals(other: Any?): Boolean =
-    other is OpenGlContextOwnership && other.rawValue == rawValue
-
-  override fun hashCode(): Int = rawValue.hashCode()
-
-  public companion object {
-    /** The session's context shares objects with your `share_context`. */
-    @JvmField public val SHARED: OpenGlContextOwnership = OpenGlContextOwnership(SHARED_VALUE)
-    /** The `rawValue` of [SHARED]. */
-    public const val SHARED_VALUE: UInt = 0u
-    /** The session's context shares objects with no other context. */
-    @JvmField public val DEDICATED: OpenGlContextOwnership = OpenGlContextOwnership(DEDICATED_VALUE)
-    /** The `rawValue` of [DEDICATED]. */
-    public const val DEDICATED_VALUE: UInt = 1u
-
-    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
-    @JvmStatic
-    @JvmName("of")
-    public fun of(rawValue: UInt): OpenGlContextOwnership =
-      when (rawValue) {
-        SHARED_VALUE -> SHARED
-        DEDICATED_VALUE -> DEDICATED
-        else -> OpenGlContextOwnership(rawValue)
-      }
-  }
-}
-
-/**
  * An OpenGL context platform, as a bit in a set.
  *
  * Later versions may add flags; unknown bits keep their place in `rawValue`.
@@ -1375,6 +1894,101 @@ public class OpenGlContextProviderFlag(@get:JvmName("getRawValue") public val ra
 }
 
 /**
+ * What kind of device a pointer is.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_pointer_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public class PointerKind(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "MOUSE"
+      1u -> "TOUCH"
+      2u -> "PEN"
+      else -> "PointerKind($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is PointerKind && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    @JvmField public val MOUSE: PointerKind = PointerKind(MOUSE_VALUE)
+    /** The `rawValue` of [MOUSE]. */
+    public const val MOUSE_VALUE: UInt = 0u
+    /** Touches use `touch_slop` and may track multiple simultaneous pointers. */
+    @JvmField public val TOUCH: PointerKind = PointerKind(TOUCH_VALUE)
+    /** The `rawValue` of [TOUCH]. */
+    public const val TOUCH_VALUE: UInt = 1u
+    @JvmField public val PEN: PointerKind = PointerKind(PEN_VALUE)
+    /** The `rawValue` of [PEN]. */
+    public const val PEN_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): PointerKind =
+      when (rawValue) {
+        MOUSE_VALUE -> MOUSE
+        TOUCH_VALUE -> TOUCH
+        PEN_VALUE -> PEN
+        else -> PointerKind(rawValue)
+      }
+  }
+}
+
+/**
+ * A projection that a style's
+ * &#91;projection&#93;(https://maplibre.org/maplibre-style-spec/projection/) names.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_projection_type` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public class ProjectionType(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "MERCATOR"
+      1u -> "VERTICAL_PERSPECTIVE"
+      2u -> "GLOBE"
+      else -> "ProjectionType($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is ProjectionType && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    @JvmField public val MERCATOR: ProjectionType = ProjectionType(MERCATOR_VALUE)
+    /** The `rawValue` of [MERCATOR]. */
+    public const val MERCATOR_VALUE: UInt = 0u
+    /** Draws the map as a globe. */
+    @JvmField
+    public val VERTICAL_PERSPECTIVE: ProjectionType = ProjectionType(VERTICAL_PERSPECTIVE_VALUE)
+    /** The `rawValue` of [VERTICAL_PERSPECTIVE]. */
+    public const val VERTICAL_PERSPECTIVE_VALUE: UInt = 1u
+    /** Draws the map as a globe at low zooms, and hands over to Mercator between zoom 11 and 12. */
+    @JvmField public val GLOBE: ProjectionType = ProjectionType(GLOBE_VALUE)
+    /** The `rawValue` of [GLOBE]. */
+    public const val GLOBE_VALUE: UInt = 2u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): ProjectionType =
+      when (rawValue) {
+        MERCATOR_VALUE -> MERCATOR
+        VERTICAL_PERSPECTIVE_VALUE -> VERTICAL_PERSPECTIVE
+        GLOBE_VALUE -> GLOBE
+        else -> ProjectionType(rawValue)
+      }
+  }
+}
+
+/**
  * What `RenderSessionHandle.abandon()` did with a session's graphics objects.
  *
  * Later versions may add values; an unknown one keeps its `rawValue`.
@@ -1421,6 +2035,67 @@ public class RenderAbandonDisposition(@get:JvmName("getRawValue") public val raw
 }
 
 /**
+ * A render backend.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_render_backend` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
+ */
+public class RenderBackend(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      1u -> "METAL"
+      2u -> "VULKAN"
+      3u -> "OPEN_GL"
+      4u -> "WEB_GPU"
+      5u -> "D3D12"
+      else -> "RenderBackend($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean = other is RenderBackend && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    @JvmField public val METAL: RenderBackend = RenderBackend(METAL_VALUE)
+    /** The `rawValue` of [METAL]. */
+    public const val METAL_VALUE: UInt = 1u
+    @JvmField public val VULKAN: RenderBackend = RenderBackend(VULKAN_VALUE)
+    /** The `rawValue` of [VULKAN]. */
+    public const val VULKAN_VALUE: UInt = 2u
+    @JvmField public val OPEN_GL: RenderBackend = RenderBackend(OPEN_GL_VALUE)
+    /** The `rawValue` of [OPEN_GL]. */
+    public const val OPEN_GL_VALUE: UInt = 3u
+    @JvmField public val WEB_GPU: RenderBackend = RenderBackend(WEB_GPU_VALUE)
+    /** The `rawValue` of [WEB_GPU]. */
+    public const val WEB_GPU_VALUE: UInt = 4u
+    /**
+     * D3D12, on Windows. It compiles its shaders at run time with DXC, which your app ships:
+     * `dxcompiler.dll`, 1.8.2502 or later, beside your app's executable or in another directory of
+     * the DLL search path, which doesn't take the library's own directory. Without it, the library
+     * renders on another backend.
+     */
+    @JvmField public val D3D12: RenderBackend = RenderBackend(D3D12_VALUE)
+    /** The `rawValue` of [D3D12]. */
+    public const val D3D12_VALUE: UInt = 5u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): RenderBackend =
+      when (rawValue) {
+        METAL_VALUE -> METAL
+        VULKAN_VALUE -> VULKAN
+        OPEN_GL_VALUE -> OPEN_GL
+        WEB_GPU_VALUE -> WEB_GPU
+        D3D12_VALUE -> D3D12
+        else -> RenderBackend(rawValue)
+      }
+  }
+}
+
+/**
  * A render backend, as a bit in a set.
  *
  * Later versions may add flags; unknown bits keep their place in `rawValue`.
@@ -1441,7 +2116,7 @@ public class RenderBackendFlag(@get:JvmName("getRawValue") public val rawValue: 
     flagLabel(
       rawValue.toULong(),
       "NONE",
-      listOf(1uL to "METAL", 2uL to "VULKAN", 4uL to "OPEN_GL", 8uL to "WEB_GPU"),
+      listOf(1uL to "METAL", 2uL to "VULKAN", 4uL to "OPEN_GL", 8uL to "WEB_GPU", 16uL to "D3D12"),
     )
 
   override fun equals(other: Any?): Boolean =
@@ -1466,6 +2141,9 @@ public class RenderBackendFlag(@get:JvmName("getRawValue") public val rawValue: 
     @JvmField public val WEB_GPU: RenderBackendFlag = RenderBackendFlag(WEB_GPU_VALUE)
     /** The `rawValue` of [WEB_GPU]. */
     public const val WEB_GPU_VALUE: UInt = 8u
+    @JvmField public val D3D12: RenderBackendFlag = RenderBackendFlag(D3D12_VALUE)
+    /** The `rawValue` of [D3D12]. */
+    public const val D3D12_VALUE: UInt = 16u
 
     /**
      * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
@@ -1479,6 +2157,7 @@ public class RenderBackendFlag(@get:JvmName("getRawValue") public val rawValue: 
         VULKAN_VALUE -> VULKAN
         OPEN_GL_VALUE -> OPEN_GL
         WEB_GPU_VALUE -> WEB_GPU
+        D3D12_VALUE -> D3D12
         else -> RenderBackendFlag(rawValue)
       }
   }
@@ -1760,6 +2439,166 @@ public class RenderSessionState(@get:JvmName("getRawValue") public val rawValue:
         FAILED_VALUE -> FAILED
         ABANDONED_VALUE -> ABANDONED
         else -> RenderSessionState(rawValue)
+      }
+  }
+}
+
+/**
+ * A render target kind, as a bit in a set.
+ *
+ * Later versions may add flags; unknown bits keep their place in `rawValue`.
+ *
+ * See `mln_render_target_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public class RenderTargetKindFlag(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  public infix fun or(other: RenderTargetKindFlag): RenderTargetKindFlag =
+    of(rawValue or other.rawValue)
+
+  public infix fun and(other: RenderTargetKindFlag): RenderTargetKindFlag =
+    of(rawValue and other.rawValue)
+
+  public operator fun contains(other: RenderTargetKindFlag): Boolean =
+    (rawValue and other.rawValue) == other.rawValue
+
+  override fun toString(): String =
+    flagLabel(
+      rawValue.toULong(),
+      "NONE",
+      listOf(
+        1uL to "OFFSCREEN",
+        2uL to "METAL_LAYER",
+        4uL to "WIN32_WINDOW",
+        8uL to "XLIB_WINDOW",
+        16uL to "WAYLAND_SURFACE",
+        32uL to "ANDROID_WINDOW",
+        64uL to "OHOS_WINDOW",
+        512uL to "VULKAN_SURFACE",
+        1024uL to "OPEN_GL_SURFACE",
+        2048uL to "METAL_BORROWED_TEXTURES",
+        4096uL to "VULKAN_BORROWED_TEXTURES",
+        8192uL to "OPEN_GL_BORROWED_TEXTURES",
+        16384uL to "WEB_GPU_BORROWED_TEXTURES",
+        32768uL to "EXPORTED_RING",
+        65536uL to "WEB_CANVAS",
+        131072uL to "D3D12_BORROWED_TEXTURES",
+        262144uL to "D3D12_COMPOSITION",
+        524288uL to "WEB_GL_BORROWED_TEXTURES",
+      ),
+    )
+
+  override fun equals(other: Any?): Boolean =
+    other is RenderTargetKindFlag && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** No flags. */
+    @JvmField public val NONE: RenderTargetKindFlag = RenderTargetKindFlag(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 0u
+    @JvmField public val OFFSCREEN: RenderTargetKindFlag = RenderTargetKindFlag(OFFSCREEN_VALUE)
+    /** The `rawValue` of [OFFSCREEN]. */
+    public const val OFFSCREEN_VALUE: UInt = 1u
+    @JvmField public val METAL_LAYER: RenderTargetKindFlag = RenderTargetKindFlag(METAL_LAYER_VALUE)
+    /** The `rawValue` of [METAL_LAYER]. */
+    public const val METAL_LAYER_VALUE: UInt = 2u
+    @JvmField
+    public val WIN32_WINDOW: RenderTargetKindFlag = RenderTargetKindFlag(WIN32_WINDOW_VALUE)
+    /** The `rawValue` of [WIN32_WINDOW]. */
+    public const val WIN32_WINDOW_VALUE: UInt = 4u
+    @JvmField public val XLIB_WINDOW: RenderTargetKindFlag = RenderTargetKindFlag(XLIB_WINDOW_VALUE)
+    /** The `rawValue` of [XLIB_WINDOW]. */
+    public const val XLIB_WINDOW_VALUE: UInt = 8u
+    @JvmField
+    public val WAYLAND_SURFACE: RenderTargetKindFlag = RenderTargetKindFlag(WAYLAND_SURFACE_VALUE)
+    /** The `rawValue` of [WAYLAND_SURFACE]. */
+    public const val WAYLAND_SURFACE_VALUE: UInt = 16u
+    @JvmField
+    public val ANDROID_WINDOW: RenderTargetKindFlag = RenderTargetKindFlag(ANDROID_WINDOW_VALUE)
+    /** The `rawValue` of [ANDROID_WINDOW]. */
+    public const val ANDROID_WINDOW_VALUE: UInt = 32u
+    @JvmField public val OHOS_WINDOW: RenderTargetKindFlag = RenderTargetKindFlag(OHOS_WINDOW_VALUE)
+    /** The `rawValue` of [OHOS_WINDOW]. */
+    public const val OHOS_WINDOW_VALUE: UInt = 64u
+    @JvmField
+    public val VULKAN_SURFACE: RenderTargetKindFlag = RenderTargetKindFlag(VULKAN_SURFACE_VALUE)
+    /** The `rawValue` of [VULKAN_SURFACE]. */
+    public const val VULKAN_SURFACE_VALUE: UInt = 512u
+    @JvmField
+    public val OPEN_GL_SURFACE: RenderTargetKindFlag = RenderTargetKindFlag(OPEN_GL_SURFACE_VALUE)
+    /** The `rawValue` of [OPEN_GL_SURFACE]. */
+    public const val OPEN_GL_SURFACE_VALUE: UInt = 1024u
+    @JvmField
+    public val METAL_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(METAL_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [METAL_BORROWED_TEXTURES]. */
+    public const val METAL_BORROWED_TEXTURES_VALUE: UInt = 2048u
+    @JvmField
+    public val VULKAN_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(VULKAN_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [VULKAN_BORROWED_TEXTURES]. */
+    public const val VULKAN_BORROWED_TEXTURES_VALUE: UInt = 4096u
+    @JvmField
+    public val OPEN_GL_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(OPEN_GL_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [OPEN_GL_BORROWED_TEXTURES]. */
+    public const val OPEN_GL_BORROWED_TEXTURES_VALUE: UInt = 8192u
+    @JvmField
+    public val WEB_GPU_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(WEB_GPU_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [WEB_GPU_BORROWED_TEXTURES]. */
+    public const val WEB_GPU_BORROWED_TEXTURES_VALUE: UInt = 16384u
+    @JvmField
+    public val EXPORTED_RING: RenderTargetKindFlag = RenderTargetKindFlag(EXPORTED_RING_VALUE)
+    /** The `rawValue` of [EXPORTED_RING]. */
+    public const val EXPORTED_RING_VALUE: UInt = 32768u
+    @JvmField public val WEB_CANVAS: RenderTargetKindFlag = RenderTargetKindFlag(WEB_CANVAS_VALUE)
+    /** The `rawValue` of [WEB_CANVAS]. */
+    public const val WEB_CANVAS_VALUE: UInt = 65536u
+    @JvmField
+    public val D3D12_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(D3D12_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [D3D12_BORROWED_TEXTURES]. */
+    public const val D3D12_BORROWED_TEXTURES_VALUE: UInt = 131072u
+    @JvmField
+    public val D3D12_COMPOSITION: RenderTargetKindFlag =
+      RenderTargetKindFlag(D3D12_COMPOSITION_VALUE)
+    /** The `rawValue` of [D3D12_COMPOSITION]. */
+    public const val D3D12_COMPOSITION_VALUE: UInt = 262144u
+    @JvmField
+    public val WEB_GL_BORROWED_TEXTURES: RenderTargetKindFlag =
+      RenderTargetKindFlag(WEB_GL_BORROWED_TEXTURES_VALUE)
+    /** The `rawValue` of [WEB_GL_BORROWED_TEXTURES]. */
+    public const val WEB_GL_BORROWED_TEXTURES_VALUE: UInt = 524288u
+
+    /**
+     * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
+     */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): RenderTargetKindFlag =
+      when (rawValue) {
+        NONE_VALUE -> NONE
+        OFFSCREEN_VALUE -> OFFSCREEN
+        METAL_LAYER_VALUE -> METAL_LAYER
+        WIN32_WINDOW_VALUE -> WIN32_WINDOW
+        XLIB_WINDOW_VALUE -> XLIB_WINDOW
+        WAYLAND_SURFACE_VALUE -> WAYLAND_SURFACE
+        ANDROID_WINDOW_VALUE -> ANDROID_WINDOW
+        OHOS_WINDOW_VALUE -> OHOS_WINDOW
+        VULKAN_SURFACE_VALUE -> VULKAN_SURFACE
+        OPEN_GL_SURFACE_VALUE -> OPEN_GL_SURFACE
+        METAL_BORROWED_TEXTURES_VALUE -> METAL_BORROWED_TEXTURES
+        VULKAN_BORROWED_TEXTURES_VALUE -> VULKAN_BORROWED_TEXTURES
+        OPEN_GL_BORROWED_TEXTURES_VALUE -> OPEN_GL_BORROWED_TEXTURES
+        WEB_GPU_BORROWED_TEXTURES_VALUE -> WEB_GPU_BORROWED_TEXTURES
+        EXPORTED_RING_VALUE -> EXPORTED_RING
+        WEB_CANVAS_VALUE -> WEB_CANVAS
+        D3D12_BORROWED_TEXTURES_VALUE -> D3D12_BORROWED_TEXTURES
+        D3D12_COMPOSITION_VALUE -> D3D12_COMPOSITION
+        WEB_GL_BORROWED_TEXTURES_VALUE -> WEB_GL_BORROWED_TEXTURES
+        else -> RenderTargetKindFlag(rawValue)
       }
   }
 }
@@ -2249,13 +3088,12 @@ public class RuntimeEventFlag(@get:JvmName("getRawValue") public val rawValue: U
         65536uL to "MAP_SOURCE_CHANGED",
         131072uL to "OFFLINE_REGION_STATUS_CHANGED",
         262144uL to "OFFLINE_REGION_RESPONSE_ERROR",
-        524288uL to "OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED",
-        1048576uL to "MAP_GLYPHS_REQUESTED",
-        2097152uL to "MAP_GLYPHS_LOADED",
-        4194304uL to "MAP_GLYPHS_ERROR",
-        8388608uL to "MAP_SPRITE_REQUESTED",
-        16777216uL to "MAP_SPRITE_LOADED",
-        33554432uL to "MAP_SPRITE_ERROR",
+        524288uL to "MAP_GLYPHS_REQUESTED",
+        1048576uL to "MAP_GLYPHS_LOADED",
+        2097152uL to "MAP_GLYPHS_ERROR",
+        4194304uL to "MAP_SPRITE_REQUESTED",
+        8388608uL to "MAP_SPRITE_LOADED",
+        16777216uL to "MAP_SPRITE_ERROR",
       ),
     )
 
@@ -2349,44 +3187,39 @@ public class RuntimeEventFlag(@get:JvmName("getRawValue") public val rawValue: U
     /** The `rawValue` of [OFFLINE_REGION_RESPONSE_ERROR]. */
     public const val OFFLINE_REGION_RESPONSE_ERROR_VALUE: ULong = 262144uL
     @JvmField
-    public val OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED: RuntimeEventFlag =
-      RuntimeEventFlag(OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE)
-    /** The `rawValue` of [OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED]. */
-    public const val OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE: ULong = 524288uL
-    @JvmField
     public val MAP_GLYPHS_REQUESTED: RuntimeEventFlag = RuntimeEventFlag(MAP_GLYPHS_REQUESTED_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_REQUESTED]. */
-    public const val MAP_GLYPHS_REQUESTED_VALUE: ULong = 1048576uL
+    public const val MAP_GLYPHS_REQUESTED_VALUE: ULong = 524288uL
     @JvmField
     public val MAP_GLYPHS_LOADED: RuntimeEventFlag = RuntimeEventFlag(MAP_GLYPHS_LOADED_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_LOADED]. */
-    public const val MAP_GLYPHS_LOADED_VALUE: ULong = 2097152uL
+    public const val MAP_GLYPHS_LOADED_VALUE: ULong = 1048576uL
     @JvmField
     public val MAP_GLYPHS_ERROR: RuntimeEventFlag = RuntimeEventFlag(MAP_GLYPHS_ERROR_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_ERROR]. */
-    public const val MAP_GLYPHS_ERROR_VALUE: ULong = 4194304uL
+    public const val MAP_GLYPHS_ERROR_VALUE: ULong = 2097152uL
     @JvmField
     public val MAP_SPRITE_REQUESTED: RuntimeEventFlag = RuntimeEventFlag(MAP_SPRITE_REQUESTED_VALUE)
     /** The `rawValue` of [MAP_SPRITE_REQUESTED]. */
-    public const val MAP_SPRITE_REQUESTED_VALUE: ULong = 8388608uL
+    public const val MAP_SPRITE_REQUESTED_VALUE: ULong = 4194304uL
     @JvmField
     public val MAP_SPRITE_LOADED: RuntimeEventFlag = RuntimeEventFlag(MAP_SPRITE_LOADED_VALUE)
     /** The `rawValue` of [MAP_SPRITE_LOADED]. */
-    public const val MAP_SPRITE_LOADED_VALUE: ULong = 16777216uL
+    public const val MAP_SPRITE_LOADED_VALUE: ULong = 8388608uL
     @JvmField
     public val MAP_SPRITE_ERROR: RuntimeEventFlag = RuntimeEventFlag(MAP_SPRITE_ERROR_VALUE)
     /** The `rawValue` of [MAP_SPRITE_ERROR]. */
-    public const val MAP_SPRITE_ERROR_VALUE: ULong = 33554432uL
+    public const val MAP_SPRITE_ERROR_VALUE: ULong = 16777216uL
     @JvmField public val ALL_MAP_EVENTS: RuntimeEventFlag = RuntimeEventFlag(ALL_MAP_EVENTS_VALUE)
     /** The `rawValue` of [ALL_MAP_EVENTS]. */
-    public const val ALL_MAP_EVENTS_VALUE: ULong = 66191358uL
+    public const val ALL_MAP_EVENTS_VALUE: ULong = 33161214uL
     @JvmField
     public val ALL_RUNTIME_EVENTS: RuntimeEventFlag = RuntimeEventFlag(ALL_RUNTIME_EVENTS_VALUE)
     /** The `rawValue` of [ALL_RUNTIME_EVENTS]. */
-    public const val ALL_RUNTIME_EVENTS_VALUE: ULong = 917504uL
+    public const val ALL_RUNTIME_EVENTS_VALUE: ULong = 393216uL
     @JvmField public val ALL: RuntimeEventFlag = RuntimeEventFlag(ALL_VALUE)
     /** The `rawValue` of [ALL]. */
-    public const val ALL_VALUE: ULong = 67108862uL
+    public const val ALL_VALUE: ULong = 33554430uL
 
     /**
      * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
@@ -2414,7 +3247,6 @@ public class RuntimeEventFlag(@get:JvmName("getRawValue") public val rawValue: U
         MAP_SOURCE_CHANGED_VALUE -> MAP_SOURCE_CHANGED
         OFFLINE_REGION_STATUS_CHANGED_VALUE -> OFFLINE_REGION_STATUS_CHANGED
         OFFLINE_REGION_RESPONSE_ERROR_VALUE -> OFFLINE_REGION_RESPONSE_ERROR
-        OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE -> OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED
         MAP_GLYPHS_REQUESTED_VALUE -> MAP_GLYPHS_REQUESTED
         MAP_GLYPHS_LOADED_VALUE -> MAP_GLYPHS_LOADED
         MAP_GLYPHS_ERROR_VALUE -> MAP_GLYPHS_ERROR
@@ -2503,13 +3335,12 @@ public class RuntimeEventType(@get:JvmName("getRawValue") public val rawValue: U
       16u -> "MAP_SOURCE_CHANGED"
       17u -> "OFFLINE_REGION_STATUS_CHANGED"
       18u -> "OFFLINE_REGION_RESPONSE_ERROR"
-      19u -> "OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED"
-      20u -> "MAP_GLYPHS_REQUESTED"
-      21u -> "MAP_GLYPHS_LOADED"
-      22u -> "MAP_GLYPHS_ERROR"
-      23u -> "MAP_SPRITE_REQUESTED"
-      24u -> "MAP_SPRITE_LOADED"
-      25u -> "MAP_SPRITE_ERROR"
+      19u -> "MAP_GLYPHS_REQUESTED"
+      20u -> "MAP_GLYPHS_LOADED"
+      21u -> "MAP_GLYPHS_ERROR"
+      22u -> "MAP_SPRITE_REQUESTED"
+      23u -> "MAP_SPRITE_LOADED"
+      24u -> "MAP_SPRITE_ERROR"
       else -> "RuntimeEventType($rawValue)"
     }
 
@@ -2559,6 +3390,11 @@ public class RuntimeEventType(@get:JvmName("getRawValue") public val rawValue: U
     @JvmField public val MAP_IDLE: RuntimeEventType = RuntimeEventType(MAP_IDLE_VALUE)
     /** The `rawValue` of [MAP_IDLE]. */
     public const val MAP_IDLE_VALUE: UInt = 8u
+    /**
+     * Rendering a frame failed on the GPU, as when the device runs out of memory or the driver
+     * rejects a shader. The frame shows what did render. A map in `MapMode.CONTINUOUS` raises it
+     * once for a run of failed frames, and renders again shortly in case the failure passes.
+     */
     @JvmField
     public val MAP_RENDER_ERROR: RuntimeEventType = RuntimeEventType(MAP_RENDER_ERROR_VALUE)
     /** The `rawValue` of [MAP_RENDER_ERROR]. */
@@ -2609,40 +3445,30 @@ public class RuntimeEventType(@get:JvmName("getRawValue") public val rawValue: U
       RuntimeEventType(OFFLINE_REGION_RESPONSE_ERROR_VALUE)
     /** The `rawValue` of [OFFLINE_REGION_RESPONSE_ERROR]. */
     public const val OFFLINE_REGION_RESPONSE_ERROR_VALUE: UInt = 18u
-    /**
-     * The region's download became inactive because the cache file's offline regions hold as many
-     * tiles from MapLibre's demo tile server as the limit allows. Only tiles of sources with a
-     * `maplibre://` URL count toward the limit.
-     */
-    @JvmField
-    public val OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED: RuntimeEventType =
-      RuntimeEventType(OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE)
-    /** The `rawValue` of [OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED]. */
-    public const val OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE: UInt = 19u
     @JvmField
     public val MAP_GLYPHS_REQUESTED: RuntimeEventType = RuntimeEventType(MAP_GLYPHS_REQUESTED_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_REQUESTED]. */
-    public const val MAP_GLYPHS_REQUESTED_VALUE: UInt = 20u
+    public const val MAP_GLYPHS_REQUESTED_VALUE: UInt = 19u
     @JvmField
     public val MAP_GLYPHS_LOADED: RuntimeEventType = RuntimeEventType(MAP_GLYPHS_LOADED_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_LOADED]. */
-    public const val MAP_GLYPHS_LOADED_VALUE: UInt = 21u
+    public const val MAP_GLYPHS_LOADED_VALUE: UInt = 20u
     @JvmField
     public val MAP_GLYPHS_ERROR: RuntimeEventType = RuntimeEventType(MAP_GLYPHS_ERROR_VALUE)
     /** The `rawValue` of [MAP_GLYPHS_ERROR]. */
-    public const val MAP_GLYPHS_ERROR_VALUE: UInt = 22u
+    public const val MAP_GLYPHS_ERROR_VALUE: UInt = 21u
     @JvmField
     public val MAP_SPRITE_REQUESTED: RuntimeEventType = RuntimeEventType(MAP_SPRITE_REQUESTED_VALUE)
     /** The `rawValue` of [MAP_SPRITE_REQUESTED]. */
-    public const val MAP_SPRITE_REQUESTED_VALUE: UInt = 23u
+    public const val MAP_SPRITE_REQUESTED_VALUE: UInt = 22u
     @JvmField
     public val MAP_SPRITE_LOADED: RuntimeEventType = RuntimeEventType(MAP_SPRITE_LOADED_VALUE)
     /** The `rawValue` of [MAP_SPRITE_LOADED]. */
-    public const val MAP_SPRITE_LOADED_VALUE: UInt = 24u
+    public const val MAP_SPRITE_LOADED_VALUE: UInt = 23u
     @JvmField
     public val MAP_SPRITE_ERROR: RuntimeEventType = RuntimeEventType(MAP_SPRITE_ERROR_VALUE)
     /** The `rawValue` of [MAP_SPRITE_ERROR]. */
-    public const val MAP_SPRITE_ERROR_VALUE: UInt = 25u
+    public const val MAP_SPRITE_ERROR_VALUE: UInt = 24u
 
     /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
     @JvmStatic
@@ -2667,7 +3493,6 @@ public class RuntimeEventType(@get:JvmName("getRawValue") public val rawValue: U
         MAP_SOURCE_CHANGED_VALUE -> MAP_SOURCE_CHANGED
         OFFLINE_REGION_STATUS_CHANGED_VALUE -> OFFLINE_REGION_STATUS_CHANGED
         OFFLINE_REGION_RESPONSE_ERROR_VALUE -> OFFLINE_REGION_RESPONSE_ERROR
-        OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED_VALUE -> OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED
         MAP_GLYPHS_REQUESTED_VALUE -> MAP_GLYPHS_REQUESTED
         MAP_GLYPHS_LOADED_VALUE -> MAP_GLYPHS_LOADED
         MAP_GLYPHS_ERROR_VALUE -> MAP_GLYPHS_ERROR
@@ -3012,9 +3837,8 @@ public class StyleSourceType(@get:JvmName("getRawValue") public val rawValue: UI
       4u -> "GEO_JSON"
       5u -> "IMAGE"
       6u -> "VIDEO"
-      7u -> "ANNOTATIONS"
-      8u -> "CUSTOM_GEOMETRY"
-      9u -> "CUSTOM_VECTOR"
+      7u -> "CUSTOM_GEOMETRY"
+      8u -> "CUSTOM_VECTOR"
       else -> "StyleSourceType($rawValue)"
     }
 
@@ -3044,15 +3868,12 @@ public class StyleSourceType(@get:JvmName("getRawValue") public val rawValue: UI
     @JvmField public val VIDEO: StyleSourceType = StyleSourceType(VIDEO_VALUE)
     /** The `rawValue` of [VIDEO]. */
     public const val VIDEO_VALUE: UInt = 6u
-    @JvmField public val ANNOTATIONS: StyleSourceType = StyleSourceType(ANNOTATIONS_VALUE)
-    /** The `rawValue` of [ANNOTATIONS]. */
-    public const val ANNOTATIONS_VALUE: UInt = 7u
     @JvmField public val CUSTOM_GEOMETRY: StyleSourceType = StyleSourceType(CUSTOM_GEOMETRY_VALUE)
     /** The `rawValue` of [CUSTOM_GEOMETRY]. */
-    public const val CUSTOM_GEOMETRY_VALUE: UInt = 8u
+    public const val CUSTOM_GEOMETRY_VALUE: UInt = 7u
     @JvmField public val CUSTOM_VECTOR: StyleSourceType = StyleSourceType(CUSTOM_VECTOR_VALUE)
     /** The `rawValue` of [CUSTOM_VECTOR]. */
-    public const val CUSTOM_VECTOR_VALUE: UInt = 9u
+    public const val CUSTOM_VECTOR_VALUE: UInt = 8u
 
     /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
     @JvmStatic
@@ -3066,7 +3887,6 @@ public class StyleSourceType(@get:JvmName("getRawValue") public val rawValue: UI
         GEO_JSON_VALUE -> GEO_JSON
         IMAGE_VALUE -> IMAGE
         VIDEO_VALUE -> VIDEO
-        ANNOTATIONS_VALUE -> ANNOTATIONS
         CUSTOM_GEOMETRY_VALUE -> CUSTOM_GEOMETRY
         CUSTOM_VECTOR_VALUE -> CUSTOM_VECTOR
         else -> StyleSourceType(rawValue)
@@ -3151,6 +3971,49 @@ public class StyleVectorTileEncoding(@get:JvmName("getRawValue") public val rawV
         MVT_VALUE -> MVT
         MLT_VALUE -> MLT
         else -> StyleVectorTileEncoding(rawValue)
+      }
+  }
+}
+
+/**
+ * How far the skirts that hide the cracks between terrain tiles reach down.
+ *
+ * Later versions may add values; an unknown one keeps its `rawValue`.
+ *
+ * See `mln_terrain_skirt_length` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public class TerrainSkirtLength(@get:JvmName("getRawValue") public val rawValue: UInt) {
+  override fun toString(): String =
+    when (rawValue) {
+      0u -> "AUTO"
+      1u -> "NONE"
+      else -> "TerrainSkirtLength($rawValue)"
+    }
+
+  override fun equals(other: Any?): Boolean =
+    other is TerrainSkirtLength && other.rawValue == rawValue
+
+  override fun hashCode(): Int = rawValue.hashCode()
+
+  public companion object {
+    /** Far enough to hide the cracks. */
+    @JvmField public val AUTO: TerrainSkirtLength = TerrainSkirtLength(AUTO_VALUE)
+    /** The `rawValue` of [AUTO]. */
+    public const val AUTO_VALUE: UInt = 0u
+    /** No skirts, so they don't show through translucent layers over the terrain. */
+    @JvmField public val NONE: TerrainSkirtLength = TerrainSkirtLength(NONE_VALUE)
+    /** The `rawValue` of [NONE]. */
+    public const val NONE_VALUE: UInt = 1u
+
+    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
+    @JvmStatic
+    @JvmName("of")
+    public fun of(rawValue: UInt): TerrainSkirtLength =
+      when (rawValue) {
+        AUTO_VALUE -> AUTO
+        NONE_VALUE -> NONE
+        else -> TerrainSkirtLength(rawValue)
       }
   }
 }
@@ -3329,47 +4192,6 @@ public class UrlMatchFlag(@get:JvmName("getRawValue") public val rawValue: UInt)
 }
 
 /**
- * The vertical direction of the image that the map renders.
- *
- * Later versions may add values; an unknown one keeps its `rawValue`.
- *
- * See `mln_viewport_mode` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public class ViewportMode(@get:JvmName("getRawValue") public val rawValue: UInt) {
-  override fun toString(): String =
-    when (rawValue) {
-      0u -> "DEFAULT"
-      1u -> "FLIPPED_Y"
-      else -> "ViewportMode($rawValue)"
-    }
-
-  override fun equals(other: Any?): Boolean = other is ViewportMode && other.rawValue == rawValue
-
-  override fun hashCode(): Int = rawValue.hashCode()
-
-  public companion object {
-    @JvmField public val DEFAULT: ViewportMode = ViewportMode(DEFAULT_VALUE)
-    /** The `rawValue` of [DEFAULT]. */
-    public const val DEFAULT_VALUE: UInt = 0u
-    /** Renders the image upside down. */
-    @JvmField public val FLIPPED_Y: ViewportMode = ViewportMode(FLIPPED_Y_VALUE)
-    /** The `rawValue` of [FLIPPED_Y]. */
-    public const val FLIPPED_Y_VALUE: UInt = 1u
-
-    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
-    @JvmStatic
-    @JvmName("of")
-    public fun of(rawValue: UInt): ViewportMode =
-      when (rawValue) {
-        DEFAULT_VALUE -> DEFAULT
-        FLIPPED_Y_VALUE -> FLIPPED_Y
-        else -> ViewportMode(rawValue)
-      }
-  }
-}
-
-/**
  * The queue family that a borrowed image goes to after each frame.
  *
  * With `VulkanImageOwner.EXTERNAL` or `VulkanImageOwner.FOREIGN`, acquire the image on your side
@@ -3378,7 +4200,7 @@ public class ViewportMode(@get:JvmName("getRawValue") public val rawValue: UInt)
  * Later versions may add values; an unknown one keeps its `rawValue`.
  *
  * See `mln_vulkan_image_owner` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 public class VulkanImageOwner(@get:JvmName("getRawValue") public val rawValue: UInt) {
   override fun toString(): String =
@@ -3395,7 +4217,7 @@ public class VulkanImageOwner(@get:JvmName("getRawValue") public val rawValue: U
   override fun hashCode(): Int = rawValue.hashCode()
 
   public companion object {
-    /** The image stays with the queue family of `graphics_queue_family_index`. */
+    /** The image stays with the queue family of the device's queue. */
     @JvmField public val GRAPHICS_QUEUE: VulkanImageOwner = VulkanImageOwner(GRAPHICS_QUEUE_VALUE)
     /** The `rawValue` of [GRAPHICS_QUEUE]. */
     public const val GRAPHICS_QUEUE_VALUE: UInt = 0u
@@ -3422,57 +4244,10 @@ public class VulkanImageOwner(@get:JvmName("getRawValue") public val rawValue: U
 }
 
 /**
- * How a render session gets its WebGL context.
- *
- * Later versions may add values; an unknown one keeps its `rawValue`.
- *
- * See `mln_web_gl_context_kind` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public class WebGlContextKind(@get:JvmName("getRawValue") public val rawValue: UInt) {
-  override fun toString(): String =
-    when (rawValue) {
-      0u -> "EXISTING"
-      1u -> "TRANSFERRED_CANVAS"
-      else -> "WebGlContextKind($rawValue)"
-    }
-
-  override fun equals(other: Any?): Boolean =
-    other is WebGlContextKind && other.rawValue == rawValue
-
-  override fun hashCode(): Int = rawValue.hashCode()
-
-  public companion object {
-    /** The session uses a context that you created with `emscripten_webgl_create_context()`. */
-    @JvmField public val EXISTING: WebGlContextKind = WebGlContextKind(EXISTING_VALUE)
-    /** The `rawValue` of [EXISTING]. */
-    public const val EXISTING_VALUE: UInt = 0u
-    /**
-     * The library transfers the canvas that `canvas_selector` names to a worker and creates the
-     * context there.
-     */
-    @JvmField
-    public val TRANSFERRED_CANVAS: WebGlContextKind = WebGlContextKind(TRANSFERRED_CANVAS_VALUE)
-    /** The `rawValue` of [TRANSFERRED_CANVAS]. */
-    public const val TRANSFERRED_CANVAS_VALUE: UInt = 1u
-
-    /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
-    @JvmStatic
-    @JvmName("of")
-    public fun of(rawValue: UInt): WebGlContextKind =
-      when (rawValue) {
-        EXISTING_VALUE -> EXISTING
-        TRANSFERRED_CANVAS_VALUE -> TRANSFERRED_CANVAS
-        else -> WebGlContextKind(rawValue)
-      }
-  }
-}
-
-/**
- * The Android hardware buffer of an acquired frame.
+ * The Android hardware buffer of an exported ring's acquired frame.
  *
  * See `mln_android_hardware_buffer_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 public class AndroidHardwareBufferFrame(
   @get:JvmName("getWidth") public val width: UInt,
@@ -3513,10 +4288,95 @@ public class AndroidHardwareBufferFrame(
 }
 
 /**
+ * The D3D12 texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for `MetalTextureFrame`.
+ * Otherwise they are zero.
+ *
+ * See `mln_d3d12_texture_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ */
+public class D3d12TextureFrame(
+  @get:JvmName("getWidth") public val width: UInt,
+  @get:JvmName("getHeight") public val height: UInt,
+  public val scaleFactor: Double,
+  /** The texture's index in the descriptor's `textures`, or in the ring. */
+  @get:JvmName("getSlot") public val slot: UInt,
+  /** The `ID3D12Resource`. */
+  resource: NativePointer,
+  /** The resource's `ID3D12Device`. */
+  device: NativePointer,
+  /** The resource's `DXGI_FORMAT`. */
+  @get:JvmName("getFormat") public val format: UInt,
+  /** The `D3D12_RESOURCE_STATES` that the frame left the resource in. */
+  @get:JvmName("getState") public val state: UInt,
+  /** The `ID3D12Resource` that holds the frame's depth and stencil. */
+  depthResource: NativePointer,
+  /** The depth resource's `DXGI_FORMAT`. */
+  @get:JvmName("getDepthFormat") public val depthFormat: UInt,
+  /** The `D3D12_RESOURCE_STATES` that the frame left the depth resource in. */
+  @get:JvmName("getDepthState") public val depthState: UInt,
+) {
+  @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
+  private val storedResource: NativePointer = resource
+  public val resource: NativePointer
+    get() {
+      bindingScope?.ensureActive()
+      return storedResource
+    }
+
+  private val storedDevice: NativePointer = device
+  public val device: NativePointer
+    get() {
+      bindingScope?.ensureActive()
+      return storedDevice
+    }
+
+  private val storedDepthResource: NativePointer = depthResource
+  public val depthResource: NativePointer
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthResource
+    }
+
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      width: Int,
+      height: Int,
+      scaleFactor: Double,
+      slot: Int,
+      resource: NativePointer,
+      device: NativePointer,
+      format: Int,
+      state: Int,
+      depthResource: NativePointer,
+      depthFormat: Int,
+      depthState: Int,
+    ): D3d12TextureFrame =
+      D3d12TextureFrame(
+        width = width.toUInt(),
+        height = height.toUInt(),
+        scaleFactor = scaleFactor,
+        slot = slot.toUInt(),
+        resource = resource,
+        device = device,
+        format = format.toUInt(),
+        state = state.toUInt(),
+        depthResource = depthResource,
+        depthFormat = depthFormat.toUInt(),
+        depthState = depthState.toUInt(),
+      )
+  }
+}
+
+/**
  * Where one plane of a dmabuf keeps its data.
  *
  * See `mln_dma_buf_plane` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 public data class DmaBufPlane(
   /**
@@ -3538,10 +4398,10 @@ public data class DmaBufPlane(
 }
 
 /**
- * The dmabuf of an acquired frame.
+ * The dmabuf of an exported ring's acquired frame.
  *
  * See `mln_dma_buf_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 public class DmaBufFrame(
   @get:JvmName("getWidth") public val width: UInt,
@@ -3592,10 +4452,10 @@ public class DmaBufFrame(
 }
 
 /**
- * The DXGI shared texture of an acquired frame.
+ * The DXGI shared texture of an exported ring's acquired frame.
  *
  * See `mln_dxgi_shared_texture_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 public class DxgiSharedTextureFrame(
   @get:JvmName("getWidth") public val width: UInt,
@@ -3640,10 +4500,10 @@ public class DxgiSharedTextureFrame(
 }
 
 /**
- * The IOSurface of an acquired frame.
+ * The IOSurface of an exported ring's acquired frame.
  *
  * See `mln_io_surface_frame` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
 public class IoSurfaceFrame(
   @get:JvmName("getWidth") public val width: UInt,
@@ -3686,6 +4546,10 @@ public class IoSurfaceFrame(
 /**
  * The Metal texture of an acquired frame.
  *
+ * The depth members are set when the frame has a depth texture: one of a borrowed ring's
+ * `depth_textures`, or an exported ring's with `RenderSessionAttachOptions.keepDepth`. Otherwise
+ * they are zero.
+ *
  * See `mln_metal_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
@@ -3701,6 +4565,10 @@ public class MetalTextureFrame(
   device: NativePointer,
   /** The texture's MTLPixelFormat. */
   @get:JvmName("getPixelFormat") public val pixelFormat: ULong,
+  /** The MTLTexture that holds the frame's depth and stencil. */
+  depthTexture: NativePointer,
+  /** The depth texture's MTLPixelFormat. */
+  @get:JvmName("getDepthPixelFormat") public val depthPixelFormat: ULong,
 ) {
   @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
   private val storedTexture: NativePointer = texture
@@ -3717,6 +4585,13 @@ public class MetalTextureFrame(
       return storedDevice
     }
 
+  private val storedDepthTexture: NativePointer = depthTexture
+  public val depthTexture: NativePointer
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthTexture
+    }
+
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
@@ -3729,6 +4604,8 @@ public class MetalTextureFrame(
       texture: NativePointer,
       device: NativePointer,
       pixelFormat: Long,
+      depthTexture: NativePointer,
+      depthPixelFormat: Long,
     ): MetalTextureFrame =
       MetalTextureFrame(
         width = width.toUInt(),
@@ -3738,12 +4615,115 @@ public class MetalTextureFrame(
         texture = texture,
         device = device,
         pixelFormat = pixelFormat.toULong(),
+        depthTexture = depthTexture,
+        depthPixelFormat = depthPixelFormat.toULong(),
+      )
+  }
+}
+
+/**
+ * The memory of an exported ring's acquired frame, as an opaque file descriptor.
+ *
+ * The memory holds a 2D Vulkan image of `format`, with one mip level, one layer, optimal tiling,
+ * and the usage VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_USAGE_SAMPLED_BIT, and
+ * VK_IMAGE_USAGE_TRANSFER_SRC_BIT, which a Vulkan image that imports it has too. In OpenGL, import
+ * it with glImportMemoryFdEXT() and GL_HANDLE_TYPE_OPAQUE_FD_EXT, and make the texture with
+ * GL_TEXTURE_TILING_EXT set to GL_OPTIMAL_TILING_EXT and glTexStorageMem2DEXT() at offset 0. Each
+ * frame leaves the image in VK_IMAGE_LAYOUT_GENERAL, released to VK_QUEUE_FAMILY_EXTERNAL.
+ *
+ * With `RenderSessionAttachOptions.keepDepth`, on a device whose
+ * `GpuDeviceCapabilities.depthExportKinds` has `GpuExportKind.OPAQUE_FD`, the depth members share
+ * the memory of the frame's depth image in the same way. Otherwise `depth_fd` is -1 and the others
+ * are zero. The depth image is 2D, of `depth_format`, with one mip level, one layer, optimal
+ * tiling, and the usage VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, VK_IMAGE_USAGE_SAMPLED_BIT,
+ * and VK_IMAGE_USAGE_TRANSFER_SRC_BIT. Each frame leaves it in VK_IMAGE_LAYOUT_GENERAL, released to
+ * VK_QUEUE_FAMILY_EXTERNAL. In OpenGL, make its texture with the internal format that
+ * `DepthStencilFormatFlag` names for `depth_format`.
+ *
+ * See `mln_opaque_fd_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ */
+public class OpaqueFdFrame(
+  @get:JvmName("getWidth") public val width: UInt,
+  @get:JvmName("getHeight") public val height: UInt,
+  public val scaleFactor: Double,
+  /** The texture's index in the ring. */
+  @get:JvmName("getSlot") public val slot: UInt,
+  /** The file descriptor of the image's memory. */
+  fd: Int,
+  /** The size of the memory in bytes. */
+  @get:JvmName("getAllocationSize") public val allocationSize: ULong,
+  /**
+   * Whether the memory is the image's own, which an import says, such as with
+   * GL_DEDICATED_MEMORY_OBJECT_EXT.
+   */
+  public val dedicated: Boolean,
+  /** The image's `VkFormat`: VK_FORMAT_R8G8B8A8_UNORM, OpenGL's GL_RGBA8. */
+  @get:JvmName("getFormat") public val format: UInt,
+  /** The file descriptor of the depth image's memory. */
+  depthFd: Int,
+  /** The size of the depth image's memory in bytes. */
+  @get:JvmName("getDepthAllocationSize") public val depthAllocationSize: ULong,
+  /** Whether the memory is the depth image's own. */
+  public val depthDedicated: Boolean,
+  /** The depth image's `VkFormat`. */
+  @get:JvmName("getDepthFormat") public val depthFormat: UInt,
+) {
+  @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
+  private val storedFd: Int = fd
+  public val fd: Int
+    get() {
+      bindingScope?.ensureActive()
+      return storedFd
+    }
+
+  private val storedDepthFd: Int = depthFd
+  public val depthFd: Int
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthFd
+    }
+
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      width: Int,
+      height: Int,
+      scaleFactor: Double,
+      slot: Int,
+      fd: Int,
+      allocationSize: Long,
+      dedicated: Boolean,
+      format: Int,
+      depthFd: Int,
+      depthAllocationSize: Long,
+      depthDedicated: Boolean,
+      depthFormat: Int,
+    ): OpaqueFdFrame =
+      OpaqueFdFrame(
+        width = width.toUInt(),
+        height = height.toUInt(),
+        scaleFactor = scaleFactor,
+        slot = slot.toUInt(),
+        fd = fd,
+        allocationSize = allocationSize.toULong(),
+        dedicated = dedicated,
+        format = format.toUInt(),
+        depthFd = depthFd,
+        depthAllocationSize = depthAllocationSize.toULong(),
+        depthDedicated = depthDedicated,
+        depthFormat = depthFormat.toUInt(),
       )
   }
 }
 
 /**
  * The OpenGL texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for `MetalTextureFrame`.
+ * Otherwise they are zero.
  *
  * See `mln_open_gl_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -3756,6 +4736,13 @@ public class OpenGlTextureFrame(
   @get:JvmName("getSlot") public val slot: UInt,
   texture: UInt,
   @get:JvmName("getTarget") public val target: UInt,
+  /** The `GL_TEXTURE_2D` texture that holds the frame's depth and stencil. */
+  depthTexture: UInt,
+  /**
+   * The depth texture's internal format, such as GL_DEPTH24_STENCIL8, or zero for a borrowed
+   * ring's.
+   */
+  @get:JvmName("getDepthInternalFormat") public val depthInternalFormat: UInt,
 ) {
   @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
   private val storedTexture: UInt = texture
@@ -3764,6 +4751,14 @@ public class OpenGlTextureFrame(
     get() {
       bindingScope?.ensureActive()
       return storedTexture
+    }
+
+  private val storedDepthTexture: UInt = depthTexture
+  @get:JvmName("getDepthTexture")
+  public val depthTexture: UInt
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthTexture
     }
 
   public companion object {
@@ -3777,6 +4772,8 @@ public class OpenGlTextureFrame(
       slot: Int,
       texture: Int,
       target: Int,
+      depthTexture: Int,
+      depthInternalFormat: Int,
     ): OpenGlTextureFrame =
       OpenGlTextureFrame(
         width = width.toUInt(),
@@ -3785,6 +4782,8 @@ public class OpenGlTextureFrame(
         slot = slot.toUInt(),
         texture = texture.toUInt(),
         target = target.toUInt(),
+        depthTexture = depthTexture.toUInt(),
+        depthInternalFormat = depthInternalFormat.toUInt(),
       )
   }
 }
@@ -4111,8 +5110,9 @@ public data class ProjectionMode(
 public data class MapViewport(
   public val northOrientation: NorthOrientation = NorthOrientation.UP,
   public val constrainMode: ConstrainMode = ConstrainMode.NONE,
-  public val viewportMode: ViewportMode = ViewportMode.DEFAULT,
   public val frustumOffset: EdgeInsets = EdgeInsets(),
+  public val centerClampedToGround: Boolean = false,
+  public val globeFreeBearing: Boolean = false,
 ) {
   @PublishedApi
   internal fun withNorthOrientation(northOrientation: NorthOrientation): MapViewport =
@@ -4123,12 +5123,16 @@ public data class MapViewport(
     copy(constrainMode = constrainMode)
 
   @PublishedApi
-  internal fun withViewportMode(viewportMode: ViewportMode): MapViewport =
-    copy(viewportMode = viewportMode)
-
-  @PublishedApi
   internal fun withFrustumOffset(frustumOffset: EdgeInsets): MapViewport =
     copy(frustumOffset = frustumOffset)
+
+  @PublishedApi
+  internal fun withCenterClampedToGround(centerClampedToGround: Boolean): MapViewport =
+    copy(centerClampedToGround = centerClampedToGround)
+
+  @PublishedApi
+  internal fun withGlobeFreeBearing(globeFreeBearing: Boolean): MapViewport =
+    copy(globeFreeBearing = globeFreeBearing)
 
   public companion object {
     /**
@@ -4136,6 +5140,41 @@ public data class MapViewport(
      * `withX` methods.
      */
     @JvmStatic @PublishedApi internal fun of(): MapViewport = MapViewport()
+  }
+}
+
+/**
+ * A style's projection at one zoom: `from` turning into `to`.
+ *
+ * A zeroed definition is Mercator.
+ *
+ * See `mln_projection_definition` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public data class ProjectionDefinition(
+  public val from: ProjectionType = ProjectionType.MERCATOR,
+  public val to: ProjectionType = ProjectionType.MERCATOR,
+  /**
+   * How far `from` has turned into `to`, from 0 to 1. Ignored when `from` equals `to`. A value
+   * outside that range holds at the nearer end.
+   */
+  public val transition: Double = 0.0,
+) {
+  @PublishedApi
+  internal fun withFrom(from: ProjectionType): ProjectionDefinition = copy(from = from)
+
+  @PublishedApi internal fun withTo(to: ProjectionType): ProjectionDefinition = copy(to = to)
+
+  @PublishedApi
+  internal fun withTransition(transition: Double): ProjectionDefinition =
+    copy(transition = transition)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): ProjectionDefinition = ProjectionDefinition()
   }
 }
 
@@ -4150,6 +5189,8 @@ public data class MapView(
   public val extent: LogicalExtent = LogicalExtent(),
   public val projectionMode: ProjectionMode = ProjectionMode(),
   public val viewport: MapViewport = MapViewport(),
+  /** The style's projection at the camera's zoom. */
+  public val projection: ProjectionDefinition = ProjectionDefinition(),
 ) {
   @PublishedApi internal fun withCamera(camera: Camera): MapView = copy(camera = camera)
 
@@ -4162,6 +5203,10 @@ public data class MapView(
   @PublishedApi
   internal fun withViewport(viewport: MapViewport): MapView = copy(viewport = viewport)
 
+  @PublishedApi
+  internal fun withProjection(projection: ProjectionDefinition): MapView =
+    copy(projection = projection)
+
   public companion object {
     /**
      * Creates a value from the members without defaults, for Java, which sets the others with the
@@ -4170,6 +5215,90 @@ public data class MapView(
     @JvmStatic @PublishedApi internal fun of(): MapView = MapView()
   }
 }
+
+/**
+ * A vector in four dimensions, such as a point in homogeneous coordinates.
+ *
+ * See `mln_vec4` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public data class Vec4(
+  public val x: Double,
+  public val y: Double,
+  public val z: Double,
+  public val w: Double,
+)
+
+/**
+ * A 4×4 matrix, by its columns: it takes a vector to `x` times the vector's x, plus `y` times its
+ * y, `z` times its z, and `w` times its w. In memory it is 16 doubles in column-major order, as
+ * OpenGL, Metal, Vulkan, and WebGPU shaders take a matrix.
+ *
+ * See `mln_mat4` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public data class Mat4(
+  public val x: Vec4,
+  public val y: Vec4,
+  public val z: Vec4,
+  public val w: Vec4,
+)
+
+/**
+ * Where a frame drew the map, and the depth that it wrote there.
+ *
+ * World coordinates are Web Mercator's. x runs from 0 at 180° west to 1 at 180° east, and on past
+ * both into the copies of the world beside the first. y runs from 0 at the north edge of the
+ * Mercator world, about 85.05° north, to 1 at its south edge. z is the altitude in meters above sea
+ * level, at the scale of the heights of the map's 3D layers, and the map draws its ground at 0.
+ *
+ * When the frame drew the map in a registered projection, such as `identity`, x and y are that
+ * projection's instead, and the world has no copies: (0, 0) is the top-left corner of the
+ * projection's tile 0/0/0, and (1, 1) its bottom-right corner. For `identity`, the tile spans -90°
+ * to 90° of longitude and of latitude.
+ *
+ * `matrix` takes a world point to the clip coordinates where the frame drew it, with the camera's
+ * padding, roll, field of view, and center altitude, and the map's viewport and projection mode.
+ * Clip y points up, as the map draws with OpenGL, Metal, and WebGPU. The map negates clip y with
+ * Vulkan, so negate it there too. At high zooms, single precision can't tell nearby world points
+ * apart: subtract an origin near your geometry from its coordinates in double precision, and fold
+ * the origin into the matrix, before you convert to float.
+ *
+ * Clip z follows `clip_depth_range`, the convention of the device's graphics API. With the API's
+ * default depth range of 0 to 1, a fragment that you draw through `matrix` gets the depth that the
+ * map's 3D layers, such as fill extrusions, wrote at the same place: 0 at `near_distance` from the
+ * camera, up to `far_depth` at `far_distance`. Depth-tested against the frame's depth, your
+ * fragments hide behind the map's 3D layers where those stand in front of them.
+ *
+ * The frame's depth starts at 1. The map's 3D layers write the depth of each of their fragments. A
+ * 2D layer below every 3D layer of the style that draws opaque fragments, such as an opaque fill,
+ * writes one depth over all of them, wherever they are: the higher the layer, the lower its depth,
+ * and every one between `far_depth` and 1. Backgrounds, translucent fragments, and the 2D layers
+ * above a 3D layer, such as labels, write no depth. So what you draw through `matrix`, even on the
+ * ground, lies in front of every 2D layer.
+ *
+ * While `globe` is true, the frame drew the map onto a globe, and its 2D layers wrote no depth.
+ * `matrix` then is the map's Mercator one, which doesn't place points on the globe.
+ *
+ * See `mln_frame_projection` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public data class FrameProjection(
+  public val matrix: Mat4,
+  public val clipDepthRange: ClipDepthRange,
+  /**
+   * The distance from the camera to the plane where the depth that you get through `matrix` is 0,
+   * along the camera's view. Like `far_distance`, it is in pixels of the map at the camera's zoom,
+   * where the world is 512 × 2^zoom pixels wide.
+   */
+  public val nearDistance: Double,
+  /** The distance to the plane where the depth is `far_depth`. */
+  public val farDistance: Double,
+  /** The depth at `far_distance`, below 1. */
+  public val farDepth: Double,
+  /** Whether the frame drew the map as a globe, alone or blending into Mercator. */
+  public val globe: Boolean,
+)
 
 /**
  * How one frame demand finished.
@@ -4190,6 +5319,11 @@ public data class RenderFrameResult(
   public val needsRepaint: Boolean,
   /** The camera and extent that a rendered frame shows. */
   public val view: MapView,
+  /**
+   * Where a rendered frame drew the map, for drawing into its frame with depth. All zero for a
+   * demand that rendered nothing.
+   */
+  public val frameProjection: FrameProjection,
   public val mode: RenderMode,
 ) {
   public companion object {
@@ -4204,6 +5338,7 @@ public data class RenderFrameResult(
       frameGeneration: Long,
       needsRepaint: Boolean,
       view: MapView,
+      frameProjection: FrameProjection,
       mode: RenderMode,
     ): RenderFrameResult =
       RenderFrameResult(
@@ -4214,6 +5349,7 @@ public data class RenderFrameResult(
         frameGeneration = frameGeneration.toULong(),
         needsRepaint = needsRepaint,
         view = view,
+        frameProjection = frameProjection,
         mode = mode,
       )
   }
@@ -4221,6 +5357,9 @@ public data class RenderFrameResult(
 
 /**
  * The Vulkan image of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth image, as for `MetalTextureFrame`. Otherwise
+ * they are zero.
  *
  * See `mln_vulkan_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
@@ -4241,6 +5380,14 @@ public class VulkanTextureFrame(
   @get:JvmName("getFormat") public val format: UInt,
   /** The VkImageLayout that the frame left the image in. */
   @get:JvmName("getLayout") public val layout: UInt,
+  /** The VkImage that holds the frame's depth and stencil. */
+  depthImage: ULong,
+  /** A VkImageView of the depth image's depth and stencil aspects. */
+  depthImageView: ULong,
+  /** The depth image's VkFormat. */
+  @get:JvmName("getDepthFormat") public val depthFormat: UInt,
+  /** The VkImageLayout that the frame left the depth image in. */
+  @get:JvmName("getDepthLayout") public val depthLayout: UInt,
 ) {
   @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
   private val storedImage: ULong = image
@@ -4266,6 +5413,22 @@ public class VulkanTextureFrame(
       return storedDevice
     }
 
+  private val storedDepthImage: ULong = depthImage
+  @get:JvmName("getDepthImage")
+  public val depthImage: ULong
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthImage
+    }
+
+  private val storedDepthImageView: ULong = depthImageView
+  @get:JvmName("getDepthImageView")
+  public val depthImageView: ULong
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthImageView
+    }
+
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
@@ -4280,6 +5443,10 @@ public class VulkanTextureFrame(
       device: NativePointer,
       format: Int,
       layout: Int,
+      depthImage: Long,
+      depthImageView: Long,
+      depthFormat: Int,
+      depthLayout: Int,
     ): VulkanTextureFrame =
       VulkanTextureFrame(
         width = width.toUInt(),
@@ -4291,51 +5458,51 @@ public class VulkanTextureFrame(
         device = device,
         format = format.toUInt(),
         layout = layout.toUInt(),
+        depthImage = depthImage.toULong(),
+        depthImageView = depthImageView.toULong(),
+        depthFormat = depthFormat.toUInt(),
+        depthLayout = depthLayout.toUInt(),
       )
   }
 }
 
 /**
- * The WebGPU texture of an acquired frame.
+ * The WebGL2 texture of an acquired frame.
  *
- * See `mln_web_gpu_texture_frame` in the
+ * The depth member is set when the frame has a depth texture: one of a borrowed ring's
+ * `depth_textures`. Otherwise it is 0.
+ *
+ * See `mln_web_gl_texture_frame` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
  */
-public class WebGpuTextureFrame(
+public class WebGlTextureFrame(
   @get:JvmName("getWidth") public val width: UInt,
   @get:JvmName("getHeight") public val height: UInt,
   public val scaleFactor: Double,
   /** The texture's index in the descriptor's `textures`. */
   @get:JvmName("getSlot") public val slot: UInt,
-  /** The WGPUTexture. */
-  texture: NativePointer,
-  /** The WGPUTextureView. */
-  textureView: NativePointer,
-  /** The texture's WGPUDevice. */
-  device: NativePointer,
-  /** The texture's WGPUTextureFormat. */
-  @get:JvmName("getFormat") public val format: UInt,
+  /** The `WebGLTexture`. */
+  texture: UInt,
+  /** The texture's target (`GL_TEXTURE_2D`). */
+  @get:JvmName("getTarget") public val target: UInt,
+  /** The `WebGLTexture` that holds the frame's depth and stencil. */
+  depthTexture: UInt,
 ) {
   @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
-  private val storedTexture: NativePointer = texture
-  public val texture: NativePointer
+  private val storedTexture: UInt = texture
+  @get:JvmName("getTexture")
+  public val texture: UInt
     get() {
       bindingScope?.ensureActive()
       return storedTexture
     }
 
-  private val storedTextureView: NativePointer = textureView
-  public val textureView: NativePointer
+  private val storedDepthTexture: UInt = depthTexture
+  @get:JvmName("getDepthTexture")
+  public val depthTexture: UInt
     get() {
       bindingScope?.ensureActive()
-      return storedTextureView
-    }
-
-  private val storedDevice: NativePointer = device
-  public val device: NativePointer
-    get() {
-      bindingScope?.ensureActive()
-      return storedDevice
+      return storedDepthTexture
     }
 
   public companion object {
@@ -4347,51 +5514,113 @@ public class WebGpuTextureFrame(
       height: Int,
       scaleFactor: Double,
       slot: Int,
-      texture: NativePointer,
-      textureView: NativePointer,
-      device: NativePointer,
-      format: Int,
+      texture: Int,
+      target: Int,
+      depthTexture: Int,
+    ): WebGlTextureFrame =
+      WebGlTextureFrame(
+        width = width.toUInt(),
+        height = height.toUInt(),
+        scaleFactor = scaleFactor,
+        slot = slot.toUInt(),
+        texture = texture.toUInt(),
+        target = target.toUInt(),
+        depthTexture = depthTexture.toUInt(),
+      )
+  }
+}
+
+/**
+ * The WebGPU texture of an acquired frame.
+ *
+ * The depth members are set when the frame has a depth texture, as for `MetalTextureFrame`.
+ * Otherwise they are zero.
+ *
+ * See `mln_web_gpu_texture_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ */
+public class WebGpuTextureFrame(
+  @get:JvmName("getWidth") public val width: UInt,
+  @get:JvmName("getHeight") public val height: UInt,
+  public val scaleFactor: Double,
+  /** The texture's index in the descriptor's `textures`. */
+  @get:JvmName("getSlot") public val slot: UInt,
+  /** The `GPUTexture`. */
+  texture: UInt,
+  /** The texture's `GPUDevice`. */
+  device: UInt,
+  /** The texture's `GPUTextureFormat`. */
+  format: String,
+  /** The `GPUTexture` that holds the frame's depth and stencil. */
+  depthTexture: UInt,
+  /** The depth texture's `GPUTextureFormat`. */
+  depthFormat: String,
+) {
+  @get:JvmSynthetic @set:JvmSynthetic internal var bindingScope: ViewScope? = null
+  private val storedTexture: UInt = texture
+  @get:JvmName("getTexture")
+  public val texture: UInt
+    get() {
+      bindingScope?.ensureActive()
+      return storedTexture
+    }
+
+  private val storedDevice: UInt = device
+  @get:JvmName("getDevice")
+  public val device: UInt
+    get() {
+      bindingScope?.ensureActive()
+      return storedDevice
+    }
+
+  private val storedFormat: String = format
+  public val format: String
+    get() {
+      bindingScope?.ensureActive()
+      return storedFormat
+    }
+
+  private val storedDepthTexture: UInt = depthTexture
+  @get:JvmName("getDepthTexture")
+  public val depthTexture: UInt
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthTexture
+    }
+
+  private val storedDepthFormat: String = depthFormat
+  public val depthFormat: String
+    get() {
+      bindingScope?.ensureActive()
+      return storedDepthFormat
+    }
+
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      width: Int,
+      height: Int,
+      scaleFactor: Double,
+      slot: Int,
+      texture: Int,
+      device: Int,
+      format: String,
+      depthTexture: Int,
+      depthFormat: String,
     ): WebGpuTextureFrame =
       WebGpuTextureFrame(
         width = width.toUInt(),
         height = height.toUInt(),
         scaleFactor = scaleFactor,
         slot = slot.toUInt(),
-        texture = texture,
-        textureView = textureView,
-        device = device,
-        format = format.toUInt(),
+        texture = texture.toUInt(),
+        device = device.toUInt(),
+        format = format,
+        depthTexture = depthTexture.toUInt(),
+        depthFormat = depthFormat,
       )
-  }
-}
-
-/**
- * Options for creating a frame pacer.
- *
- * See `mln_frame_pacer_options` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
- */
-public data class FramePacerOptions(
-  /**
-   * The most frames per second that the pacer demands, greater than zero. The pacer skips display
-   * refreshes to stay within it. By default, it can demand frames at every refresh.
-   */
-  @get:JvmSynthetic public val maximumFramesPerSecond: UInt? = null,
-) {
-  @PublishedApi
-  @JvmName("getMaximumFramesPerSecond")
-  internal fun maximumFramesPerSecondForJava(): Int? = maximumFramesPerSecond?.toInt()
-
-  @PublishedApi
-  internal fun withMaximumFramesPerSecond(maximumFramesPerSecond: Int): FramePacerOptions =
-    copy(maximumFramesPerSecond = maximumFramesPerSecond.toUInt())
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): FramePacerOptions = FramePacerOptions()
   }
 }
 
@@ -4457,6 +5686,355 @@ public data class LogicalSize(
 }
 
 /**
+ * Options for `GpuDeviceHandle.create()`.
+ *
+ * Name the GPU by at most one of `adapter_index`, `adapter_uuid`, and `adapter_luid`. Without one,
+ * the device prefers a discrete GPU. An OpenGL device takes none of them: it renders on the GPU
+ * that the platform picks.
+ *
+ * See `mln_gpu_device_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class GpuDeviceOptions(
+  /**
+   * The backend that the device renders with. By default, the platform's own: Metal on Apple
+   * platforms, Vulkan elsewhere, then D3D12 on Windows, or OpenGL where the system has neither, and
+   * in a browser the build's one backend: WebGPU or OpenGL (WebGL2).
+   */
+  public val backend: RenderBackend? = null,
+  /**
+   * The GPU to use, as an index into the backend's list of GPUs. OpenGL's list holds one GPU: the
+   * one that its display renders on.
+   */
+  @get:JvmSynthetic public val adapterIndex: UInt? = null,
+  /**
+   * The 16-byte UUID of the GPU to use: Vulkan's `VkPhysicalDeviceIDProperties.deviceUUID`. Only a
+   * Vulkan device takes one.
+   */
+  public val adapterUuid: ByteArray? = null,
+  /**
+   * The 8-byte LUID of the GPU to use: on Windows, its DXGI adapter LUID, which Vulkan reports as
+   * `VkPhysicalDeviceIDProperties.deviceLUID` and D3D12 as `ID3D12Device::GetAdapterLuid`. Only a
+   * Vulkan or D3D12 device takes one.
+   */
+  public val adapterLuid: ByteArray? = null,
+  /**
+   * The OpenGL API that an OpenGL device renders with. An EGL device defaults to
+   * `OpenGlClientApi.GLES`, and takes `OpenGlClientApi.GL` too on Linux and FreeBSD. A WGL device
+   * takes only `OpenGlClientApi.GL`, its default, and a WebGL device only `OpenGlClientApi.GLES`,
+   * its default.
+   */
+  public val openGlClientApi: OpenGlClientApi? = null,
+  /**
+   * Whether the sessions of an EGL device take turns in one OpenGL context instead of having one
+   * each.
+   */
+  public val openGlSingleContext: Boolean? = null,
+  /**
+   * Your lock on a Vulkan device's queue, when you submit to the queue that
+   * `GpuDeviceHandle.getVulkanContext()` reports. Only a Vulkan device takes one.
+   */
+  public val queueLock: QueueLock = QueueLock(),
+) {
+  private fun contentFields(): Array<Any?> =
+    arrayOf(
+      backend,
+      adapterIndex,
+      adapterUuid,
+      adapterLuid,
+      openGlClientApi,
+      openGlSingleContext,
+      queueLock,
+    )
+
+  override fun equals(other: Any?): Boolean =
+    this === other ||
+      other is GpuDeviceOptions && contentFields().contentDeepEquals(other.contentFields())
+
+  override fun hashCode(): Int = contentFields().contentDeepHashCode()
+
+  @PublishedApi
+  @JvmName("getAdapterIndex")
+  internal fun adapterIndexForJava(): Int? = adapterIndex?.toInt()
+
+  @PublishedApi
+  internal fun withBackend(backend: RenderBackend): GpuDeviceOptions = copy(backend = backend)
+
+  @PublishedApi
+  internal fun withAdapterIndex(adapterIndex: Int): GpuDeviceOptions =
+    copy(adapterIndex = adapterIndex.toUInt())
+
+  @PublishedApi
+  internal fun withAdapterUuid(adapterUuid: ByteArray): GpuDeviceOptions =
+    copy(adapterUuid = adapterUuid)
+
+  @PublishedApi
+  internal fun withAdapterLuid(adapterLuid: ByteArray): GpuDeviceOptions =
+    copy(adapterLuid = adapterLuid)
+
+  @PublishedApi
+  internal fun withOpenGlClientApi(openGlClientApi: OpenGlClientApi): GpuDeviceOptions =
+    copy(openGlClientApi = openGlClientApi)
+
+  @PublishedApi
+  internal fun withOpenGlSingleContext(openGlSingleContext: Boolean): GpuDeviceOptions =
+    copy(openGlSingleContext = openGlSingleContext)
+
+  @PublishedApi
+  internal fun withQueueLock(queueLock: QueueLock): GpuDeviceOptions = copy(queueLock = queueLock)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GpuDeviceOptions = GpuDeviceOptions()
+  }
+}
+
+/**
+ * Your D3D12 device and direct command queue, for `GpuDeviceHandle.wrapD3d12()`.
+ *
+ * See `mln_d3d12_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class D3d12DeviceDescriptor(
+  /** Your `ID3D12Device`. */
+  public val device: NativePointer,
+  /**
+   * Your `ID3D12CommandQueue` of `D3D12_COMMAND_LIST_TYPE_DIRECT` on `device`, which sessions on
+   * the device submit to. Submit your reads of a borrowed ring's textures to it for
+   * `GpuSyncKind.QUEUE_ORDER`.
+   */
+  public val commandQueue: NativePointer,
+)
+
+/**
+ * Your Metal device and command queue, for `GpuDeviceHandle.wrapMetal()`.
+ *
+ * See `mln_metal_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class MetalDeviceDescriptor(
+  /** Your `MTLDevice`. */
+  public val device: NativePointer,
+  /**
+   * Your `MTLCommandQueue` on `device`, or null for a queue of the library's. With your queue,
+   * borrowed rings can use `GpuSyncKind.QUEUE_ORDER`.
+   */
+  public val commandQueue: NativePointer,
+)
+
+/**
+ * Your WGL context, which each session's context shares objects with.
+ *
+ * See `mln_wgl_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WglContextDescriptor(
+  /** An `HDC` with the pixel format of `share_context`. */
+  public val deviceContext: NativePointer,
+  /** Your `HGLRC`. */
+  public val shareContext: NativePointer,
+  /** Your `wglGetProcAddress`, or null to use the system's. */
+  public val getProcAddress: NativePointer,
+)
+
+/**
+ * Your EGL context, which each session's context shares objects with.
+ *
+ * Each session makes its context on `display` with `config` and the client API and version of
+ * `share_context`.
+ *
+ * See `mln_egl_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class EglContextDescriptor(
+  /** An `EGLDisplay`, which you initialized. */
+  public val display: NativePointer,
+  /** The `EGLConfig` of `share_context`. */
+  public val config: NativePointer,
+  /** Your `EGLContext`. */
+  public val shareContext: NativePointer,
+  /** Your `eglGetProcAddress`, or null to use the system's. */
+  public val getProcAddress: NativePointer,
+)
+
+/**
+ * The WebGL2 context that an OpenGL device wraps.
+ *
+ * See `mln_web_gl_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WebGlContextDescriptor(
+  /** Your `WebGL2RenderingContext`. */
+  @get:JvmName("getContext") public val context: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(context: Int): WebGlContextDescriptor =
+      WebGlContextDescriptor(context = context.toUInt())
+  }
+}
+
+/**
+ * Your OpenGL context, for `GpuDeviceHandle.wrapOpenGl()`: the root of the share group that the
+ * device's sessions join.
+ *
+ * See `mln_open_gl_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public sealed interface OpenGlContextDescriptor {
+  public data class Wgl(public val value: WglContextDescriptor) : OpenGlContextDescriptor
+
+  public data class Egl(public val value: EglContextDescriptor) : OpenGlContextDescriptor
+
+  public data class WebGl(public val value: WebGlContextDescriptor) : OpenGlContextDescriptor
+}
+
+/**
+ * The Vulkan device and queue that a render session uses.
+ *
+ * Keep these objects alive until a detach or release of the session completes, or an abandon of it
+ * returns.
+ *
+ * See `mln_vulkan_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class VulkanContextDescriptor(
+  /** A `VkInstance`. */
+  public val instance: NativePointer,
+  /** A `VkPhysicalDevice`. */
+  public val physicalDevice: NativePointer,
+  /** A `VkDevice`. */
+  public val device: NativePointer,
+  /**
+   * A `VkQueue` from `graphics_queue_family_index` that supports graphics. If you submit to it too,
+   * give the device your `QueueLock`.
+   */
+  public val graphicsQueue: NativePointer,
+  @get:JvmName("getGraphicsQueueFamilyIndex") public val graphicsQueueFamilyIndex: UInt = 0u,
+  /** Your `vkGetInstanceProcAddr`, or null to use the Vulkan loader's. */
+  public val getInstanceProcAddr: NativePointer,
+  /** Your `vkGetDeviceProcAddr`, or null to look it up from the instance. */
+  public val getDeviceProcAddr: NativePointer,
+) {
+  @PublishedApi
+  internal fun withGraphicsQueueFamilyIndex(
+    graphicsQueueFamilyIndex: Int,
+  ): VulkanContextDescriptor = copy(graphicsQueueFamilyIndex = graphicsQueueFamilyIndex.toUInt())
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      instance: NativePointer,
+      physicalDevice: NativePointer,
+      device: NativePointer,
+      graphicsQueue: NativePointer,
+      getInstanceProcAddr: NativePointer,
+      getDeviceProcAddr: NativePointer,
+    ): VulkanContextDescriptor =
+      VulkanContextDescriptor(
+        instance = instance,
+        physicalDevice = physicalDevice,
+        device = device,
+        graphicsQueue = graphicsQueue,
+        getInstanceProcAddr = getInstanceProcAddr,
+        getDeviceProcAddr = getDeviceProcAddr,
+      )
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      instance: NativePointer,
+      physicalDevice: NativePointer,
+      device: NativePointer,
+      graphicsQueue: NativePointer,
+      graphicsQueueFamilyIndex: Int,
+      getInstanceProcAddr: NativePointer,
+      getDeviceProcAddr: NativePointer,
+    ): VulkanContextDescriptor =
+      VulkanContextDescriptor(
+        instance = instance,
+        physicalDevice = physicalDevice,
+        device = device,
+        graphicsQueue = graphicsQueue,
+        graphicsQueueFamilyIndex = graphicsQueueFamilyIndex.toUInt(),
+        getInstanceProcAddr = getInstanceProcAddr,
+        getDeviceProcAddr = getDeviceProcAddr,
+      )
+  }
+}
+
+/**
+ * Your Vulkan device and queue, for `GpuDeviceHandle.wrapVulkan()`.
+ *
+ * See `mln_vulkan_device_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class VulkanDeviceDescriptor(
+  public val context: VulkanContextDescriptor,
+  /**
+   * Your lock on `context.graphics_queue`, when you submit to it yourself. Give every device that
+   * wraps the queue the same lock.
+   */
+  public val queueLock: QueueLock = QueueLock(),
+  /**
+   * The names of the device extensions that you enabled on `context.device`, such as
+   * "VK_KHR_external_semaphore_fd". Vulkan offers no way to ask a device which extensions it has,
+   * so the device offers the export kinds and `GpuSyncKind.SYNC_FD` only when the extensions that
+   * they need are listed here, and none of them when the list is empty.
+   */
+  public val enabledExtensions: List<String> = emptyList(),
+) {
+  @PublishedApi
+  internal fun withQueueLock(queueLock: QueueLock): VulkanDeviceDescriptor =
+    copy(queueLock = queueLock)
+
+  @PublishedApi
+  internal fun withEnabledExtensions(enabledExtensions: List<String>): VulkanDeviceDescriptor =
+    copy(enabledExtensions = enabledExtensions)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(context: VulkanContextDescriptor): VulkanDeviceDescriptor =
+      VulkanDeviceDescriptor(context = context)
+  }
+}
+
+/**
+ * The WebGPU device that a render session uses.
+ *
+ * See `mln_web_gpu_context_descriptor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WebGpuContextDescriptor(
+  /** Your `GPUDevice`. Sessions submit to its `queue`. */
+  @get:JvmName("getDevice") public val device: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(device: Int): WebGpuContextDescriptor =
+      WebGpuContextDescriptor(device = device.toUInt())
+  }
+}
+
+/**
  * A point in the Web Mercator projection, in meters.
  *
  * See `mln_projected_meters` in the
@@ -4477,53 +6055,6 @@ public data class ProjectedMeters(
      * `withX` methods.
      */
     @JvmStatic @PublishedApi internal fun of(): ProjectedMeters = ProjectedMeters()
-  }
-}
-
-/**
- * Options for `OffscreenDeviceHandle.create()`.
- *
- * See `mln_offscreen_device_options` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
- */
-public data class OffscreenDeviceOptions(
-  /** The GPU to use, as an index into the platform's list of GPUs. */
-  @get:JvmSynthetic public val adapterIndex: UInt? = null,
-  /**
-   * Whether the device's sessions take turns in one OpenGL context instead of having one each. Only
-   * an EGL device reads it.
-   */
-  public val singleContext: Boolean? = null,
-  /**
-   * The OpenGL API that the device's sessions render with. An EGL device defaults to
-   * `OpenGlClientApi.GLES`, and takes `OpenGlClientApi.GL` too on Linux and FreeBSD. A WGL device
-   * takes only `OpenGlClientApi.GL`, its default, and a WebGL device only `OpenGlClientApi.GLES`,
-   * its default. Other devices take neither.
-   */
-  public val clientApi: OpenGlClientApi? = null,
-) {
-  @PublishedApi
-  @JvmName("getAdapterIndex")
-  internal fun adapterIndexForJava(): Int? = adapterIndex?.toInt()
-
-  @PublishedApi
-  internal fun withAdapterIndex(adapterIndex: Int): OffscreenDeviceOptions =
-    copy(adapterIndex = adapterIndex.toUInt())
-
-  @PublishedApi
-  internal fun withSingleContext(singleContext: Boolean): OffscreenDeviceOptions =
-    copy(singleContext = singleContext)
-
-  @PublishedApi
-  internal fun withClientApi(clientApi: OpenGlClientApi): OffscreenDeviceOptions =
-    copy(clientApi = clientApi)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): OffscreenDeviceOptions = OffscreenDeviceOptions()
   }
 }
 
@@ -4630,53 +6161,1180 @@ public data class StyleExpressionOptions(
 }
 
 /**
- * Options for `VulkanDeviceHandle.create()`.
+ * A timing curve from (0, 0) to (1, 1), with the control points (`x1`, `y1`) and (`x2`, `y2`).
  *
- * See `mln_vulkan_device_options` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
+ * `x1` and `x2` are between 0 and 1.
+ *
+ * See `mln_unit_bezier` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
-public data class VulkanDeviceOptions(
-  /**
-   * Whether the device can present to a window. The instance then enables VK_KHR_surface and the
-   * platform's surface extensions, and the device enables VK_KHR_swapchain. Defaults to false.
-   */
-  public val presentation: Boolean? = null,
-  /** The 16-byte `deviceUUID` of the GPU to use, as `VkPhysicalDeviceIDProperties` reports it. */
-  public val deviceUuid: ByteArray? = null,
-  /**
-   * The 8-byte `deviceLUID` of the GPU to use, as `VkPhysicalDeviceIDProperties` reports it. On
-   * Windows, this is the GPU's DXGI adapter LUID.
-   */
-  public val deviceLuid: ByteArray? = null,
+public data class UnitBezier(
+  public val x1: Double = 0.0,
+  public val y1: Double = 0.0,
+  public val x2: Double = 0.0,
+  public val y2: Double = 0.0,
 ) {
-  private fun contentFields(): Array<Any?> = arrayOf(presentation, deviceUuid, deviceLuid)
+  @PublishedApi internal fun withX1(x1: Double): UnitBezier = copy(x1 = x1)
 
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      other is VulkanDeviceOptions && contentFields().contentDeepEquals(other.contentFields())
+  @PublishedApi internal fun withY1(y1: Double): UnitBezier = copy(y1 = y1)
 
-  override fun hashCode(): Int = contentFields().contentDeepHashCode()
+  @PublishedApi internal fun withX2(x2: Double): UnitBezier = copy(x2 = x2)
 
-  @PublishedApi
-  internal fun withPresentation(presentation: Boolean): VulkanDeviceOptions =
-    copy(presentation = presentation)
-
-  @PublishedApi
-  internal fun withDeviceUuid(deviceUuid: ByteArray): VulkanDeviceOptions =
-    copy(deviceUuid = deviceUuid)
-
-  @PublishedApi
-  internal fun withDeviceLuid(deviceLuid: ByteArray): VulkanDeviceOptions =
-    copy(deviceLuid = deviceLuid)
+  @PublishedApi internal fun withY2(y2: Double): UnitBezier = copy(y2 = y2)
 
   public companion object {
     /**
      * Creates a value from the members without defaults, for Java, which sets the others with the
      * `withX` methods.
      */
-    @JvmStatic @PublishedApi internal fun of(): VulkanDeviceOptions = VulkanDeviceOptions()
+    @JvmStatic @PublishedApi internal fun of(): UnitBezier = UnitBezier()
   }
 }
+
+/**
+ * How one part of a gesture glides after release.
+ *
+ * Speeds and distances are in the part's unit: logical pixels for pan, zoom levels for zoom, and
+ * degrees for bearing and pitch, with speeds per second. A setting whose bit isn't set keeps its
+ * current value. A new `model` starts from its defaults: friction from the part's, which
+ * `MapHandle.gestureRecognizerCreate()` lists, and a curve from Android's fling. Settings of the
+ * other model are an error. `min_speed` is finite and not negative, `duration_exponent` finite and
+ * above -1, and every other number positive; the maximums may be infinite.
+ *
+ * See `mln_momentum_decay` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class MomentumDecay(
+  public val model: MomentumDecayModel? = null,
+  /** For `MomentumDecayModel.FRICTION`. */
+  public val halfLifeMs: Double? = null,
+  /** For `MomentumDecayModel.FRICTION`, the speed at which it ends. */
+  public val stopSpeed: Double? = null,
+  /** For `MomentumDecayModel.CURVE`, the speed that lasts `duration_ms`. */
+  public val referenceSpeed: Double? = null,
+  /** For `MomentumDecayModel.CURVE`. */
+  public val durationMs: Double? = null,
+  /** For `MomentumDecayModel.CURVE`, how the duration grows with the speed. */
+  public val durationExponent: Double? = null,
+  /**
+   * For `MomentumDecayModel.CURVE`, the share of the glide covered over the share of its duration.
+   * Its control points are between 0 and 1, and `x1` and `y1` above 0, so the glide starts moving
+   * and never passes its end.
+   */
+  public val easing: UnitBezier? = null,
+  /** A slower release doesn't glide. */
+  public val minSpeed: Double? = null,
+  /** A faster release counts as this. */
+  public val maxSpeed: Double? = null,
+  /**
+   * The farthest the part glides. A release that would glide farther counts as the speed that
+   * glides this far.
+   */
+  public val maxDistance: Double? = null,
+) {
+  @PublishedApi
+  internal fun withModel(model: MomentumDecayModel): MomentumDecay = copy(model = model)
+
+  @PublishedApi
+  internal fun withHalfLifeMs(halfLifeMs: Double): MomentumDecay = copy(halfLifeMs = halfLifeMs)
+
+  @PublishedApi
+  internal fun withStopSpeed(stopSpeed: Double): MomentumDecay = copy(stopSpeed = stopSpeed)
+
+  @PublishedApi
+  internal fun withReferenceSpeed(referenceSpeed: Double): MomentumDecay =
+    copy(referenceSpeed = referenceSpeed)
+
+  @PublishedApi
+  internal fun withDurationMs(durationMs: Double): MomentumDecay = copy(durationMs = durationMs)
+
+  @PublishedApi
+  internal fun withDurationExponent(durationExponent: Double): MomentumDecay =
+    copy(durationExponent = durationExponent)
+
+  @PublishedApi internal fun withEasing(easing: UnitBezier): MomentumDecay = copy(easing = easing)
+
+  @PublishedApi
+  internal fun withMinSpeed(minSpeed: Double): MomentumDecay = copy(minSpeed = minSpeed)
+
+  @PublishedApi
+  internal fun withMaxSpeed(maxSpeed: Double): MomentumDecay = copy(maxSpeed = maxSpeed)
+
+  @PublishedApi
+  internal fun withMaxDistance(maxDistance: Double): MomentumDecay = copy(maxDistance = maxDistance)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): MomentumDecay = MomentumDecay()
+  }
+}
+
+/**
+ * How gestures move the map's content.
+ *
+ * See `mln_gesture_pan_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GesturePanOptions(
+  /** Whether gestures pan: drags, two fingers moving together, and deltas. */
+  public val enabled: Boolean? = null,
+  /** Whether a release glides on. */
+  public val glides: Boolean? = null,
+  public val momentum: MomentumDecay? = null,
+) {
+  @PublishedApi
+  internal fun withEnabled(enabled: Boolean): GesturePanOptions = copy(enabled = enabled)
+
+  @PublishedApi internal fun withGlides(glides: Boolean): GesturePanOptions = copy(glides = glides)
+
+  @PublishedApi
+  internal fun withMomentum(momentum: MomentumDecay): GesturePanOptions = copy(momentum = momentum)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GesturePanOptions = GesturePanOptions()
+  }
+}
+
+/**
+ * Where a part settles after a gesture that changed it.
+ *
+ * The targets are every `spacing` from `offset`, in the part's unit. Bearing targets lie within one
+ * turn from `offset`, and the bearing takes the shorter way around to the nearest. Once the part's
+ * glide ends, or right away when it has none, the part eases to the nearest target if it is within
+ * `tolerance` of it, and otherwise stays where it is. A setting whose bit isn't set keeps its
+ * current value.
+ *
+ * See `mln_momentum_snap` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class MomentumSnap(
+  /** Positive. */
+  public val spacing: Double? = null,
+  /** Finite. */
+  public val offset: Double? = null,
+  /** Not negative. */
+  public val tolerance: Double? = null,
+  /** Zero settles without easing. */
+  public val durationMs: Double? = null,
+) {
+  @PublishedApi internal fun withSpacing(spacing: Double): MomentumSnap = copy(spacing = spacing)
+
+  @PublishedApi internal fun withOffset(offset: Double): MomentumSnap = copy(offset = offset)
+
+  @PublishedApi
+  internal fun withTolerance(tolerance: Double): MomentumSnap = copy(tolerance = tolerance)
+
+  @PublishedApi
+  internal fun withDurationMs(durationMs: Double): MomentumSnap = copy(durationMs = durationMs)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): MomentumSnap = MomentumSnap()
+  }
+}
+
+/**
+ * Values every `spacing` from `offset`, in the part's unit, that report an `GestureEvent.Notch` as
+ * a gesture moves the part to or across one, for the host to play as haptic feedback. Bearing
+ * notches lie within one turn from the offset.
+ *
+ * See `mln_gesture_notch` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureNotch(
+  /** Positive. */
+  public val spacing: Double = 0.0,
+  /** Finite. */
+  public val offset: Double = 0.0,
+  /** The host's name for the feedback, which the notch's events carry. */
+  @get:JvmName("getKind") public val kind: UInt = 0u,
+) {
+  @PublishedApi internal fun withSpacing(spacing: Double): GestureNotch = copy(spacing = spacing)
+
+  @PublishedApi internal fun withOffset(offset: Double): GestureNotch = copy(offset = offset)
+
+  @PublishedApi internal fun withKind(kind: Int): GestureNotch = copy(kind = kind.toUInt())
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureNotch = GestureNotch()
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(spacing: Double, offset: Double, kind: Int): GestureNotch =
+      GestureNotch(spacing = spacing, offset = offset, kind = kind.toUInt())
+  }
+}
+
+/**
+ * How gestures move the zoom, the bearing, or the pitch.
+ *
+ * See `mln_gesture_axis_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureAxisOptions(
+  /** Whether gestures move the part. */
+  public val enabled: Boolean? = null,
+  /** Whether a release glides on. */
+  public val glides: Boolean? = null,
+  public val momentum: MomentumDecay? = null,
+  /** Whether the part settles once its glide ends. */
+  public val snaps: Boolean? = null,
+  public val snap: MomentumSnap? = null,
+  /**
+   * Where the part reports notches while gestures, their glides, and their snaps move it, replacing
+   * the ones it had. Several notches at one value report one event, with the kind of the first in
+   * the list.
+   */
+  public val notches: List<GestureNotch>? = null,
+) {
+  @PublishedApi
+  internal fun withEnabled(enabled: Boolean): GestureAxisOptions = copy(enabled = enabled)
+
+  @PublishedApi internal fun withGlides(glides: Boolean): GestureAxisOptions = copy(glides = glides)
+
+  @PublishedApi
+  internal fun withMomentum(momentum: MomentumDecay): GestureAxisOptions = copy(momentum = momentum)
+
+  @PublishedApi internal fun withSnaps(snaps: Boolean): GestureAxisOptions = copy(snaps = snaps)
+
+  @PublishedApi internal fun withSnap(snap: MomentumSnap): GestureAxisOptions = copy(snap = snap)
+
+  @PublishedApi
+  internal fun withNotches(notches: List<GestureNotch>): GestureAxisOptions =
+    copy(notches = notches)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureAxisOptions = GestureAxisOptions()
+  }
+}
+
+/**
+ * Camera-level rules for each part of the camera.
+ *
+ * See `mln_gesture_axes` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureAxes(
+  public val pan: GesturePanOptions = GesturePanOptions(),
+  public val zoom: GestureAxisOptions = GestureAxisOptions(),
+  public val bearing: GestureAxisOptions = GestureAxisOptions(),
+  public val pitch: GestureAxisOptions = GestureAxisOptions(),
+) {
+  @PublishedApi internal fun withPan(pan: GesturePanOptions): GestureAxes = copy(pan = pan)
+
+  @PublishedApi internal fun withZoom(zoom: GestureAxisOptions): GestureAxes = copy(zoom = zoom)
+
+  @PublishedApi
+  internal fun withBearing(bearing: GestureAxisOptions): GestureAxes = copy(bearing = bearing)
+
+  @PublishedApi internal fun withPitch(pitch: GestureAxisOptions): GestureAxes = copy(pitch = pitch)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureAxes = GestureAxes()
+  }
+}
+
+/**
+ * How single-pointer drags move the camera.
+ *
+ * See `mln_gesture_drag_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureDragOptions(
+  /** Whether single-pointer pan drags pan the map. */
+  public val pan: Boolean? = null,
+  /** Degrees of bearing per logical pixel of rightward rotate drag. Finite. */
+  public val rotateBearingPerPx: Double? = null,
+  /**
+   * Degrees of pitch per logical pixel of downward rotate drag; negative tilts up as the pointer
+   * drags up. Finite.
+   */
+  public val rotatePitchPerPx: Double? = null,
+  /** Point held fixed while a rotate drag turns or tilts the map. */
+  public val rotateAnchor: GestureAnchor? = null,
+) {
+  @PublishedApi internal fun withPan(pan: Boolean): GestureDragOptions = copy(pan = pan)
+
+  @PublishedApi
+  internal fun withRotateBearingPerPx(rotateBearingPerPx: Double): GestureDragOptions =
+    copy(rotateBearingPerPx = rotateBearingPerPx)
+
+  @PublishedApi
+  internal fun withRotatePitchPerPx(rotatePitchPerPx: Double): GestureDragOptions =
+    copy(rotatePitchPerPx = rotatePitchPerPx)
+
+  @PublishedApi
+  internal fun withRotateAnchor(rotateAnchor: GestureAnchor): GestureDragOptions =
+    copy(rotateAnchor = rotateAnchor)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureDragOptions = GestureDragOptions()
+  }
+}
+
+/**
+ * How two-pointer pinch, twist, and tilt gestures move the camera.
+ *
+ * See `mln_gesture_pinch_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GesturePinchOptions(
+  /** Whether two fingers moving together pan the map. */
+  public val pan: Boolean? = null,
+  /** Whether spreading or closing two fingers zooms the map. */
+  public val zoom: Boolean? = null,
+  /** Whether twisting two fingers rotates the map. */
+  public val rotate: Boolean? = null,
+  /** Whether dragging two fingers vertically tilts the map. */
+  public val pitch: Boolean? = null,
+  /** When false, a pinch does not rotate once it starts zooming. */
+  public val rotateDuringZoom: Boolean? = null,
+  /** Point held fixed while a pinch zooms. */
+  public val zoomAnchor: GestureAnchor? = null,
+  /** Point held fixed while a pinch rotates. */
+  public val rotateAnchor: GestureAnchor? = null,
+  /**
+   * Degrees of pitch per logical pixel of downward two-finger drag; negative tilts up as fingers
+   * move up. Finite.
+   */
+  public val pitchPerPx: Double? = null,
+) {
+  @PublishedApi internal fun withPan(pan: Boolean): GesturePinchOptions = copy(pan = pan)
+
+  @PublishedApi internal fun withZoom(zoom: Boolean): GesturePinchOptions = copy(zoom = zoom)
+
+  @PublishedApi
+  internal fun withRotate(rotate: Boolean): GesturePinchOptions = copy(rotate = rotate)
+
+  @PublishedApi internal fun withPitch(pitch: Boolean): GesturePinchOptions = copy(pitch = pitch)
+
+  @PublishedApi
+  internal fun withRotateDuringZoom(rotateDuringZoom: Boolean): GesturePinchOptions =
+    copy(rotateDuringZoom = rotateDuringZoom)
+
+  @PublishedApi
+  internal fun withZoomAnchor(zoomAnchor: GestureAnchor): GesturePinchOptions =
+    copy(zoomAnchor = zoomAnchor)
+
+  @PublishedApi
+  internal fun withRotateAnchor(rotateAnchor: GestureAnchor): GesturePinchOptions =
+    copy(rotateAnchor = rotateAnchor)
+
+  @PublishedApi
+  internal fun withPitchPerPx(pitchPerPx: Double): GesturePinchOptions =
+    copy(pitchPerPx = pitchPerPx)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GesturePinchOptions = GesturePinchOptions()
+  }
+}
+
+/**
+ * How a double-tap drag (quick zoom) zooms the camera.
+ *
+ * See `mln_gesture_tap_drag_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureTapDragOptions(
+  /** Whether a held second press after a tap zooms instead of panning. */
+  public val enabled: Boolean? = null,
+  /** Zoom levels per logical pixel downward; negative zooms in as the pointer moves up. Finite. */
+  public val zoomPerPx: Double? = null,
+  /** Point held fixed while zooming. */
+  public val anchor: GestureAnchor? = null,
+) {
+  @PublishedApi
+  internal fun withEnabled(enabled: Boolean): GestureTapDragOptions = copy(enabled = enabled)
+
+  @PublishedApi
+  internal fun withZoomPerPx(zoomPerPx: Double): GestureTapDragOptions = copy(zoomPerPx = zoomPerPx)
+
+  @PublishedApi
+  internal fun withAnchor(anchor: GestureAnchor): GestureTapDragOptions = copy(anchor = anchor)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureTapDragOptions = GestureTapDragOptions()
+  }
+}
+
+/**
+ * How a double tap or two-finger tap zooms the camera.
+ *
+ * See `mln_gesture_tap_zoom_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureTapZoomOptions(
+  /**
+   * Whether the tap zooms the camera. When false, the tap still reports its event for the host to
+   * handle.
+   */
+  public val enabled: Boolean? = null,
+  /** Zoom levels added on tap; negative zooms out. Finite. */
+  public val zoomLevels: Double? = null,
+  /** Point held fixed while zooming. */
+  public val anchor: GestureAnchor? = null,
+) {
+  @PublishedApi
+  internal fun withEnabled(enabled: Boolean): GestureTapZoomOptions = copy(enabled = enabled)
+
+  @PublishedApi
+  internal fun withZoomLevels(zoomLevels: Double): GestureTapZoomOptions =
+    copy(zoomLevels = zoomLevels)
+
+  @PublishedApi
+  internal fun withAnchor(anchor: GestureAnchor): GestureTapZoomOptions = copy(anchor = anchor)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureTapZoomOptions = GestureTapZoomOptions()
+  }
+}
+
+/**
+ * How a box-zoom drag zooms the camera.
+ *
+ * See `mln_gesture_box_zoom_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureBoxZoomOptions(
+  /** Whether box-zoom drags draw a box and zoom to it on release. */
+  public val enabled: Boolean? = null,
+  /** Ease duration in milliseconds; zero jumps immediately. Not negative. */
+  public val durationMs: Double? = null,
+) {
+  @PublishedApi
+  internal fun withEnabled(enabled: Boolean): GestureBoxZoomOptions = copy(enabled = enabled)
+
+  @PublishedApi
+  internal fun withDurationMs(durationMs: Double): GestureBoxZoomOptions =
+    copy(durationMs = durationMs)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureBoxZoomOptions = GestureBoxZoomOptions()
+  }
+}
+
+/**
+ * How discrete and continuous deltas ease and idle.
+ *
+ * See `mln_gesture_delta_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureDeltaOptions(
+  /**
+   * Ease duration for discrete deltas in milliseconds; zero applies the full delta immediately
+   * within the zoom range without stepping across frames.
+   */
+  public val stepDurationMs: Double? = null,
+  /**
+   * Maximum zoom levels applied in one step for continuous deltas and eased discrete steps; not
+   * applied to immediate discrete deltas when `step_duration_ms` is zero. Finite and at least 1e-6.
+   */
+  public val maxStepZoom: Double? = null,
+  /**
+   * Milliseconds after the last delta input and ease before the delta gesture ends. Not negative.
+   */
+  public val idleMs: Double? = null,
+) {
+  @PublishedApi
+  internal fun withStepDurationMs(stepDurationMs: Double): GestureDeltaOptions =
+    copy(stepDurationMs = stepDurationMs)
+
+  @PublishedApi
+  internal fun withMaxStepZoom(maxStepZoom: Double): GestureDeltaOptions =
+    copy(maxStepZoom = maxStepZoom)
+
+  @PublishedApi internal fun withIdleMs(idleMs: Double): GestureDeltaOptions = copy(idleMs = idleMs)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureDeltaOptions = GestureDeltaOptions()
+  }
+}
+
+/**
+ * Per-gesture recognition and mapping rules.
+ *
+ * See `mln_gesture_behavior_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureBehaviorOptions(
+  public val drag: GestureDragOptions = GestureDragOptions(),
+  public val pinch: GesturePinchOptions = GesturePinchOptions(),
+  public val tapDrag: GestureTapDragOptions = GestureTapDragOptions(),
+  public val doubleTap: GestureTapZoomOptions = GestureTapZoomOptions(),
+  public val twoFingerTap: GestureTapZoomOptions = GestureTapZoomOptions(),
+  public val boxZoom: GestureBoxZoomOptions = GestureBoxZoomOptions(),
+  public val deltas: GestureDeltaOptions = GestureDeltaOptions(),
+) {
+  @PublishedApi
+  internal fun withDrag(drag: GestureDragOptions): GestureBehaviorOptions = copy(drag = drag)
+
+  @PublishedApi
+  internal fun withPinch(pinch: GesturePinchOptions): GestureBehaviorOptions = copy(pinch = pinch)
+
+  @PublishedApi
+  internal fun withTapDrag(tapDrag: GestureTapDragOptions): GestureBehaviorOptions =
+    copy(tapDrag = tapDrag)
+
+  @PublishedApi
+  internal fun withDoubleTap(doubleTap: GestureTapZoomOptions): GestureBehaviorOptions =
+    copy(doubleTap = doubleTap)
+
+  @PublishedApi
+  internal fun withTwoFingerTap(twoFingerTap: GestureTapZoomOptions): GestureBehaviorOptions =
+    copy(twoFingerTap = twoFingerTap)
+
+  @PublishedApi
+  internal fun withBoxZoom(boxZoom: GestureBoxZoomOptions): GestureBehaviorOptions =
+    copy(boxZoom = boxZoom)
+
+  @PublishedApi
+  internal fun withDeltas(deltas: GestureDeltaOptions): GestureBehaviorOptions =
+    copy(deltas = deltas)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureBehaviorOptions = GestureBehaviorOptions()
+  }
+}
+
+/**
+ * Platform and accessibility metrics: slops, timeouts, and multi-touch recognition thresholds.
+ * Distances are in logical pixels and times in milliseconds.
+ *
+ * See `mln_gesture_metrics` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureMetrics(
+  /** How far a touch press may move before a drag starts. Not negative. */
+  public val touchSlop: Double? = null,
+  /** How far a mouse or pen press may move before a drag starts. Not negative. */
+  public val pointerSlop: Double? = null,
+  /** Maximum distance between taps of a double tap or travel of a two-finger tap. */
+  public val doubleTapSlop: Double? = null,
+  /** Maximum time between the two taps of a double tap or fingers of a two-finger tap. */
+  public val doubleTapIntervalMs: Double? = null,
+  /** How long a press stays still to become a long press. Positive. */
+  public val longPressMs: Double? = null,
+  /** Zoom levels a pinch spreads or closes before zooming starts. Not negative. */
+  public val pinchZoomThreshold: Double? = null,
+  /** Arc pixels a twist travels before rotating starts. Not negative. */
+  public val pinchRotateThreshold: Double? = null,
+  /** Pixels both fingers move before two-finger pitch vs pinch is decided. Not negative. */
+  public val pinchPitchSlop: Double? = null,
+) {
+  @PublishedApi
+  internal fun withTouchSlop(touchSlop: Double): GestureMetrics = copy(touchSlop = touchSlop)
+
+  @PublishedApi
+  internal fun withPointerSlop(pointerSlop: Double): GestureMetrics =
+    copy(pointerSlop = pointerSlop)
+
+  @PublishedApi
+  internal fun withDoubleTapSlop(doubleTapSlop: Double): GestureMetrics =
+    copy(doubleTapSlop = doubleTapSlop)
+
+  @PublishedApi
+  internal fun withDoubleTapIntervalMs(doubleTapIntervalMs: Double): GestureMetrics =
+    copy(doubleTapIntervalMs = doubleTapIntervalMs)
+
+  @PublishedApi
+  internal fun withLongPressMs(longPressMs: Double): GestureMetrics =
+    copy(longPressMs = longPressMs)
+
+  @PublishedApi
+  internal fun withPinchZoomThreshold(pinchZoomThreshold: Double): GestureMetrics =
+    copy(pinchZoomThreshold = pinchZoomThreshold)
+
+  @PublishedApi
+  internal fun withPinchRotateThreshold(pinchRotateThreshold: Double): GestureMetrics =
+    copy(pinchRotateThreshold = pinchRotateThreshold)
+
+  @PublishedApi
+  internal fun withPinchPitchSlop(pinchPitchSlop: Double): GestureMetrics =
+    copy(pinchPitchSlop = pinchPitchSlop)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureMetrics = GestureMetrics()
+  }
+}
+
+/**
+ * How a gesture recognizer moves each part of the camera, interprets gestures, and applies platform
+ * metrics.
+ *
+ * Settings whose bits aren't set keep their values. A new recognizer moves every axis and glides
+ * each by friction with a half-life of 140 ms, a minimum speed of 0, and no maximum speed or
+ * distance, with these exceptions:
+ *
+ * - Pan stops at 10 logical pixels per second, needs a release of at least 200, and counts a
+ *   release faster than 10000 as 10000.
+ * - Zoom stops at 0.01 levels per second and glides at most 2.5 levels. Its snap, when on, settles
+ *   on the nearest whole level within half a level.
+ * - Bearing stops at 1 degree per second and needs a release of at least 60. It snaps to north
+ *   within 7 degrees, and has a notch of kind 0 at north.
+ * - Pitch stops at 1 degree per second and needs a release of at least 5. Its snap, when on,
+ *   settles flat within 7 degrees.
+ *
+ * Snaps take 300 ms. Single-pointer drags pan, rotate at 0.5 degrees per pixel right and tilt at
+ * -0.5 degrees per pixel down around the camera center, and box-zoom over 500 ms. Two-finger
+ * pinches pan, zoom, rotate (including during zoom), and tilt at -0.5 degrees per pixel down,
+ * anchoring zoom and rotation at the midpoint. A double tap zooms in 1 level and a two-finger tap
+ * out 1 level around the focal point; a double-tap drag zooms in 1/128 level per logical pixel down
+ * around the camera center. Discrete deltas ease over 200 ms (at most 1 level per step) and idle
+ * after 200 ms. Default metrics are 8 px touch slop, 3 px pointer slop, 40 px double-tap slop, 300
+ * ms double-tap interval, 500 ms long press, 0.1 level pinch zoom threshold, 25 px pinch rotate
+ * threshold, and 2 px pinch pitch slop.
+ *
+ * See `mln_gesture_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureOptions(
+  public val axes: GestureAxes = GestureAxes(),
+  public val gestures: GestureBehaviorOptions = GestureBehaviorOptions(),
+  public val metrics: GestureMetrics = GestureMetrics(),
+) {
+  @PublishedApi internal fun withAxes(axes: GestureAxes): GestureOptions = copy(axes = axes)
+
+  @PublishedApi
+  internal fun withGestures(gestures: GestureBehaviorOptions): GestureOptions =
+    copy(gestures = gestures)
+
+  @PublishedApi
+  internal fun withMetrics(metrics: GestureMetrics): GestureOptions = copy(metrics = metrics)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureOptions = GestureOptions()
+  }
+}
+
+/**
+ * The frame's Metal command buffer, outside the map's render pass.
+ *
+ * End each encoder that you make on `command_buffer` before the callback returns, and don't commit
+ * the buffer.
+ *
+ * See `mln_metal_custom_layer_encoder` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class MetalCustomLayerEncoder(
+  /** The frame's `MTLCommandBuffer`, with no encoder open. */
+  public val commandBuffer: NativePointer,
+)
+
+/**
+ * The frame's Vulkan command buffer, outside the map's render pass.
+ *
+ * Record work such as copies, compute dispatches, and render passes of your own, with the barriers
+ * that it needs. The map's render pass loads its attachments after a barrier of its own, but it
+ * doesn't wait for writes to your images: give those the barriers that your later reads need. Don't
+ * end or submit `command_buffer`.
+ *
+ * See `mln_vulkan_custom_layer_encoder` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class VulkanCustomLayerEncoder(
+  /**
+   * The device that the session renders on. Make the objects that your commands use on
+   * `context.device`. Don't submit to `context.graphics_queue` from a callback.
+   */
+  public val context: VulkanContextDescriptor,
+  /** The frame's `VkCommandBuffer`, recording outside a render pass. */
+  public val commandBuffer: NativePointer,
+)
+
+/**
+ * The frame's WebGPU command encoder, outside the map's render pass.
+ *
+ * End each pass that you begin on `encoder` before the callback returns, and don't finish the
+ * encoder.
+ *
+ * See `mln_web_gpu_custom_layer_encoder` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class WebGpuCustomLayerEncoder(
+  /** The `GPUDevice` that the session renders on. */
+  @get:JvmName("getDevice") public val device: UInt,
+  /** The frame's `GPUCommandEncoder`, with no pass open. */
+  @get:JvmName("getEncoder") public val encoder: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(device: Int, encoder: Int): WebGpuCustomLayerEncoder =
+      WebGpuCustomLayerEncoder(device = device.toUInt(), encoder = encoder.toUInt())
+  }
+}
+
+/**
+ * The frame's D3D12 command list, outside the map's render pass.
+ *
+ * Record work such as copies and render passes of your own, with the barriers that it needs, and
+ * leave the resources that you use in the states that you found them in. Don't close or execute
+ * `command_list`. After the callback returns, the map sets its own descriptor heaps and root
+ * signature again.
+ *
+ * See `mln_d3d12_custom_layer_encoder` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class D3d12CustomLayerEncoder(
+  /** The `ID3D12Device` that the session renders on, to make objects with. */
+  public val device: NativePointer,
+  /** The frame's `ID3D12GraphicsCommandList`, outside a render pass. */
+  public val commandList: NativePointer,
+)
+
+/**
+ * The frame that a custom layer draws into, as its callbacks get it.
+ *
+ * The view and the frame projection are the ones that the frame draws the map with, so they are
+ * never newer than the frame, unlike the map's camera.
+ *
+ * See `mln_custom_layer_frame` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class CustomLayerFrame(
+  /** The camera, extent, and scale factor that the frame shows. */
+  public val view: MapView,
+  /** Where the frame draws the map, and the depth that it writes there. */
+  public val frameProjection: FrameProjection,
+  /** The width of the frame's attachments, in physical pixels. */
+  @get:JvmName("getWidth") public val width: UInt,
+  /** The height of the frame's attachments, in physical pixels. */
+  @get:JvmName("getHeight") public val height: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      view: MapView,
+      frameProjection: FrameProjection,
+      width: Int,
+      height: Int,
+    ): CustomLayerFrame =
+      CustomLayerFrame(
+        view = view,
+        frameProjection = frameProjection,
+        width = width.toUInt(),
+        height = height.toUInt(),
+      )
+  }
+}
+
+/**
+ * The GPU commands of a frame outside the map's render pass, by the backend that the session
+ * renders with.
+ *
+ * An OpenGL session has no variant: its context is current, and it draws through no object that the
+ * callback needs.
+ *
+ * See `mln_custom_layer_encoder_data` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public sealed interface CustomLayerPrerenderParametersEncoder {
+  public data class Metal(public val value: MetalCustomLayerEncoder) :
+    CustomLayerPrerenderParametersEncoder
+
+  public data class Vulkan(public val value: VulkanCustomLayerEncoder) :
+    CustomLayerPrerenderParametersEncoder
+
+  public data class WebGpu(public val value: WebGpuCustomLayerEncoder) :
+    CustomLayerPrerenderParametersEncoder
+
+  public data class D3d12(public val value: D3d12CustomLayerEncoder) :
+    CustomLayerPrerenderParametersEncoder
+
+  public data object OpenGl : CustomLayerPrerenderParametersEncoder
+
+  public data class Unknown(
+    @get:JvmName("getTag") public val tag: UInt,
+    public val bytes: ByteArray,
+  ) : CustomLayerPrerenderParametersEncoder {
+    private fun contentFields(): Array<Any?> = arrayOf(tag, bytes)
+
+    override fun equals(other: Any?): Boolean =
+      this === other || other is Unknown && contentFields().contentDeepEquals(other.contentFields())
+
+    override fun hashCode(): Int = contentFields().contentDeepHashCode()
+
+    public companion object {
+      /** Creates a value, for Java, which can't call the constructor. */
+      @JvmStatic
+      @PublishedApi
+      internal fun of(tag: Int, bytes: ByteArray): Unknown =
+        Unknown(tag = tag.toUInt(), bytes = bytes)
+    }
+  }
+}
+
+/**
+ * What a custom layer's prerender callback gets.
+ *
+ * See `mln_custom_layer_prerender_parameters` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class CustomLayerPrerenderParameters(
+  public val encoder: CustomLayerPrerenderParametersEncoder,
+  public val frame: CustomLayerFrame,
+)
+
+/**
+ * The map's Metal render pass, at a custom layer's place in the style.
+ *
+ * Set your own pipeline state, depth-stencil state, buffers, textures, and samplers on `encoder`,
+ * and any other state that your draws need. After the callback returns, the map sets the state that
+ * its own draws need again. Don't end `encoder`.
+ *
+ * See `mln_metal_custom_layer_pass` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class MetalCustomLayerPass(
+  /** The pass's `MTLRenderCommandEncoder`. */
+  public val encoder: NativePointer,
+  /** The `MTLCommandBuffer` that `encoder` encodes into. Don't commit it. */
+  public val commandBuffer: NativePointer,
+  /** The `MTLPixelFormat` of the pass's color attachment. */
+  @get:JvmName("getColorFormat") public val colorFormat: ULong,
+  /**
+   * The `MTLPixelFormat` of the pass's depth attachment, or `MTLPixelFormatInvalid` when it has
+   * none.
+   */
+  @get:JvmName("getDepthFormat") public val depthFormat: ULong,
+  /**
+   * The `MTLPixelFormat` of the pass's stencil attachment, or `MTLPixelFormatInvalid` when it has
+   * none.
+   */
+  @get:JvmName("getStencilFormat") public val stencilFormat: ULong,
+  /** The sample count of the pass's attachments. */
+  @get:JvmName("getSampleCount") public val sampleCount: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      encoder: NativePointer,
+      commandBuffer: NativePointer,
+      colorFormat: Long,
+      depthFormat: Long,
+      stencilFormat: Long,
+      sampleCount: Int,
+    ): MetalCustomLayerPass =
+      MetalCustomLayerPass(
+        encoder = encoder,
+        commandBuffer = commandBuffer,
+        colorFormat = colorFormat.toULong(),
+        depthFormat = depthFormat.toULong(),
+        stencilFormat = stencilFormat.toULong(),
+        sampleCount = sampleCount.toUInt(),
+      )
+  }
+}
+
+/**
+ * The map's Vulkan render pass, at a custom layer's place in the style.
+ *
+ * Record draws into `command_buffer`, with pipelines that you make for `render_pass`, `subpass`,
+ * and `sample_count`. Bind your own pipeline, descriptor sets, vertex and index buffers, and push
+ * constants, and set the dynamic state that your pipelines have, such as the viewport and scissor.
+ * After the callback returns, the map binds and sets again what its own draws need. Your pipeline
+ * layouts can differ from the map's. Record nothing that a render pass can't hold, and don't end
+ * the render pass.
+ *
+ * See `mln_vulkan_custom_layer_pass` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class VulkanCustomLayerPass(
+  /**
+   * The device that the session renders on. Make the objects that your commands use on
+   * `context.device`. Don't submit to `context.graphics_queue` from a callback.
+   */
+  public val context: VulkanContextDescriptor,
+  /** The frame's `VkCommandBuffer`, recording inside `render_pass`. */
+  public val commandBuffer: NativePointer,
+  /** The `VkRenderPass` that `command_buffer` records in. */
+  @get:JvmName("getRenderPass") public val renderPass: ULong,
+  /** The index of the subpass that `command_buffer` records in. */
+  @get:JvmName("getSubpass") public val subpass: UInt,
+  /** The `VkSampleCountFlagBits` of the render pass's attachments. */
+  @get:JvmName("getSampleCount") public val sampleCount: UInt,
+  /** The `VkFormat` of the render pass's color attachment. */
+  @get:JvmName("getColorFormat") public val colorFormat: UInt,
+  /**
+   * The `VkFormat` of the render pass's depth-stencil attachment, or `VK_FORMAT_UNDEFINED` when it
+   * has none.
+   */
+  @get:JvmName("getDepthStencilFormat") public val depthStencilFormat: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      context: VulkanContextDescriptor,
+      commandBuffer: NativePointer,
+      renderPass: Long,
+      subpass: Int,
+      sampleCount: Int,
+      colorFormat: Int,
+      depthStencilFormat: Int,
+    ): VulkanCustomLayerPass =
+      VulkanCustomLayerPass(
+        context = context,
+        commandBuffer = commandBuffer,
+        renderPass = renderPass.toULong(),
+        subpass = subpass.toUInt(),
+        sampleCount = sampleCount.toUInt(),
+        colorFormat = colorFormat.toUInt(),
+        depthStencilFormat = depthStencilFormat.toUInt(),
+      )
+  }
+}
+
+/**
+ * The map's OpenGL framebuffer, at a custom layer's place in the style.
+ *
+ * The session's context is current, with `framebuffer` bound and the viewport covering it. You can
+ * change the program, the vertex array, the buffers bound to each target, the framebuffer, the
+ * viewport, the active texture unit and the textures bound to each unit, the uniform buffer
+ * bindings, and the scissor, depth, stencil, blend, color mask, cull face, and line width state.
+ * After the callback returns, the map sets again what its own draws need of these. The vertex array
+ * bound when the callback starts is 0, so bind your own before you set vertex attributes. Leave any
+ * other state as you found it, such as the sampler objects bound to texture units, the pixel pack
+ * and unpack buffers and parameters, polygon offset, and rasterizer discard. Don't clear or
+ * invalidate the framebuffer's attachments.
+ *
+ * See `mln_open_gl_custom_layer_pass` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class OpenGlCustomLayerPass(
+  /** The framebuffer that the map draws into, or 0 for the default one. */
+  @get:JvmName("getFramebuffer") public val framebuffer: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(framebuffer: Int): OpenGlCustomLayerPass =
+      OpenGlCustomLayerPass(framebuffer = framebuffer.toUInt())
+  }
+}
+
+/**
+ * The map's WebGPU render pass, at a custom layer's place in the style.
+ *
+ * Set your own pipeline, bind groups, vertex and index buffers, viewport, scissor rectangle, and
+ * stencil reference on `encoder`. After the callback returns, the map sets again what its own draws
+ * need. Don't end `encoder`.
+ *
+ * See `mln_web_gpu_custom_layer_pass` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class WebGpuCustomLayerPass(
+  /** The `GPUDevice` that the session renders on. */
+  @get:JvmName("getDevice") public val device: UInt,
+  /** The pass's `GPURenderPassEncoder`. */
+  @get:JvmName("getEncoder") public val encoder: UInt,
+  /** The `GPUTextureFormat` of the pass's color attachment. */
+  public val colorFormat: String,
+  /** The `GPUTextureFormat` of the pass's depth-stencil attachment, or empty when it has none. */
+  public val depthStencilFormat: String,
+  /** The sample count of the pass's attachments. */
+  @get:JvmName("getSampleCount") public val sampleCount: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      device: Int,
+      encoder: Int,
+      colorFormat: String,
+      depthStencilFormat: String,
+      sampleCount: Int,
+    ): WebGpuCustomLayerPass =
+      WebGpuCustomLayerPass(
+        device = device.toUInt(),
+        encoder = encoder.toUInt(),
+        colorFormat = colorFormat,
+        depthStencilFormat = depthStencilFormat,
+        sampleCount = sampleCount.toUInt(),
+      )
+  }
+}
+
+/**
+ * The map's D3D12 render pass, at a custom layer's place in the style.
+ *
+ * Set your own pipeline state, root signature, descriptor heaps, vertex and index buffers,
+ * primitive topology, viewport, scissor rectangle, and stencil reference, with pipeline states for
+ * `color_format` and `depth_stencil_format`, and draw. After the callback returns, the map sets
+ * again what its own draws need. Record nothing that a render pass can't hold, such as barriers,
+ * copies, or other render targets, and don't end the pass.
+ *
+ * See `mln_d3d12_custom_layer_pass` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class D3d12CustomLayerPass(
+  /** The `ID3D12Device` that the session renders on, to make objects with. */
+  public val device: NativePointer,
+  /** The frame's `ID3D12GraphicsCommandList`, in the render pass that `BeginRenderPass` began. */
+  public val commandList: NativePointer,
+  /** The `D3D12_CPU_DESCRIPTOR_HANDLE` of the pass's render target view. */
+  @get:JvmName("getRenderTargetView") public val renderTargetView: ULong,
+  /** The `DXGI_FORMAT` of the pass's color attachment. */
+  @get:JvmName("getColorFormat") public val colorFormat: UInt,
+  /** The `D3D12_CPU_DESCRIPTOR_HANDLE` of the pass's depth-stencil view, or 0 when it has none. */
+  @get:JvmName("getDepthStencilView") public val depthStencilView: ULong,
+  /**
+   * The `DXGI_FORMAT` of the pass's depth-stencil attachment, or `DXGI_FORMAT_UNKNOWN` when it has
+   * none.
+   */
+  @get:JvmName("getDepthStencilFormat") public val depthStencilFormat: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      device: NativePointer,
+      commandList: NativePointer,
+      renderTargetView: Long,
+      colorFormat: Int,
+      depthStencilView: Long,
+      depthStencilFormat: Int,
+    ): D3d12CustomLayerPass =
+      D3d12CustomLayerPass(
+        device = device,
+        commandList = commandList,
+        renderTargetView = renderTargetView.toULong(),
+        colorFormat = colorFormat.toUInt(),
+        depthStencilView = depthStencilView.toULong(),
+        depthStencilFormat = depthStencilFormat.toUInt(),
+      )
+  }
+}
+
+/**
+ * The map's render pass at a custom layer's place in the style, by the backend that the session
+ * renders with.
+ *
+ * See `mln_custom_layer_pass_data` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public sealed interface CustomLayerRenderParametersPass {
+  public data class Metal(public val value: MetalCustomLayerPass) : CustomLayerRenderParametersPass
+
+  public data class Vulkan(public val value: VulkanCustomLayerPass) :
+    CustomLayerRenderParametersPass
+
+  public data class OpenGl(public val value: OpenGlCustomLayerPass) :
+    CustomLayerRenderParametersPass
+
+  public data class WebGpu(public val value: WebGpuCustomLayerPass) :
+    CustomLayerRenderParametersPass
+
+  public data class D3d12(public val value: D3d12CustomLayerPass) : CustomLayerRenderParametersPass
+
+  public data class Unknown(
+    @get:JvmName("getTag") public val tag: UInt,
+    public val bytes: ByteArray,
+  ) : CustomLayerRenderParametersPass {
+    private fun contentFields(): Array<Any?> = arrayOf(tag, bytes)
+
+    override fun equals(other: Any?): Boolean =
+      this === other || other is Unknown && contentFields().contentDeepEquals(other.contentFields())
+
+    override fun hashCode(): Int = contentFields().contentDeepHashCode()
+
+    public companion object {
+      /** Creates a value, for Java, which can't call the constructor. */
+      @JvmStatic
+      @PublishedApi
+      internal fun of(tag: Int, bytes: ByteArray): Unknown =
+        Unknown(tag = tag.toUInt(), bytes = bytes)
+    }
+  }
+}
+
+/**
+ * What a custom layer's render callback gets.
+ *
+ * See `mln_custom_layer_render_parameters` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public data class CustomLayerRenderParameters(
+  public val pass: CustomLayerRenderParametersPass,
+  public val frame: CustomLayerFrame,
+  /**
+   * The depth that a 2D layer at the layer's place in the style writes, as `FrameProjection`
+   * describes, between `frame.frame_projection.far_depth` and 1.
+   *
+   * The map draws the opaque fragments of its 2D layers before the render callback runs, those
+   * above the custom layer too. A fragment that you draw at this depth, tested with less-or-equal,
+   * stays under those above that wrote depth.
+   */
+  public val layerDepth: Double,
+)
 
 /**
  * Options for a GeoJSON
@@ -4801,280 +7459,6 @@ public data class PremultipliedRgba8Image(
 }
 
 /**
- * A timing curve from (0, 0) to (1, 1), with the control points (`x1`, `y1`) and (`x2`, `y2`).
- *
- * `x1` and `x2` are between 0 and 1.
- *
- * See `mln_unit_bezier` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class UnitBezier(
-  public val x1: Double = 0.0,
-  public val y1: Double = 0.0,
-  public val x2: Double = 0.0,
-  public val y2: Double = 0.0,
-) {
-  @PublishedApi internal fun withX1(x1: Double): UnitBezier = copy(x1 = x1)
-
-  @PublishedApi internal fun withY1(y1: Double): UnitBezier = copy(y1 = y1)
-
-  @PublishedApi internal fun withX2(x2: Double): UnitBezier = copy(x2 = x2)
-
-  @PublishedApi internal fun withY2(y2: Double): UnitBezier = copy(y2 = y2)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): UnitBezier = UnitBezier()
-  }
-}
-
-/**
- * How one part of a gesture's momentum slows from its release speed.
- *
- * Speeds and distances are in the part's unit: logical pixels for pan, zoom levels for zoom, and
- * degrees for bearing and pitch. A setting whose bit isn't set takes the part's default, which
- * `GestureMomentum` lists. `min_speed` is finite and not negative, and every other number is finite
- * and positive. A friction decay can serve every release, as a preset that matches a platform's
- * scrolling. An eased glide takes its direction from the part's velocity, and its distance and
- * duration from the caller's plan.
- *
- * See `mln_momentum_decay` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class MomentumDecay(
-  public val model: MomentumDecayModel? = null,
-  /** For `MomentumDecayModel.FRICTION`, how long the speed takes to halve. */
-  public val halfLifeMs: Double? = null,
-  /** For `MomentumDecayModel.FRICTION`, the speed at which it ends. */
-  public val stopSpeed: Double? = null,
-  /** Required for `MomentumDecayModel.EASE`. */
-  public val distance: Double? = null,
-  /** Required for `MomentumDecayModel.EASE`. */
-  public val durationMs: Double? = null,
-  /**
-   * For `MomentumDecayModel.EASE`, the share of `distance` covered over the share of `duration_ms`.
-   * Its control points are between 0 and 1, so the glide never passes its distance. Defaults to (0,
-   * 0, 0.25, 1), the curve that camera animations ease along by default. Android's scroll fling
-   * follows (0.175, 0.5, 0.35, 1).
-   */
-  public val easing: UnitBezier? = null,
-  /** A slower release starts no momentum. */
-  public val minSpeed: Double? = null,
-  /** For `MomentumDecayModel.FRICTION`, a faster release counts as this. */
-  public val maxSpeed: Double? = null,
-  /**
-   * The farthest the part moves. A friction release that would move farther starts slower, so it
-   * ends sooner, and a planned glide moves at most this far over its duration.
-   */
-  public val maxDistance: Double? = null,
-) {
-  @PublishedApi
-  internal fun withModel(model: MomentumDecayModel): MomentumDecay = copy(model = model)
-
-  @PublishedApi
-  internal fun withHalfLifeMs(halfLifeMs: Double): MomentumDecay = copy(halfLifeMs = halfLifeMs)
-
-  @PublishedApi
-  internal fun withStopSpeed(stopSpeed: Double): MomentumDecay = copy(stopSpeed = stopSpeed)
-
-  @PublishedApi
-  internal fun withDistance(distance: Double): MomentumDecay = copy(distance = distance)
-
-  @PublishedApi
-  internal fun withDurationMs(durationMs: Double): MomentumDecay = copy(durationMs = durationMs)
-
-  @PublishedApi internal fun withEasing(easing: UnitBezier): MomentumDecay = copy(easing = easing)
-
-  @PublishedApi
-  internal fun withMinSpeed(minSpeed: Double): MomentumDecay = copy(minSpeed = minSpeed)
-
-  @PublishedApi
-  internal fun withMaxSpeed(maxSpeed: Double): MomentumDecay = copy(maxSpeed = maxSpeed)
-
-  @PublishedApi
-  internal fun withMaxDistance(maxDistance: Double): MomentumDecay = copy(maxDistance = maxDistance)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): MomentumDecay = MomentumDecay()
-  }
-}
-
-/**
- * How a gesture's pan keeps moving the map's content after release.
- *
- * See `mln_pan_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class PanMomentum(
-  /**
-   * How fast the map's content moved on the screen at release, in logical pixels per second. The
-   * pan moves only when this is set.
-   */
-  public val velocity: ScreenPoint? = null,
-  public val decay: MomentumDecay = MomentumDecay(),
-) {
-  @PublishedApi
-  internal fun withVelocity(velocity: ScreenPoint): PanMomentum = copy(velocity = velocity)
-
-  @PublishedApi internal fun withDecay(decay: MomentumDecay): PanMomentum = copy(decay = decay)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): PanMomentum = PanMomentum()
-  }
-}
-
-/**
- * Where a part settles after a gesture that changed it.
- *
- * The targets are every `spacing` from `offset`, in the part's unit. Bearing targets wrap around
- * the circle. Once the part's glide ends, or right away when it doesn't move, the part eases to the
- * nearest target if it is within `tolerance` of it, and otherwise stays where it is. A setting
- * whose bit isn't set takes the part's default, which `GestureMomentum` lists.
- *
- * See `mln_momentum_snap` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class MomentumSnap(
-  /** Positive. */
-  public val spacing: Double? = null,
-  /** Defaults to 0. */
-  public val offset: Double? = null,
-  /** Not negative. */
-  public val tolerance: Double? = null,
-  /** Zero settles without easing. Defaults to 300. */
-  public val durationMs: Double? = null,
-) {
-  @PublishedApi internal fun withSpacing(spacing: Double): MomentumSnap = copy(spacing = spacing)
-
-  @PublishedApi internal fun withOffset(offset: Double): MomentumSnap = copy(offset = offset)
-
-  @PublishedApi
-  internal fun withTolerance(tolerance: Double): MomentumSnap = copy(tolerance = tolerance)
-
-  @PublishedApi
-  internal fun withDurationMs(durationMs: Double): MomentumSnap = copy(durationMs = durationMs)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): MomentumSnap = MomentumSnap()
-  }
-}
-
-/**
- * How a gesture's zoom, bearing, or pitch keeps changing after release.
- *
- * See `mln_anchored_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class AnchoredMomentum(
-  /**
-   * How fast the value changed at release: zoom levels per second for zoom, and degrees per second
-   * for bearing and pitch. The part moves only when this is set.
-   */
-  public val velocity: Double? = null,
-  /**
-   * The screen point that the change keeps in place. Without one, the change keeps the center of
-   * the view in place.
-   */
-  public val anchor: ScreenPoint? = null,
-  public val decay: MomentumDecay = MomentumDecay(),
-  /** Where the part settles. Without this, it stays where the gesture and its glide leave it. */
-  public val snap: MomentumSnap? = null,
-) {
-  @PublishedApi
-  internal fun withVelocity(velocity: Double): AnchoredMomentum = copy(velocity = velocity)
-
-  @PublishedApi
-  internal fun withAnchor(anchor: ScreenPoint): AnchoredMomentum = copy(anchor = anchor)
-
-  @PublishedApi internal fun withDecay(decay: MomentumDecay): AnchoredMomentum = copy(decay = decay)
-
-  @PublishedApi internal fun withSnap(snap: MomentumSnap): AnchoredMomentum = copy(snap = snap)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): AnchoredMomentum = AnchoredMomentum()
-  }
-}
-
-/**
- * How a gesture keeps moving the camera after the user lets go.
- *
- * A part moves only when its velocity is set, and each part slows on its own. Every part defaults
- * to `MomentumDecayModel.FRICTION` with a half-life of 140 ms, and these other defaults:
- *
- * - Pan stops at 10 logical pixels per second, needs a release of at least 200, and counts a
- *   release faster than 10000 as 10000.
- * - Zoom stops at 0.01 levels per second and moves at most 2.5 levels. Its snap settles on the
- *   nearest whole level.
- * - Bearing stops at 1 degree per second and needs a release of at least 60. Its snap settles on
- *   north within 7 degrees.
- * - Pitch stops at 1 degree per second and needs a release of at least 5. Its snap settles flat
- *   within 7 degrees.
- *
- * See `mln_gesture_momentum` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class GestureMomentum(
-  public val pan: PanMomentum = PanMomentum(),
-  public val zoom: AnchoredMomentum = AnchoredMomentum(),
-  public val bearing: AnchoredMomentum = AnchoredMomentum(),
-  public val pitch: AnchoredMomentum = AnchoredMomentum(),
-) {
-  @PublishedApi internal fun withPan(pan: PanMomentum): GestureMomentum = copy(pan = pan)
-
-  @PublishedApi internal fun withZoom(zoom: AnchoredMomentum): GestureMomentum = copy(zoom = zoom)
-
-  @PublishedApi
-  internal fun withBearing(bearing: AnchoredMomentum): GestureMomentum = copy(bearing = bearing)
-
-  @PublishedApi
-  internal fun withPitch(pitch: AnchoredMomentum): GestureMomentum = copy(pitch = pitch)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): GestureMomentum = GestureMomentum()
-  }
-}
-
-/**
- * How fast each part of a camera change moves.
- *
- * See `mln_camera_velocity` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-public data class CameraVelocity(
-  /** How fast the map's content moves on the screen, in logical pixels per second. */
-  public val pan: ScreenPoint,
-  /** In zoom levels per second. */
-  public val zoom: Double,
-  /** In degrees per second. */
-  public val bearing: Double,
-  /** In degrees per second. */
-  public val pitch: Double,
-)
-
-/**
  * The end of a camera change.
  *
  * See `mln_camera_transition_end` in the
@@ -5087,22 +7471,13 @@ public data class CameraTransitionEnd(
    * the map closed first.
    */
   @get:JvmName("getGeneration") public val generation: ULong,
-  /**
-   * How fast a gesture's momentum still moved when it was cancelled, which the next gesture can add
-   * to its own release velocities. Zero for every other end.
-   */
-  public val velocity: CameraVelocity,
 ) {
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
-    internal fun of(
-      outcome: CameraTransitionOutcome,
-      generation: Long,
-      velocity: CameraVelocity,
-    ): CameraTransitionEnd =
-      CameraTransitionEnd(outcome = outcome, generation = generation.toULong(), velocity = velocity)
+    internal fun of(outcome: CameraTransitionOutcome, generation: Long): CameraTransitionEnd =
+      CameraTransitionEnd(outcome = outcome, generation = generation.toULong())
   }
 }
 
@@ -5118,6 +7493,12 @@ public data class AnimationOptions(
   public val velocity: Double? = null,
   /** The zoom level at the peak of a fly animation. */
   public val minZoom: Double? = null,
+  /**
+   * The longest a fly animation may take. A fly animation whose duration, set or derived from
+   * `velocity`, is longer moves the camera at once instead, and so does one too slow for the
+   * library to time, without this field. Other animations ignore it.
+   */
+  public val maxDurationMs: Double? = null,
   public val easing: UnitBezier? = null,
   /**
    * An ID that `MapHandle.cancelCameraTransitionsWithId()` cancels the change by. Several changes
@@ -5140,6 +7521,10 @@ public data class AnimationOptions(
   internal fun withMinZoom(minZoom: Double): AnimationOptions = copy(minZoom = minZoom)
 
   @PublishedApi
+  internal fun withMaxDurationMs(maxDurationMs: Double): AnimationOptions =
+    copy(maxDurationMs = maxDurationMs)
+
+  @PublishedApi
   internal fun withEasing(easing: UnitBezier): AnimationOptions = copy(easing = easing)
 
   @PublishedApi
@@ -5160,7 +7545,7 @@ public data class AnimationOptions(
 }
 
 /**
- * A change to the camera from where it is now, for gestures.
+ * A change to the camera from where it is now.
  *
  * See `mln_camera_delta` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -5179,13 +7564,7 @@ public data class CameraDelta(
    * it combines with `offset` only in a delta without a duration.
    */
   public val anchor: ScreenPoint? = null,
-  /**
-   * How the gesture keeps moving after this delta. Only a delta in the `GesturePhase.END` phase
-   * carries it.
-   */
-  public val momentum: GestureMomentum? = null,
   public val animation: AnimationOptions = AnimationOptions(),
-  public val gesturePhase: GesturePhase = GesturePhase.NONE,
 ) {
   @PublishedApi internal fun withOffset(offset: ScreenPoint): CameraDelta = copy(offset = offset)
 
@@ -5198,14 +7577,7 @@ public data class CameraDelta(
   @PublishedApi internal fun withAnchor(anchor: ScreenPoint): CameraDelta = copy(anchor = anchor)
 
   @PublishedApi
-  internal fun withMomentum(momentum: GestureMomentum): CameraDelta = copy(momentum = momentum)
-
-  @PublishedApi
   internal fun withAnimation(animation: AnimationOptions): CameraDelta = copy(animation = animation)
-
-  @PublishedApi
-  internal fun withGesturePhase(gesturePhase: GesturePhase): CameraDelta =
-    copy(gesturePhase = gesturePhase)
 
   public companion object {
     /**
@@ -5217,30 +7589,208 @@ public data class CameraDelta(
 }
 
 /**
- * A ring of Android hardware buffers that the library allocates, for
- * `MapHandle.attachAndroidHardwareBufferRing()`.
+ * An image that the session allocates, renders at the map's scale factor, and reads back with
+ * `RenderSessionHandle.readTexture()`.
  *
- * Each buffer has the map's size in pixels, `logical_size` times the map's scale factor, and the
- * format AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM. Its usage is
- * AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT, AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, and the bits of
- * `usage`.
- *
- * See `mln_android_hardware_buffer_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * See `mln_offscreen_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class AndroidHardwareBufferRingDescriptor(
+public data class OffscreenTarget(
   public val logicalSize: LogicalSize,
-  /** How many buffers the ring has, from 1 to 8. */
-  @get:JvmName("getBufferCount") public val bufferCount: UInt,
+)
+
+/**
+ * A `CAMetalLayer` to present to.
+ *
+ * The session sets the layer's device, pixel format, and drawable size.
+ *
+ * See `mln_metal_layer_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class MetalLayerTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `CAMetalLayer*`. */
+  public val layer: NativePointer,
+)
+
+/**
+ * A Win32 window to present to.
+ *
+ * On an OpenGL device, the session sets the window's pixel format, so don't set one yourself. While
+ * the window is minimized, frame demands finish with `RenderResult.TARGET_NOT_READY`.
+ *
+ * See `mln_win32_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class Win32WindowTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `HWND`. */
+  public val window: NativePointer,
+)
+
+/**
+ * An X11 window to present to, through Xlib.
+ *
+ * Keep the display connected until the session's detach completes.
+ *
+ * See `mln_xlib_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class XlibWindowTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `Display*`. */
+  public val display: NativePointer,
+  /** Your `Window`, on `display`. */
+  @get:JvmName("getWindow") public val window: ULong,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      display: NativePointer,
+      window: Long,
+    ): XlibWindowTarget =
+      XlibWindowTarget(logicalSize = logicalSize, display = display, window = window.toULong())
+  }
+}
+
+/**
+ * A Wayland surface to present to.
+ *
+ * Keep the display connected until the session's detach completes. On an OpenGL device, if you also
+ * use EGL on the display, initialize it before you attach.
+ *
+ * See `mln_wayland_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WaylandSurfaceTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `wl_display*`. */
+  public val display: NativePointer,
+  /** Your `wl_surface*`, on `display`. */
+  public val surface: NativePointer,
+)
+
+/**
+ * An Android window to present to.
+ *
+ * The session takes its own reference to the window, so you can release yours once the call
+ * returns. When the platform destroys the window, such as in
+ * `SurfaceHolder.Callback.surfaceDestroyed`, release the target with
+ * `RenderSessionHandle.releaseTarget()`, or give the session another window with
+ * `RenderSessionHandle.setTarget()`, without waiting for that to complete. A frame to the destroyed
+ * window finishes with `RenderResult.TARGET_NOT_READY`, or with `RenderResult.RENDERED` if the
+ * window went away while the frame was presenting.
+ *
+ * See `mln_android_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class AndroidWindowTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `ANativeWindow*`. */
+  public val window: NativePointer,
+)
+
+/**
+ * An OpenHarmony window to present to.
+ *
+ * The session takes its own reference to the window, so you can release yours once the call
+ * returns. When the platform destroys the window, such as in an `XComponent`'s `onSurfaceDestroyed`
+ * callback, release the target or give the session another window without waiting, as for an
+ * Android window.
+ *
+ * See `mln_ohos_window_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class OhosWindowTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `OHNativeWindow*`. */
+  public val window: NativePointer,
+)
+
+/**
+ * Your Vulkan surface to present to.
+ *
+ * Make it with the instance of the Vulkan device that you attach on. The device's queue family must
+ * support presenting to the surface. The session creates the swapchain, and destroys it but not the
+ * surface.
+ *
+ * See `mln_vulkan_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class VulkanSurfaceTarget(
+  public val logicalSize: LogicalSize,
+  /** Your `VkSurfaceKHR`. */
+  @get:JvmName("getSurface") public val surface: ULong,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(logicalSize: LogicalSize, surface: Long): VulkanSurfaceTarget =
+      VulkanSurfaceTarget(logicalSize = logicalSize, surface = surface.toULong())
+  }
+}
+
+/**
+ * Your OpenGL surface to present to, with the context that `GpuDeviceHandle.wrapOpenGl()` wrapped.
+ *
+ * The session makes its context current on the surface for each frame, and swaps the surface's
+ * buffers to present.
+ *
+ * See `mln_open_gl_surface_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class OpenGlSurfaceTarget(
+  public val logicalSize: LogicalSize,
   /**
-   * More `AHARDWAREBUFFER_USAGE_*` bits that your reads need, such as
-   * AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, or zero.
+   * Your `EGLSurface` on the context's display, with its config, or your `HDC` with the context's
+   * pixel format.
    */
-  @get:JvmName("getUsage") public val usage: ULong = 0uL,
+  public val surface: NativePointer,
+)
+
+/**
+ * A Metal texture of a borrowed ring.
+ *
+ * See `mln_metal_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class MetalBorrowedTexture(
+  /** Your `MTLTexture`. */
+  public val texture: NativePointer,
+)
+
+/**
+ * A ring of your Metal textures to render into, on the Metal device that you attach on.
+ *
+ * `physical_width` and `physical_height` give the textures' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. The textures must all have that size, the device's
+ * `MTLDevice`, one pixel format, one sample, and `MTLTextureUsageRenderTarget`. The ring holds up
+ * to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, renders the map's depth and stencil into it, and stores them. They must have
+ * the size of `textures`, one pixel format of `GpuDeviceCapabilities.depthStencilFormats`, one
+ * sample, `MTLTextureUsageRenderTarget`, and a storage mode other than `MTLStorageModeMemoryless`.
+ *
+ * See `mln_metal_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class MetalBorrowedTexturesTarget(
+  public val logicalSize: LogicalSize,
+  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
+  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
+  public val textures: List<MetalBorrowedTexture>,
+  public val depthTextures: List<MetalBorrowedTexture> = emptyList(),
 ) {
   @PublishedApi
-  internal fun withUsage(usage: Long): AndroidHardwareBufferRingDescriptor =
-    copy(usage = usage.toULong())
+  internal fun withDepthTextures(
+    depthTextures: List<MetalBorrowedTexture>,
+  ): MetalBorrowedTexturesTarget = copy(depthTextures = depthTextures)
 
   public companion object {
     /**
@@ -5251,11 +7801,15 @@ public data class AndroidHardwareBufferRingDescriptor(
     @PublishedApi
     internal fun of(
       logicalSize: LogicalSize,
-      bufferCount: Int,
-    ): AndroidHardwareBufferRingDescriptor =
-      AndroidHardwareBufferRingDescriptor(
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<MetalBorrowedTexture>,
+    ): MetalBorrowedTexturesTarget =
+      MetalBorrowedTexturesTarget(
         logicalSize = logicalSize,
-        bufferCount = bufferCount.toUInt(),
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
       )
 
     /** Creates a value, for Java, which can't call the constructor. */
@@ -5263,81 +7817,92 @@ public data class AndroidHardwareBufferRingDescriptor(
     @PublishedApi
     internal fun of(
       logicalSize: LogicalSize,
-      bufferCount: Int,
-      usage: Long,
-    ): AndroidHardwareBufferRingDescriptor =
-      AndroidHardwareBufferRingDescriptor(
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<MetalBorrowedTexture>,
+      depthTextures: List<MetalBorrowedTexture>,
+    ): MetalBorrowedTexturesTarget =
+      MetalBorrowedTexturesTarget(
         logicalSize = logicalSize,
-        bufferCount = bufferCount.toUInt(),
-        usage = usage.toULong(),
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        depthTextures = depthTextures,
       )
   }
 }
 
 /**
- * Options for attaching a render session to a map.
+ * A Vulkan image of a borrowed ring.
  *
- * See `mln_render_session_attach_options` in the
+ * See `mln_vulkan_borrowed_texture` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class RenderSessionAttachOptions(
-  /**
-   * The thread that runs the session's graphics work, which depends on the target:
-   *
-   * - `RenderDriverKind.CALLER_GRAPHICS_THREAD` for a shared or dedicated EGL or WGL context, an
-   *   existing WebGL context, or a browser's WebGPU device.
-   * - `RenderDriverKind.CORE_WORKER` for a transferred WebGL canvas, an Android, OpenHarmony, or
-   *   Win32 window, a Wayland surface, a ring of Android hardware buffers, dmabufs, DXGI shared
-   *   textures, or IOSurfaces, or an offscreen session.
-   * - Either one for another Metal or Vulkan target.
-   *
-   * An attach with another driver fails with `Status.UNSUPPORTED`.
-   */
-  public val driver: RenderDriverKind,
-  /**
-   * The kinds of `GpuSync` that you can wait on before you read an acquired frame. The session uses
-   * one of them that its target supports. Zero lets the session pick a kind that names no object to
-   * wait on.
-   */
-  public val producerSyncKinds: GpuSyncKindFlag = GpuSyncKindFlag.NONE,
-  /**
-   * Called when frame results are waiting for `RenderSessionHandle.drainFrameResults()`. It isn't
-   * called again until a drain takes them.
-   */
-  public val frameWake: Wake = Wake(),
-  /**
-   * Called when the session has something new to draw. Demand a frame at your next display refresh.
-   * It isn't called again until you demand a frame, or while the session has no target.
-   */
-  public val redrawWake: Wake = Wake(),
-  /**
-   * Called when a session driven by `RenderDriverKind.CALLER_GRAPHICS_THREAD` has work for
-   * `RenderSessionHandle.serviceDriverWork()`. It isn't called again until a service runs.
-   */
-  public val driverWorkWake: Wake = Wake(),
-  /** Your lock on the Vulkan queue, when you submit to it yourself. */
-  public val queueLock: QueueLock = QueueLock(),
+public data class VulkanBorrowedTexture(
+  /** Your `VkImage`. */
+  @get:JvmName("getImage") public val image: ULong,
+  /** A 2D `VkImageView` of `image` with one mip level and one layer. */
+  @get:JvmName("getImageView") public val imageView: ULong,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(image: Long, imageView: Long): VulkanBorrowedTexture =
+      VulkanBorrowedTexture(image = image.toULong(), imageView = imageView.toULong())
+  }
+}
+
+/**
+ * A ring of your Vulkan images to render into, on the Vulkan device that you attach on.
+ *
+ * `physical_width` and `physical_height` give the images' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. Each image must have that size, `format`, and
+ * `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT`, and belong to the device's `VkDevice`. The ring holds up
+ * to `TEXTURE_RING_MAX_DEPTH` distinct images.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, renders the map's depth and stencil into it, stores them, and leaves it in
+ * `depth_final_layout`, with `owner` as for the color image. They must have the size of `textures`,
+ * `depth_format`, one sample, and `VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT`, and their views
+ * both the depth and the stencil aspect.
+ *
+ * See `mln_vulkan_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class VulkanBorrowedTexturesTarget(
+  public val logicalSize: LogicalSize,
+  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
+  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
+  public val textures: List<VulkanBorrowedTexture>,
+  /** The images' `VkFormat`. */
+  @get:JvmName("getFormat") public val format: UInt,
+  /** The `VkImageLayout` that each frame leaves its image in. */
+  @get:JvmName("getFinalLayout") public val finalLayout: UInt,
+  public val owner: VulkanImageOwner = VulkanImageOwner.GRAPHICS_QUEUE,
+  public val depthTextures: List<VulkanBorrowedTexture> = emptyList(),
+  /** The depth images' `VkFormat`, of `GpuDeviceCapabilities.depthStencilFormats`. */
+  @get:JvmName("getDepthFormat") public val depthFormat: UInt = 0u,
+  /** The `VkImageLayout` that each frame leaves its depth image in. */
+  @get:JvmName("getDepthFinalLayout") public val depthFinalLayout: UInt = 0u,
 ) {
   @PublishedApi
-  internal fun withProducerSyncKinds(
-    producerSyncKinds: GpuSyncKindFlag,
-  ): RenderSessionAttachOptions = copy(producerSyncKinds = producerSyncKinds)
+  internal fun withOwner(owner: VulkanImageOwner): VulkanBorrowedTexturesTarget =
+    copy(owner = owner)
 
   @PublishedApi
-  internal fun withFrameWake(frameWake: Wake): RenderSessionAttachOptions =
-    copy(frameWake = frameWake)
+  internal fun withDepthTextures(
+    depthTextures: List<VulkanBorrowedTexture>,
+  ): VulkanBorrowedTexturesTarget = copy(depthTextures = depthTextures)
 
   @PublishedApi
-  internal fun withRedrawWake(redrawWake: Wake): RenderSessionAttachOptions =
-    copy(redrawWake = redrawWake)
+  internal fun withDepthFormat(depthFormat: Int): VulkanBorrowedTexturesTarget =
+    copy(depthFormat = depthFormat.toUInt())
 
   @PublishedApi
-  internal fun withDriverWorkWake(driverWorkWake: Wake): RenderSessionAttachOptions =
-    copy(driverWorkWake = driverWorkWake)
-
-  @PublishedApi
-  internal fun withQueueLock(queueLock: QueueLock): RenderSessionAttachOptions =
-    copy(queueLock = queueLock)
+  internal fun withDepthFinalLayout(depthFinalLayout: Int): VulkanBorrowedTexturesTarget =
+    copy(depthFinalLayout = depthFinalLayout.toUInt())
 
   public companion object {
     /**
@@ -5346,35 +7911,257 @@ public data class RenderSessionAttachOptions(
      */
     @JvmStatic
     @PublishedApi
-    internal fun of(driver: RenderDriverKind): RenderSessionAttachOptions =
-      RenderSessionAttachOptions(driver = driver)
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<VulkanBorrowedTexture>,
+      format: Int,
+      finalLayout: Int,
+    ): VulkanBorrowedTexturesTarget =
+      VulkanBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        format = format.toUInt(),
+        finalLayout = finalLayout.toUInt(),
+      )
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<VulkanBorrowedTexture>,
+      format: Int,
+      finalLayout: Int,
+      owner: VulkanImageOwner,
+      depthTextures: List<VulkanBorrowedTexture>,
+      depthFormat: Int,
+      depthFinalLayout: Int,
+    ): VulkanBorrowedTexturesTarget =
+      VulkanBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        format = format.toUInt(),
+        finalLayout = finalLayout.toUInt(),
+        owner = owner,
+        depthTextures = depthTextures,
+        depthFormat = depthFormat.toUInt(),
+        depthFinalLayout = depthFinalLayout.toUInt(),
+      )
   }
 }
 
 /**
- * An Android window to present to, for `MapHandle.attachAndroidSurface()`.
+ * An OpenGL texture of a borrowed ring.
  *
- * Name the window by `window`, or by `jni_env` and `surface`. The session takes its own reference
- * to the window, so you can release yours once the call returns.
- *
- * See `mln_android_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * See `mln_open_gl_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class AndroidSurfaceDescriptor(
+public data class OpenGlBorrowedTexture(
+  /** Your texture name. */
+  @get:JvmName("getTexture") public val texture: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(texture: Int): OpenGlBorrowedTexture =
+      OpenGlBorrowedTexture(texture = texture.toUInt())
+  }
+}
+
+/**
+ * A ring of your OpenGL textures to render into, on an OpenGL device that
+ * `GpuDeviceHandle.wrapOpenGl()` made from your context.
+ *
+ * `physical_width` and `physical_height` give the textures' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. Each texture must be in your context's share group,
+ * with RGBA8 storage of that size. The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, and renders the map's depth and stencil into it. They must be
+ * `GL_TEXTURE_2D` textures in the share group, with storage of the size of `textures` in a format
+ * of `GpuDeviceCapabilities.depthStencilFormats`.
+ *
+ * See `mln_open_gl_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class OpenGlBorrowedTexturesTarget(
   public val logicalSize: LogicalSize,
-  /** Your `ANativeWindow*`, or null to name the window by `surface`. */
-  public val window: NativePointer,
-  /** The calling thread's `JNIEnv*`, with `surface`. */
-  public val jniEnv: NativePointer,
-  /** An `android.view.Surface`, with `jni_env`. */
-  public val surface: NativePointer,
-)
+  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
+  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
+  public val textures: List<OpenGlBorrowedTexture>,
+  /** The textures' target. It must be `GL_TEXTURE_2D`. */
+  @get:JvmName("getTarget") public val target: UInt,
+  public val depthTextures: List<OpenGlBorrowedTexture> = emptyList(),
+) {
+  @PublishedApi
+  internal fun withDepthTextures(
+    depthTextures: List<OpenGlBorrowedTexture>,
+  ): OpenGlBorrowedTexturesTarget = copy(depthTextures = depthTextures)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<OpenGlBorrowedTexture>,
+      target: Int,
+    ): OpenGlBorrowedTexturesTarget =
+      OpenGlBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        target = target.toUInt(),
+      )
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<OpenGlBorrowedTexture>,
+      target: Int,
+      depthTextures: List<OpenGlBorrowedTexture>,
+    ): OpenGlBorrowedTexturesTarget =
+      OpenGlBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        target = target.toUInt(),
+        depthTextures = depthTextures,
+      )
+  }
+}
+
+/**
+ * A WebGPU texture of a borrowed ring.
+ *
+ * See `mln_web_gpu_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WebGpuBorrowedTexture(
+  /** Your `GPUTexture`. */
+  @get:JvmName("getTexture") public val texture: UInt,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(texture: Int): WebGpuBorrowedTexture =
+      WebGpuBorrowedTexture(texture = texture.toUInt())
+  }
+}
+
+/**
+ * A ring of your WebGPU textures to render into, on a WebGPU device that wraps yours.
+ *
+ * `physical_width` and `physical_height` give the textures' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. Each texture must be 2D with that size, `format`,
+ * one layer, one mip level, one sample, and `GPUTextureUsage.RENDER_ATTACHMENT`. The ring holds up
+ * to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ *
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, renders the map's depth and stencil into it, and stores them. They must be
+ * 2D with the size of `textures`, `depth_format`, one layer, one mip level, one sample, and
+ * `GPUTextureUsage.RENDER_ATTACHMENT`.
+ *
+ * The ring renders on a device from `GpuDeviceHandle.wrapWebGpu()`, which no build has yet: an
+ * attach with it fails with `Status.UNSUPPORTED`.
+ *
+ * See `mln_web_gpu_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class WebGpuBorrowedTexturesTarget(
+  public val logicalSize: LogicalSize,
+  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
+  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
+  public val textures: List<WebGpuBorrowedTexture>,
+  /** The textures' `GPUTextureFormat`, such as `rgba8unorm`. */
+  public val format: String,
+  public val depthTextures: List<WebGpuBorrowedTexture> = emptyList(),
+  /** The depth textures' `GPUTextureFormat`, of `GpuDeviceCapabilities.depthStencilFormats`. */
+  public val depthFormat: String = "",
+) {
+  @PublishedApi
+  internal fun withDepthTextures(
+    depthTextures: List<WebGpuBorrowedTexture>,
+  ): WebGpuBorrowedTexturesTarget = copy(depthTextures = depthTextures)
+
+  @PublishedApi
+  internal fun withDepthFormat(depthFormat: String): WebGpuBorrowedTexturesTarget =
+    copy(depthFormat = depthFormat)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<WebGpuBorrowedTexture>,
+      format: String,
+    ): WebGpuBorrowedTexturesTarget =
+      WebGpuBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        format = format,
+      )
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<WebGpuBorrowedTexture>,
+      format: String,
+      depthTextures: List<WebGpuBorrowedTexture>,
+      depthFormat: String,
+    ): WebGpuBorrowedTexturesTarget =
+      WebGpuBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+        format = format,
+        depthTextures = depthTextures,
+        depthFormat = depthFormat,
+      )
+  }
+}
 
 /**
  * A DRM format and modifier that you can import.
  *
  * See `mln_dma_buf_format` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 public data class DmaBufFormat(
   /** A DRM fourcc code, such as DRM_FORMAT_ABGR8888. */
@@ -5403,152 +8190,248 @@ public data class DmaBufFormat(
 }
 
 /**
- * A ring of dmabufs that the library allocates, for `MapHandle.attachDmaBufRing()`.
+ * A ring of textures that the session allocates on its device and shares with you, in one of the
+ * ways that you can import.
  *
- * Each buffer has the map's size in pixels and a format and modifier from `formats`. The library
- * renders only DRM_FORMAT_ABGR8888 and DRM_FORMAT_ARGB8888. A modifier can give a buffer more
- * planes than its format has, such as a plane of compression metadata, and the library takes any
- * such modifier that its GPU can render into and share.
+ * Each texture has the size in pixels of `logical_size` at the map's scale factor.
+ * `RenderSessionHandle.resize()` gives the ring textures of the new size, and a frame that you hold
+ * keeps its texture of the old size until you release or discard it.
  *
- * See `mln_dma_buf_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html).
- */
-public data class DmaBufRingDescriptor(
-  public val logicalSize: LogicalSize,
-  /** How many buffers the ring has, from 1 to 8. */
-  @get:JvmName("getBufferCount") public val bufferCount: UInt,
-  /**
-   * The formats and modifiers that your reader imports, most preferred first, such as those that
-   * eglQueryDmaBufModifiersEXT() reports.
-   */
-  public val formats: List<DmaBufFormat>,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      bufferCount: Int,
-      formats: List<DmaBufFormat>,
-    ): DmaBufRingDescriptor =
-      DmaBufRingDescriptor(
-        logicalSize = logicalSize,
-        bufferCount = bufferCount.toUInt(),
-        formats = formats,
-      )
-  }
-}
-
-/**
- * A ring of DXGI shared textures that the library allocates, for
- * `MapHandle.attachDxgiSharedTextureRing()`.
+ * The ring shares its textures in the first kind of `export_kinds` that the device exports, in this
+ * order, and `RenderSessionCapabilities.exportKind` reports it:
  *
- * Each texture is a D3D11 2D texture with the map's size in pixels and the format
- * DXGI_FORMAT_B8G8R8A8_UNORM. It binds as a shader resource and a render target, and is shared
- * through an NT handle.
+ * - `GpuExportKind.IO_SURFACE`: IOSurfaces of the pixel format kCVPixelFormatType_32BGRA, which
+ *   Metal names MTLPixelFormatBGRA8Unorm. Get each frame's surface with
+ *   `AcquiredFrameHandle.withIoSurface()`.
+ * - `GpuExportKind.ANDROID_HARDWARE_BUFFER`: hardware buffers of the format
+ *   AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, with the usage AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT,
+ *   AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE, and the bits of `android_hardware_buffer_usage`. Get
+ *   each frame's buffer with `AcquiredFrameHandle.withAndroidHardwareBuffer()`.
+ * - `GpuExportKind.DXGI_SHARED_HANDLE`: textures of the format DXGI_FORMAT_B8G8R8A8_UNORM on the
+ *   device's GPU, which bind as shader resources and render targets: D3D11 textures on a Vulkan
+ *   device, and committed D3D12 resources in a shared heap on a D3D12 device, which each frame
+ *   leaves in D3D12_RESOURCE_STATE_COMMON. Open them on a D3D11 or D3D12 device of the same
+ *   adapter, which you pick with `GpuDeviceOptions.adapterLuid`. Get each frame's texture with
+ *   `AcquiredFrameHandle.withDxgiSharedTexture()`, and on a D3D12 device its resource with
+ *   `AcquiredFrameHandle.withD3d12Texture()`.
+ * - `GpuExportKind.DMA_BUF`: dmabufs of a format and modifier from `dma_buf_formats`. Get each
+ *   frame's buffer with `AcquiredFrameHandle.withDmaBuf()`.
+ * - `GpuExportKind.OPAQUE_FD`: the memory of Vulkan images, which only a Vulkan device or an OpenGL
+ *   context with GL_EXT_memory_object_fd on the same GPU and driver imports. To pick the GPU,
+ *   create the device with `GpuDeviceOptions.adapterUuid` set to your context's GL_DEVICE_UUID_EXT.
+ *   Get each frame's memory with `AcquiredFrameHandle.withOpaqueFd()`.
  *
- * See `mln_dxgi_shared_texture_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
- */
-public data class DxgiSharedTextureRingDescriptor(
-  public val logicalSize: LogicalSize,
-  /** How many textures the ring has, from 1 to 8. */
-  @get:JvmName("getTextureCount") public val textureCount: UInt,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(logicalSize: LogicalSize, textureCount: Int): DxgiSharedTextureRingDescriptor =
-      DxgiSharedTextureRingDescriptor(
-        logicalSize = logicalSize,
-        textureCount = textureCount.toUInt(),
-      )
-  }
-}
-
-/**
- * The Metal device that a render session uses.
+ * `GpuDeviceCapabilities.exportKinds` reports the kinds that a device exports. Attach with
+ * `RenderDriverKind.CORE_WORKER`. Without a device, the session renders on the first of the
+ * platform's backends whose device exports one of `export_kinds`.
  *
- * See `mln_metal_context_descriptor` in the
+ * Each frame hands over with `GpuSyncKind.CPU_COMPLETE` or with the sync kind that crosses APIs on
+ * its platform: `GpuSyncKind.METAL_SHARED_EVENT` for an IOSurface, `GpuSyncKind.D3D12_FENCE` for a
+ * DXGI shared texture, and `GpuSyncKind.SYNC_FD` for the others, where the device has them. For a
+ * reader that waits on neither, such as a Wayland compositor without explicit synchronization or
+ * Flutter's `copyPixelBuffer`, leave them out of `RenderSessionAttachOptions.producerSyncKinds`, so
+ * that each frame finishes before you acquire it, and release each frame only once the reader is
+ * done with its texture. Give the ring 3 textures, so the session can render while you hold two
+ * frames.
+ *
+ * See `mln_exported_ring_target` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class MetalContextDescriptor(
-  /** An `MTLDevice`. */
-  public val device: NativePointer,
-)
-
-/**
- * A ring of IOSurfaces that the library allocates, for `MapHandle.attachIoSurfaceRing()`.
- *
- * Each surface has the map's size in pixels, `logical_size` times the map's scale factor, and the
- * pixel format kCVPixelFormatType_32BGRA, which Metal names MTLPixelFormatBGRA8Unorm.
- *
- * See `mln_io_surface_ring_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html).
- */
-public data class IoSurfaceRingDescriptor(
+public data class ExportedRingTarget(
   public val logicalSize: LogicalSize,
-  /** How many surfaces the ring has, from 1 to 8. */
-  @get:JvmName("getBufferCount") public val bufferCount: UInt,
-  /** The MTLDevice to render with. A null device picks the system's default. */
-  public val context: MetalContextDescriptor,
+  /** How many textures the ring has, from 1 to `TEXTURE_RING_MAX_DEPTH`. */
+  @get:JvmName("getTextureCount") public val textureCount: UInt,
+  /** The ways of sharing a texture that you can import. */
+  public val exportKinds: GpuExportKindFlag,
+  /**
+   * The dmabuf formats and modifiers that you import, most preferred first, such as those that
+   * eglQueryDmaBufModifiersEXT() reports. A ring exports dmabufs only of one of them. The library
+   * renders only DRM_FORMAT_ABGR8888 and DRM_FORMAT_ARGB8888. A modifier can give a buffer more
+   * planes than its format has, such as a plane of compression metadata, and the library takes any
+   * such modifier that its GPU can render into and share. The library takes no implicit modifier:
+   * it skips DRM_FORMAT_MOD_INVALID, so a list of only that one gets no dmabuf.
+   */
+  public val dmaBufFormats: List<DmaBufFormat> = emptyList(),
+  /**
+   * More `AHARDWAREBUFFER_USAGE_*` bits that your reads of a hardware buffer need, such as
+   * AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, or zero.
+   */
+  @get:JvmName("getAndroidHardwareBufferUsage") public val androidHardwareBufferUsage: ULong = 0uL,
 ) {
+  @PublishedApi
+  internal fun withDmaBufFormats(dmaBufFormats: List<DmaBufFormat>): ExportedRingTarget =
+    copy(dmaBufFormats = dmaBufFormats)
+
+  @PublishedApi
+  internal fun withAndroidHardwareBufferUsage(
+    androidHardwareBufferUsage: Long,
+  ): ExportedRingTarget = copy(androidHardwareBufferUsage = androidHardwareBufferUsage.toULong())
+
   public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      textureCount: Int,
+      exportKinds: GpuExportKindFlag,
+    ): ExportedRingTarget =
+      ExportedRingTarget(
+        logicalSize = logicalSize,
+        textureCount = textureCount.toUInt(),
+        exportKinds = exportKinds,
+      )
+
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
     internal fun of(
       logicalSize: LogicalSize,
-      bufferCount: Int,
-      context: MetalContextDescriptor,
-    ): IoSurfaceRingDescriptor =
-      IoSurfaceRingDescriptor(
+      textureCount: Int,
+      exportKinds: GpuExportKindFlag,
+      dmaBufFormats: List<DmaBufFormat>,
+      androidHardwareBufferUsage: Long,
+    ): ExportedRingTarget =
+      ExportedRingTarget(
         logicalSize = logicalSize,
-        bufferCount = bufferCount.toUInt(),
-        context = context,
+        textureCount = textureCount.toUInt(),
+        exportKinds = exportKinds,
+        dmaBufFormats = dmaBufFormats,
+        androidHardwareBufferUsage = androidHardwareBufferUsage.toULong(),
       )
   }
 }
 
 /**
- * A Metal texture of a borrowed ring.
+ * A canvas to present to.
  *
- * See `mln_metal_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * The session makes the canvas's "webgpu" or "webgl2" context with the device's backend, and sets
+ * the canvas's size to `logical_size` at the map's scale factor. Attached without a device, it
+ * renders with the build's backend: a WebGPU build asks the browser for a device, and attaches once
+ * it has one. For an OpenGL device that wraps your WebGL2 context, the canvas must be the context's
+ * own.
+ *
+ * When the browser loses a WebGPU session's device, the session fails with `Status.TARGET_LOST`,
+ * and once you release it, you can attach a new session to the canvas. After Chromium's GPU process
+ * restarts, though, an `OffscreenCanvas` in a Web Worker shows no new frames, and the worker gets
+ * no more animation frames: the page has to load again.
+ *
+ * See `mln_web_canvas_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class MetalBorrowedTexture(
-  /** Your MTLTexture. */
-  public val texture: NativePointer,
+public data class WebCanvasTarget(
+  public val logicalSize: LogicalSize,
+  /**
+   * An `OffscreenCanvas`, such as one from `HTMLCanvasElement.transferControlToOffscreen()` that
+   * you posted to the library's Web Worker, or an `HTMLCanvasElement` when the library runs on the
+   * page's thread.
+   */
+  @get:JvmName("getCanvas") public val canvas: UInt,
+  /**
+   * For a WebGPU device, the `GPUTextureFormat` to configure the canvas with, such as `bgra8unorm`.
+   * Empty for a format that the device's adapter prefers.
+   */
+  public val format: String = "",
+) {
+  @PublishedApi internal fun withFormat(format: String): WebCanvasTarget = copy(format = format)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(logicalSize: LogicalSize, canvas: Int): WebCanvasTarget =
+      WebCanvasTarget(logicalSize = logicalSize, canvas = canvas.toUInt())
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(logicalSize: LogicalSize, canvas: Int, format: String): WebCanvasTarget =
+      WebCanvasTarget(logicalSize = logicalSize, canvas = canvas.toUInt(), format = format)
+  }
+}
+
+/**
+ * A D3D12 texture of a borrowed ring.
+ *
+ * See `mln_d3d12_borrowed_texture` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class D3d12BorrowedTexture(
+  /** Your `ID3D12Resource`. */
+  public val resource: NativePointer,
 )
 
 /**
- * A ring of your Metal textures, for `MapHandle.attachMetalBorrowedTexture()`.
+ * A ring of your D3D12 textures to render into, on the D3D12 device that you attach on.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height` give the textures'
- * size in pixels, which is usually `logical_size` times the map's scale factor. The textures must
- * all have that size, one device, one pixel format, one sample, and MTLTextureUsageRenderTarget.
- * The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ * `physical_width` and `physical_height` give the textures' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. Each texture must be a 2D resource of the device
+ * with that size, one mip level, one array slice, one sample,
+ * `D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET`, and one typed color format that the device renders
+ * into, such as DXGI_FORMAT_R8G8B8A8_UNORM or DXGI_FORMAT_B8G8R8A8_UNORM. The ring holds up to
+ * `TEXTURE_RING_MAX_DEPTH` distinct textures, and references each.
  *
- * The session uses the textures until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
+ * Each texture is in `state` when the session has it, and each frame leaves it there.
  *
- * See `mln_metal_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, renders the map's depth and stencil into it, stores them, and leaves it in
+ * `depth_state`. They must have the size of `textures`, one format of
+ * `GpuDeviceCapabilities.depthStencilFormats` (DXGI_FORMAT_D24_UNORM_S8_UINT or
+ * DXGI_FORMAT_D32_FLOAT_S8X24_UINT), one sample, and `D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL`.
+ *
+ * See `mln_d3d12_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class MetalBorrowedTextureDescriptor(
+public data class D3d12BorrowedTexturesTarget(
   public val logicalSize: LogicalSize,
   @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
   @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val textures: List<MetalBorrowedTexture>,
-  /**
-   * Your MTLCommandQueue on the textures' device, or null for a queue of the session's own. With
-   * your queue, frames can use `GpuSyncKind.QUEUE_ORDER`.
-   */
-  public val commandQueue: NativePointer,
+  public val textures: List<D3d12BorrowedTexture>,
+  /** The textures' `D3D12_RESOURCE_STATES`. */
+  @get:JvmName("getState") public val state: UInt = 0u,
+  public val depthTextures: List<D3d12BorrowedTexture> = emptyList(),
+  /** The depth textures' `D3D12_RESOURCE_STATES`. */
+  @get:JvmName("getDepthState") public val depthState: UInt = 0u,
 ) {
+  @PublishedApi
+  internal fun withState(state: Int): D3d12BorrowedTexturesTarget = copy(state = state.toUInt())
+
+  @PublishedApi
+  internal fun withDepthTextures(
+    depthTextures: List<D3d12BorrowedTexture>,
+  ): D3d12BorrowedTexturesTarget = copy(depthTextures = depthTextures)
+
+  @PublishedApi
+  internal fun withDepthState(depthState: Int): D3d12BorrowedTexturesTarget =
+    copy(depthState = depthState.toUInt())
+
   public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<D3d12BorrowedTexture>,
+    ): D3d12BorrowedTexturesTarget =
+      D3d12BorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+      )
+
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
@@ -5556,225 +8439,115 @@ public data class MetalBorrowedTextureDescriptor(
       logicalSize: LogicalSize,
       physicalWidth: Int,
       physicalHeight: Int,
-      textures: List<MetalBorrowedTexture>,
-      commandQueue: NativePointer,
-    ): MetalBorrowedTextureDescriptor =
-      MetalBorrowedTextureDescriptor(
+      textures: List<D3d12BorrowedTexture>,
+      state: Int,
+      depthTextures: List<D3d12BorrowedTexture>,
+      depthState: Int,
+    ): D3d12BorrowedTexturesTarget =
+      D3d12BorrowedTexturesTarget(
         logicalSize = logicalSize,
         physicalWidth = physicalWidth.toUInt(),
         physicalHeight = physicalHeight.toUInt(),
         textures = textures,
-        commandQueue = commandQueue,
+        state = state.toUInt(),
+        depthTextures = depthTextures,
+        depthState = depthState.toUInt(),
       )
   }
 }
 
 /**
- * A Metal layer to render to, for `MapHandle.attachMetalSurface()`.
+ * A composition swap chain to present to, which your DirectComposition visual or XAML
+ * `SwapChainPanel` shows.
  *
- * The session sets the layer's device, pixel format, and drawable size. It uses the layer until a
- * replacement or release of the target completes, a detach or release of the session completes, or
- * an abandon of it returns.
+ * The session renders on D3D12: on the D3D12 device that you attach on, or on one that it makes
+ * without a device. It makes a flip-model swap chain for composition of `logical_size` at the map's
+ * scale factor, with premultiplied alpha, and sets it as the visual's content or the panel's swap
+ * chain. Commit your DirectComposition device once the attach completes. A panel takes its swap
+ * chain only on its UI thread: attach it there with `RenderDriverKind.CALLER_GRAPHICS_THREAD`, and
+ * service the session there. Scale the visual or the panel to show the swap chain at the display's
+ * scale. The session references `object` until a replacement or release of the target completes, or
+ * the session ends.
  *
- * See `mln_metal_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
+ * See `mln_d3d12_composition_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class MetalSurfaceDescriptor(
+public data class D3d12CompositionTarget(
   public val logicalSize: LogicalSize,
-  /** The MTLDevice to render with. A null device picks the system's default. */
-  public val context: MetalContextDescriptor,
-  /** Your CAMetalLayer. */
-  public val layer: NativePointer,
+  public val kind: D3d12CompositionKind,
+  /** Your `IDCompositionVisual*` or `ISwapChainPanelNative*`. */
+  public val `object`: NativePointer,
 )
 
 /**
- * The image that `MapHandle.attachOffscreen()` renders. The session renders it at the map's scale
- * factor.
+ * A WebGL2 texture of a borrowed ring.
  *
- * See `mln_offscreen_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html).
- */
-public data class OffscreenDescriptor(
-  public val logicalSize: LogicalSize,
-)
-
-/**
- * The WGL objects that a render session makes its OpenGL context from.
- *
- * See `mln_wgl_context_descriptor` in the
+ * See `mln_web_gl_borrowed_texture` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class WglContextDescriptor(
-  /** An `HDC`. */
-  public val deviceContext: NativePointer,
-  /** Your `HGLRC`, for a shared context. */
-  public val shareContext: NativePointer,
-  /** Your `wglGetProcAddress`, or null to use the system's. */
-  public val getProcAddress: NativePointer,
-)
-
-/**
- * The EGL objects that a render session makes its OpenGL context from.
- *
- * See `mln_egl_context_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public data class EglContextDescriptor(
-  /** An `EGLDisplay`. */
-  public val display: NativePointer,
-  /** An `EGLConfig`. */
-  public val config: NativePointer,
-  /** Your `EGLContext`, for a shared context. */
-  public val shareContext: NativePointer,
-  /** The API of a dedicated context. A shared context uses the API of yours. */
-  public val clientApi: OpenGlClientApi = OpenGlClientApi.UNSPECIFIED,
-  /** Your `eglGetProcAddress`, or null to use the system's. */
-  public val getProcAddress: NativePointer,
-) {
-  @PublishedApi
-  internal fun withClientApi(clientApi: OpenGlClientApi): EglContextDescriptor =
-    copy(clientApi = clientApi)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      display: NativePointer,
-      config: NativePointer,
-      shareContext: NativePointer,
-      getProcAddress: NativePointer,
-    ): EglContextDescriptor =
-      EglContextDescriptor(
-        display = display,
-        config = config,
-        shareContext = shareContext,
-        getProcAddress = getProcAddress,
-      )
-  }
-}
-
-/**
- * The WebGL context or canvas that a render session uses.
- *
- * See `mln_web_gl_context_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public data class WebGlContextDescriptor(
-  public val kind: WebGlContextKind = WebGlContextKind.EXISTING,
-  /** Your `EMSCRIPTEN_WEBGL_CONTEXT_HANDLE`, for an existing context. */
-  public val context: Int = 0,
-  /** The canvas's CSS selector, for a transferred canvas. */
-  public val canvasSelector: String = "",
-) {
-  @PublishedApi
-  internal fun withKind(kind: WebGlContextKind): WebGlContextDescriptor = copy(kind = kind)
-
-  @PublishedApi
-  internal fun withContext(context: Int): WebGlContextDescriptor = copy(context = context)
-
-  @PublishedApi
-  internal fun withCanvasSelector(canvasSelector: String): WebGlContextDescriptor =
-    copy(canvasSelector = canvasSelector)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): WebGlContextDescriptor = WebGlContextDescriptor()
-  }
-}
-
-/**
- * The WGL, EGL, or WebGL part of an OpenGL context descriptor.
- *
- * See `mln_open_gl_context_descriptor_data` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public sealed interface OpenGlContextDescriptorData {
-  public data class Wgl(public val value: WglContextDescriptor) : OpenGlContextDescriptorData
-
-  public data class Egl(public val value: EglContextDescriptor) : OpenGlContextDescriptorData
-
-  public data class WebGl(public val value: WebGlContextDescriptor) : OpenGlContextDescriptorData
-}
-
-/**
- * How a render session gets the OpenGL context that it renders with.
- *
- * Keep the objects that it names alive until a detach or release of the session completes, or an
- * abandon of it returns.
- *
- * See `mln_open_gl_context_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public data class OpenGlContextDescriptor(
-  public val ownership: OpenGlContextOwnership = OpenGlContextOwnership.SHARED,
-  public val data: OpenGlContextDescriptorData,
-) {
-  @PublishedApi
-  internal fun withOwnership(ownership: OpenGlContextOwnership): OpenGlContextDescriptor =
-    copy(ownership = ownership)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(data: OpenGlContextDescriptorData): OpenGlContextDescriptor =
-      OpenGlContextDescriptor(data = data)
-  }
-}
-
-/**
- * An OpenGL texture of a borrowed ring.
- *
- * See `mln_open_gl_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class OpenGlBorrowedTexture(
-  /** Your texture name. */
+public data class WebGlBorrowedTexture(
+  /** Your `WebGLTexture`. */
   @get:JvmName("getTexture") public val texture: UInt,
 ) {
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
-    internal fun of(texture: Int): OpenGlBorrowedTexture =
-      OpenGlBorrowedTexture(texture = texture.toUInt())
+    internal fun of(texture: Int): WebGlBorrowedTexture =
+      WebGlBorrowedTexture(texture = texture.toUInt())
   }
 }
 
 /**
- * A ring of your OpenGL textures, for `MapHandle.attachOpenGlBorrowedTexture()`.
+ * A ring of your WebGL2 textures to render into, on an OpenGL device that
+ * `GpuDeviceHandle.wrapOpenGl()` made from your `WebGL2RenderingContext`.
  *
- * `logical_size` sets the map's size. `physical_width` and `physical_height` give the textures'
- * size in pixels, which is usually `logical_size` times the map's scale factor. The context must
- * use `OpenGlContextOwnership.SHARED`. Each texture must be in your context's share group, with
- * storage of that size. The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct textures.
+ * `physical_width` and `physical_height` give the textures' size in pixels, which is usually
+ * `logical_size` times the map's scale factor. Each texture must be a `GL_TEXTURE_2D` texture of
+ * your context with `RGBA8` storage of that size. The ring holds up to `TEXTURE_RING_MAX_DEPTH`
+ * distinct textures.
  *
- * The session uses the textures until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
+ * Give the ring `depth_textures` to draw into each frame depth-tested against the map, as
+ * `FrameProjection` says: one for each of `textures`, at the same index, or none. Each frame clears
+ * the one at its slot, and renders the map's depth and stencil into it. They must be distinct
+ * `GL_TEXTURE_2D` textures of your context, with storage of the size of `textures` in a format of
+ * `GpuDeviceCapabilities.depthStencilFormats`.
  *
- * See `mln_open_gl_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * See `mln_web_gl_borrowed_textures_target` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class OpenGlBorrowedTextureDescriptor(
+public data class WebGlBorrowedTexturesTarget(
   public val logicalSize: LogicalSize,
   @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
   @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val context: OpenGlContextDescriptor,
-  public val textures: List<OpenGlBorrowedTexture>,
-  /** The textures' target. It must be GL_TEXTURE_2D. */
-  @get:JvmName("getTarget") public val target: UInt,
+  public val textures: List<WebGlBorrowedTexture>,
+  public val depthTextures: List<WebGlBorrowedTexture> = emptyList(),
 ) {
+  @PublishedApi
+  internal fun withDepthTextures(
+    depthTextures: List<WebGlBorrowedTexture>,
+  ): WebGlBorrowedTexturesTarget = copy(depthTextures = depthTextures)
+
   public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      logicalSize: LogicalSize,
+      physicalWidth: Int,
+      physicalHeight: Int,
+      textures: List<WebGlBorrowedTexture>,
+    ): WebGlBorrowedTexturesTarget =
+      WebGlBorrowedTexturesTarget(
+        logicalSize = logicalSize,
+        physicalWidth = physicalWidth.toUInt(),
+        physicalHeight = physicalHeight.toUInt(),
+        textures = textures,
+      )
+
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
@@ -5782,68 +8555,160 @@ public data class OpenGlBorrowedTextureDescriptor(
       logicalSize: LogicalSize,
       physicalWidth: Int,
       physicalHeight: Int,
-      context: OpenGlContextDescriptor,
-      textures: List<OpenGlBorrowedTexture>,
-      target: Int,
-    ): OpenGlBorrowedTextureDescriptor =
-      OpenGlBorrowedTextureDescriptor(
+      textures: List<WebGlBorrowedTexture>,
+      depthTextures: List<WebGlBorrowedTexture>,
+    ): WebGlBorrowedTexturesTarget =
+      WebGlBorrowedTexturesTarget(
         logicalSize = logicalSize,
         physicalWidth = physicalWidth.toUInt(),
         physicalHeight = physicalHeight.toUInt(),
-        context = context,
         textures = textures,
-        target = target.toUInt(),
+        depthTextures = depthTextures,
       )
   }
 }
 
 /**
- * An OpenGL surface to present to, for `MapHandle.attachOpenGlSurface()`.
+ * What a render session renders into: one kind of target, and its descriptor.
  *
- * The session uses the surface until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
+ * Every target has a size in logical pixels, which sets the map's size. The session renders it at
+ * the map's scale factor. A borrowed or exported ring hands each frame to you: acquire it with
+ * `RenderSessionHandle.acquireFrame()`, and release it with your GPU's synchronization once you
+ * have read it.
  *
- * See `mln_open_gl_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class OpenGlSurfaceDescriptor(
-  public val logicalSize: LogicalSize,
-  public val context: OpenGlContextDescriptor,
-  /** Your EGLSurface with EGL, or your HDC with WGL. WebGL doesn't use it. */
-  public val surface: NativePointer,
-)
-
-/**
- * The Vulkan device and queue that a render session uses.
+ * The session uses the objects that the descriptor names until a replacement or release of the
+ * target completes, a detach or release of the session completes, or an abandon of it returns,
+ * except as a kind's descriptor says. A window target presents without waiting for the display, so
+ * demand at most one frame per display refresh.
  *
- * Keep these objects alive until a detach or release of the session completes, or an abandon of it
- * returns.
- *
- * See `mln_vulkan_context_descriptor` in the
+ * See `mln_render_target` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
-public data class VulkanContextDescriptor(
-  /** A `VkInstance`. */
-  public val instance: NativePointer,
-  /** A `VkPhysicalDevice`. */
-  public val physicalDevice: NativePointer,
-  /** A `VkDevice`. */
-  public val device: NativePointer,
+public sealed interface RenderTarget {
+  public data class Offscreen(public val value: OffscreenTarget) : RenderTarget
+
+  public data class MetalLayer(public val value: MetalLayerTarget) : RenderTarget
+
+  public data class Win32Window(public val value: Win32WindowTarget) : RenderTarget
+
+  public data class XlibWindow(public val value: XlibWindowTarget) : RenderTarget
+
+  public data class WaylandSurface(public val value: WaylandSurfaceTarget) : RenderTarget
+
+  public data class AndroidWindow(public val value: AndroidWindowTarget) : RenderTarget
+
+  public data class OhosWindow(public val value: OhosWindowTarget) : RenderTarget
+
+  public data class VulkanSurface(public val value: VulkanSurfaceTarget) : RenderTarget
+
+  public data class OpenGlSurface(public val value: OpenGlSurfaceTarget) : RenderTarget
+
+  public data class MetalBorrowedTextures(public val value: MetalBorrowedTexturesTarget) :
+    RenderTarget
+
+  public data class VulkanBorrowedTextures(public val value: VulkanBorrowedTexturesTarget) :
+    RenderTarget
+
+  public data class OpenGlBorrowedTextures(public val value: OpenGlBorrowedTexturesTarget) :
+    RenderTarget
+
+  public data class WebGpuBorrowedTextures(public val value: WebGpuBorrowedTexturesTarget) :
+    RenderTarget
+
+  public data class ExportedRing(public val value: ExportedRingTarget) : RenderTarget
+
+  public data class WebCanvas(public val value: WebCanvasTarget) : RenderTarget
+
+  public data class D3d12BorrowedTextures(public val value: D3d12BorrowedTexturesTarget) :
+    RenderTarget
+
+  public data class D3d12Composition(public val value: D3d12CompositionTarget) : RenderTarget
+
+  public data class WebGlBorrowedTextures(public val value: WebGlBorrowedTexturesTarget) :
+    RenderTarget
+}
+
+/**
+ * Options for attaching a render session to a map.
+ *
+ * See `mln_render_session_attach_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public data class RenderSessionAttachOptions(
   /**
-   * A `VkQueue` from `graphics_queue_family_index` that supports graphics. If you submit to it too,
-   * set `RenderSessionAttachOptions.queueLock`.
+   * The thread that runs the session's graphics work, which depends on the target:
+   *
+   * - `RenderDriverKind.CALLER_GRAPHICS_THREAD` for a borrowed ring of WebGPU textures.
+   * - `RenderDriverKind.CORE_WORKER` for an offscreen target, a window, a DirectComposition visual,
+   *   or an exported ring.
+   * - `RenderDriverKind.CALLER_GRAPHICS_THREAD` for a XAML `SwapChainPanel`, on the panel's UI
+   *   thread.
+   * - Either one for a web canvas or a borrowed ring of WebGL2 textures. In a browser both run on
+   *   the thread that loaded the library: `RenderDriverKind.CORE_WORKER` in the library's own
+   *   tasks, and `RenderDriverKind.CALLER_GRAPHICS_THREAD` when you service the session.
+   * - Either one for a Metal layer, a Vulkan surface, an OpenGL surface, or a borrowed ring of
+   *   Metal, Vulkan, D3D12, or OpenGL textures. A build may drive these on
+   *   `RenderDriverKind.CORE_WORKER` only, and fails an attach with
+   *   `RenderDriverKind.CALLER_GRAPHICS_THREAD` then.
+   *
+   * An attach with another driver fails with `Status.UNSUPPORTED`.
    */
-  public val graphicsQueue: NativePointer,
-  @get:JvmName("getGraphicsQueueFamilyIndex") public val graphicsQueueFamilyIndex: UInt = 0u,
-  /** Your `vkGetInstanceProcAddr`, or null to use the Vulkan loader's. */
-  public val getInstanceProcAddr: NativePointer,
-  /** Your `vkGetDeviceProcAddr`, or null to look it up from the instance. */
-  public val getDeviceProcAddr: NativePointer,
+  public val driver: RenderDriverKind,
+  /**
+   * The kinds of `GpuSync` that you can wait on before you read an acquired frame. The session uses
+   * one of them that its target supports. Zero lets the session pick a kind that names no object to
+   * wait on.
+   */
+  public val producerSyncKinds: GpuSyncKindFlag = GpuSyncKindFlag.NONE,
+  /**
+   * Called when frame results are waiting for `RenderSessionHandle.drainFrameResults()`. It isn't
+   * called again until a drain takes them.
+   */
+  public val frameWake: Wake = Wake(),
+  /**
+   * Called when the session has something new to draw. Demand a frame at your next display refresh.
+   * It isn't called again until you demand a frame, or while the session has no target.
+   */
+  public val redrawWake: Wake = Wake(),
+  /**
+   * Called when a session driven by `RenderDriverKind.CALLER_GRAPHICS_THREAD` has work for
+   * `RenderSessionHandle.serviceDriverWork()`. It isn't called again until a service runs. It's
+   * never called on your graphics thread during a service: the service runs the work that comes
+   * while it runs, so you can call `RenderSessionHandle.serviceDriverWork()` from the wake.
+   */
+  public val driverWorkWake: Wake = Wake(),
+  /**
+   * Whether an exported ring keeps the depth and stencil of each frame for you, so that you can
+   * draw into the frame depth-tested against the map, as `FrameProjection` says. The getter of the
+   * device's API, such as `AcquiredFrameHandle.withVulkanTexture()`, gets a frame's depth texture
+   * on the device, and `AcquiredFrameHandle.withOpaqueFd()` shares it across APIs when
+   * `GpuDeviceCapabilities.depthExportKinds` has the ring's kind. Keeping depth costs memory
+   * bandwidth, most on tile-based GPUs. A borrowed ring keeps depth in the textures that you give
+   * it instead, and the other targets keep none, so an attach to them with `keep_depth` fails with
+   * `Status.UNSUPPORTED`.
+   */
+  public val keepDepth: Boolean = false,
 ) {
   @PublishedApi
-  internal fun withGraphicsQueueFamilyIndex(
-    graphicsQueueFamilyIndex: Int,
-  ): VulkanContextDescriptor = copy(graphicsQueueFamilyIndex = graphicsQueueFamilyIndex.toUInt())
+  internal fun withProducerSyncKinds(
+    producerSyncKinds: GpuSyncKindFlag,
+  ): RenderSessionAttachOptions = copy(producerSyncKinds = producerSyncKinds)
+
+  @PublishedApi
+  internal fun withFrameWake(frameWake: Wake): RenderSessionAttachOptions =
+    copy(frameWake = frameWake)
+
+  @PublishedApi
+  internal fun withRedrawWake(redrawWake: Wake): RenderSessionAttachOptions =
+    copy(redrawWake = redrawWake)
+
+  @PublishedApi
+  internal fun withDriverWorkWake(driverWorkWake: Wake): RenderSessionAttachOptions =
+    copy(driverWorkWake = driverWorkWake)
+
+  @PublishedApi
+  internal fun withKeepDepth(keepDepth: Boolean): RenderSessionAttachOptions =
+    copy(keepDepth = keepDepth)
 
   public companion object {
     /**
@@ -5852,338 +8717,45 @@ public data class VulkanContextDescriptor(
      */
     @JvmStatic
     @PublishedApi
-    internal fun of(
-      instance: NativePointer,
-      physicalDevice: NativePointer,
-      device: NativePointer,
-      graphicsQueue: NativePointer,
-      getInstanceProcAddr: NativePointer,
-      getDeviceProcAddr: NativePointer,
-    ): VulkanContextDescriptor =
-      VulkanContextDescriptor(
-        instance = instance,
-        physicalDevice = physicalDevice,
-        device = device,
-        graphicsQueue = graphicsQueue,
-        getInstanceProcAddr = getInstanceProcAddr,
-        getDeviceProcAddr = getDeviceProcAddr,
-      )
-
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      instance: NativePointer,
-      physicalDevice: NativePointer,
-      device: NativePointer,
-      graphicsQueue: NativePointer,
-      graphicsQueueFamilyIndex: Int,
-      getInstanceProcAddr: NativePointer,
-      getDeviceProcAddr: NativePointer,
-    ): VulkanContextDescriptor =
-      VulkanContextDescriptor(
-        instance = instance,
-        physicalDevice = physicalDevice,
-        device = device,
-        graphicsQueue = graphicsQueue,
-        graphicsQueueFamilyIndex = graphicsQueueFamilyIndex.toUInt(),
-        getInstanceProcAddr = getInstanceProcAddr,
-        getDeviceProcAddr = getDeviceProcAddr,
-      )
+    internal fun of(driver: RenderDriverKind): RenderSessionAttachOptions =
+      RenderSessionAttachOptions(driver = driver)
   }
 }
-
-/**
- * A Vulkan image of a borrowed ring.
- *
- * See `mln_vulkan_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class VulkanBorrowedTexture(
-  /** Your VkImage. */
-  @get:JvmName("getImage") public val image: ULong,
-  /** A 2D VkImageView of `image` with one mip level and one layer. */
-  @get:JvmName("getImageView") public val imageView: ULong,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(image: Long, imageView: Long): VulkanBorrowedTexture =
-      VulkanBorrowedTexture(image = image.toULong(), imageView = imageView.toULong())
-  }
-}
-
-/**
- * A ring of your Vulkan images, for `MapHandle.attachVulkanBorrowedTexture()`.
- *
- * `logical_size` sets the map's size. `physical_width` and `physical_height` give the images' size
- * in pixels, which is usually `logical_size` times the map's scale factor. Each image must have
- * that size, `format`, and VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, and belong to the context's device.
- * The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct images.
- *
- * The session uses the images until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
- *
- * See `mln_vulkan_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class VulkanBorrowedTextureDescriptor(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val context: VulkanContextDescriptor,
-  public val textures: List<VulkanBorrowedTexture>,
-  /** The images' VkFormat. */
-  @get:JvmName("getFormat") public val format: UInt,
-  /** The VkImageLayout that each frame leaves its image in. */
-  @get:JvmName("getFinalLayout") public val finalLayout: UInt,
-  public val owner: VulkanImageOwner = VulkanImageOwner.GRAPHICS_QUEUE,
-) {
-  @PublishedApi
-  internal fun withOwner(owner: VulkanImageOwner): VulkanBorrowedTextureDescriptor =
-    copy(owner = owner)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      context: VulkanContextDescriptor,
-      textures: List<VulkanBorrowedTexture>,
-      format: Int,
-      finalLayout: Int,
-    ): VulkanBorrowedTextureDescriptor =
-      VulkanBorrowedTextureDescriptor(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        context = context,
-        textures = textures,
-        format = format.toUInt(),
-        finalLayout = finalLayout.toUInt(),
-      )
-
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      context: VulkanContextDescriptor,
-      textures: List<VulkanBorrowedTexture>,
-      format: Int,
-      finalLayout: Int,
-      owner: VulkanImageOwner,
-    ): VulkanBorrowedTextureDescriptor =
-      VulkanBorrowedTextureDescriptor(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        context = context,
-        textures = textures,
-        format = format.toUInt(),
-        finalLayout = finalLayout.toUInt(),
-        owner = owner,
-      )
-  }
-}
-
-/**
- * A Vulkan surface to present to, for `MapHandle.attachVulkanSurface()`.
- *
- * The device must have VK_KHR_swapchain enabled, and the queue family of
- * `graphics_queue_family_index` must support presenting to the surface. The session creates the
- * swapchain. It uses the surface until a replacement or release of the target completes, a detach
- * or release of the session completes, or an abandon of it returns.
- *
- * See `mln_vulkan_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class VulkanSurfaceDescriptor(
-  public val logicalSize: LogicalSize,
-  public val context: VulkanContextDescriptor,
-  /** Your VkSurfaceKHR. */
-  @get:JvmName("getSurface") public val surface: ULong,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      context: VulkanContextDescriptor,
-      surface: Long,
-    ): VulkanSurfaceDescriptor =
-      VulkanSurfaceDescriptor(
-        logicalSize = logicalSize,
-        context = context,
-        surface = surface.toULong(),
-      )
-  }
-}
-
-/**
- * A Wayland surface to present to, for `MapHandle.attachWaylandSurface()`.
- *
- * See `mln_wayland_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
- */
-public data class WaylandSurfaceDescriptor(
-  public val logicalSize: LogicalSize,
-  /** Your `wl_display*`. */
-  public val display: NativePointer,
-  /** Your `wl_surface*`, on `display`. */
-  public val surface: NativePointer,
-)
-
-/**
- * The WebGPU device that a render session uses.
- *
- * See `mln_web_gpu_context_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public data class WebGpuContextDescriptor(
-  /** A `WGPUInstance`, or null. */
-  public val instance: NativePointer,
-  /** A `WGPUDevice`. */
-  public val device: NativePointer,
-  /** A `WGPUQueue`, or null to use the device's queue. */
-  public val queue: NativePointer,
-)
-
-/**
- * A WebGPU texture of a borrowed ring.
- *
- * See `mln_web_gpu_borrowed_texture` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class WebGpuBorrowedTexture(
-  /** Your WGPUTexture. */
-  public val texture: NativePointer,
-  /** A WGPUTextureView of `texture`. */
-  public val textureView: NativePointer,
-)
-
-/**
- * A ring of your WebGPU textures, for `MapHandle.attachWebGpuBorrowedTexture()`.
- *
- * `logical_size` sets the map's size. `physical_width` and `physical_height` give the textures'
- * size in pixels, which is usually `logical_size` times the map's scale factor. Each texture must
- * be 2D with that size, `format`, one layer, one mip level, one sample, and
- * WGPUTextureUsage_RenderAttachment. The ring holds up to `TEXTURE_RING_MAX_DEPTH` distinct
- * textures.
- *
- * The session uses the textures until a replacement or release of the target completes, a detach or
- * release of the session completes, or an abandon of it returns.
- *
- * See `mln_web_gpu_borrowed_texture_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class WebGpuBorrowedTextureDescriptor(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val context: WebGpuContextDescriptor,
-  public val textures: List<WebGpuBorrowedTexture>,
-  /** The textures' WGPUTextureFormat. */
-  @get:JvmName("getFormat") public val format: UInt,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      context: WebGpuContextDescriptor,
-      textures: List<WebGpuBorrowedTexture>,
-      format: Int,
-    ): WebGpuBorrowedTextureDescriptor =
-      WebGpuBorrowedTextureDescriptor(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        context = context,
-        textures = textures,
-        format = format.toUInt(),
-      )
-  }
-}
-
-/**
- * A WebGPU surface to present to, for `MapHandle.attachWebGpuSurface()`.
- *
- * The session configures the surface. It uses the surface until a replacement or release of the
- * target completes, a detach or release of the session completes, or an abandon of it returns.
- *
- * See `mln_web_gpu_surface_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class WebGpuSurfaceDescriptor(
-  public val logicalSize: LogicalSize,
-  public val context: WebGpuContextDescriptor,
-  /** Your WGPUSurface. */
-  public val surface: NativePointer,
-  /** The WGPUTextureFormat to configure the surface with. */
-  @get:JvmName("getFormat") public val format: UInt,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      context: WebGpuContextDescriptor,
-      surface: NativePointer,
-      format: Int,
-    ): WebGpuSurfaceDescriptor =
-      WebGpuSurfaceDescriptor(
-        logicalSize = logicalSize,
-        context = context,
-        surface = surface,
-        format = format.toUInt(),
-      )
-  }
-}
-
-/**
- * A Win32 window to present to, for `MapHandle.attachWin32Window()`.
- *
- * See `mln_win32_window_descriptor` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
- */
-public data class Win32WindowDescriptor(
-  public val logicalSize: LogicalSize,
-  /** Your `HWND`. */
-  public val window: NativePointer,
-)
 
 /**
  * Options for finding the camera that fits an area.
+ *
+ * The area fits inside the view inset by the camera's padding and by `margin`. Together, the left
+ * and right insets must add up to less than the map's width, and the top and bottom to less than
+ * its height.
  *
  * See `mln_camera_fit_options` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
 public data class CameraFitOptions(
   /**
-   * Space to leave between the area and each edge of the map. The left and right insets must add up
-   * to less than the map's width, and the top and bottom to less than its height.
+   * Space to leave between the area and each edge of the padded view, 0 by default. An uneven
+   * margin moves the area off the camera's center.
+   */
+  public val margin: EdgeInsets? = null,
+  /**
+   * The camera's padding. Without it, the camera keeps the padding that the map's camera animations
+   * head for, or else the map's padding.
    */
   public val padding: EdgeInsets? = null,
-  /** The rotation from north, in degrees. */
+  /** The rotation from north, in degrees. Without it, the map's. */
   public val bearing: Double? = null,
-  /** The tilt toward the horizon, in degrees. */
+  /** The tilt toward the horizon, in degrees. Without it, the map's. */
   public val pitch: Double? = null,
+  /**
+   * The highest zoom that the fit may choose, as for an area too small to fill the view. Without
+   * it, the map's maximum zoom.
+   */
+  public val maxZoom: Double? = null,
 ) {
+  @PublishedApi
+  internal fun withMargin(margin: EdgeInsets): CameraFitOptions = copy(margin = margin)
+
   @PublishedApi
   internal fun withPadding(padding: EdgeInsets): CameraFitOptions = copy(padding = padding)
 
@@ -6191,6 +8763,9 @@ public data class CameraFitOptions(
   internal fun withBearing(bearing: Double): CameraFitOptions = copy(bearing = bearing)
 
   @PublishedApi internal fun withPitch(pitch: Double): CameraFitOptions = copy(pitch = pitch)
+
+  @PublishedApi
+  internal fun withMaxZoom(maxZoom: Double): CameraFitOptions = copy(maxZoom = maxZoom)
 
   public companion object {
     /**
@@ -6230,7 +8805,9 @@ public data class LatLngBounds(
  * A camera change that fits an area, for `MapHandle.fitCameraToLatLngBounds()` and the other fit
  * commands.
  *
- * A jump uses only the end handler of `animation`, as in `CameraUpdate`.
+ * Animations of the padding, bearing, and pitch that `fit` doesn't set keep running, unless the
+ * change's center stops them, as `CameraTransitionOutcome.REPLACED` describes. A jump uses only the
+ * end handler of `animation`, as in `CameraUpdate`.
  *
  * See `mln_camera_fit_update` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -6486,12 +9063,11 @@ public data class FreeCamera(
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
  */
 public data class MapSnapshot(
-  public val debugFlags: MapDebugFlag,
   /** Grows with each change to the map's state. */
   @get:JvmName("getGeneration") public val generation: ULong,
   /** Whether the style and every resource that the view needs have loaded. */
   public val fullyLoaded: Boolean,
-  public val renderingStatsViewEnabled: Boolean,
+  /** Whether a gesture recognizer's gesture, or the glide and snap after it, moves the camera. */
   public val gestureInProgress: Boolean,
   public val transitionInProgress: Boolean,
   public val eventMask: RuntimeEventFlag,
@@ -6501,16 +9077,16 @@ public data class MapSnapshot(
   public val bounds: CameraBounds,
   public val freeCamera: FreeCamera,
   public val view: MapView,
+  /** Whether the map draws as a globe, alone or blending into Mercator. */
+  public val globeRendering: Boolean,
 ) {
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
     @JvmStatic
     @PublishedApi
     internal fun of(
-      debugFlags: MapDebugFlag,
       generation: Long,
       fullyLoaded: Boolean,
-      renderingStatsViewEnabled: Boolean,
       gestureInProgress: Boolean,
       transitionInProgress: Boolean,
       eventMask: RuntimeEventFlag,
@@ -6519,12 +9095,11 @@ public data class MapSnapshot(
       bounds: CameraBounds,
       freeCamera: FreeCamera,
       view: MapView,
+      globeRendering: Boolean,
     ): MapSnapshot =
       MapSnapshot(
-        debugFlags = debugFlags,
         generation = generation.toULong(),
         fullyLoaded = fullyLoaded,
-        renderingStatsViewEnabled = renderingStatsViewEnabled,
         gestureInProgress = gestureInProgress,
         transitionInProgress = transitionInProgress,
         eventMask = eventMask,
@@ -6533,6 +9108,7 @@ public data class MapSnapshot(
         bounds = bounds,
         freeCamera = freeCamera,
         view = view,
+        globeRendering = globeRendering,
       )
   }
 }
@@ -6769,6 +9345,12 @@ public data class StyleTransitionOptions(
   public val delayMs: Double? = null,
   /** Whether symbols fade in and out as the map places them. */
   public val enablePlacementTransitions: Boolean? = null,
+  /**
+   * The share of the change that a transition shows over the share of its duration. Without it,
+   * transitions ease in and out with (0.65, 0, 0.35, 1). A style can't set it, so loading a style
+   * clears it.
+   */
+  public val easing: UnitBezier? = null,
 ) {
   @PublishedApi
   internal fun withDurationMs(durationMs: Double): StyleTransitionOptions =
@@ -6781,6 +9363,9 @@ public data class StyleTransitionOptions(
   internal fun withEnablePlacementTransitions(
     enablePlacementTransitions: Boolean,
   ): StyleTransitionOptions = copy(enablePlacementTransitions = enablePlacementTransitions)
+
+  @PublishedApi
+  internal fun withEasing(easing: UnitBezier): StyleTransitionOptions = copy(easing = easing)
 
   public companion object {
     /**
@@ -6841,9 +9426,13 @@ public data class BoundOptions(
  */
 public data class FreeCameraOptions(
   /**
-   * The camera's position in Web Mercator units, where the world is 1 wide, (0,
-   * 0) is its northwest corner, and (1, 1) is its southeast corner. `z` is the altitude in the same
-   *    units.
+   * The camera's position in the map's world, which is 1 wide: (0, 0) is its northwest corner and
+   * (1, 1) its southeast corner. `z` is the altitude in the same units.
+   *
+   * On a Mercator map these are Web Mercator units. When the map's style projection is a registered
+   * one, such as `identity`, they are that projection's, as a frame's world coordinates are: (0, 0)
+   * is the top-left corner of its tile 0/0/0, (1, 1) is its bottom-right corner, and `z` counts the
+   * projection's units as meters.
    */
   public val position: Vec3? = null,
   /** The camera's rotation from looking straight down with north at the top of the screen. */
@@ -7024,8 +9613,17 @@ public data class MapTileOptions(
 public data class MapViewportOptions(
   public val northOrientation: NorthOrientation? = null,
   public val constrainMode: ConstrainMode? = null,
-  public val viewportMode: ViewportMode? = null,
   public val frustumOffset: EdgeInsets? = null,
+  /**
+   * Whether the camera's center stands on the terrain, in place of the center altitude it's given,
+   * the style's included. On by default.
+   */
+  public val centerClampedToGround: Boolean? = null,
+  /**
+   * Whether drags and zooms on a globe turn the bearing to keep the planet's orientation, which
+   * lets a drag carry the camera over a pole. Off by default.
+   */
+  public val globeFreeBearing: Boolean? = null,
 ) {
   @PublishedApi
   internal fun withNorthOrientation(northOrientation: NorthOrientation): MapViewportOptions =
@@ -7036,12 +9634,16 @@ public data class MapViewportOptions(
     copy(constrainMode = constrainMode)
 
   @PublishedApi
-  internal fun withViewportMode(viewportMode: ViewportMode): MapViewportOptions =
-    copy(viewportMode = viewportMode)
-
-  @PublishedApi
   internal fun withFrustumOffset(frustumOffset: EdgeInsets): MapViewportOptions =
     copy(frustumOffset = frustumOffset)
+
+  @PublishedApi
+  internal fun withCenterClampedToGround(centerClampedToGround: Boolean): MapViewportOptions =
+    copy(centerClampedToGround = centerClampedToGround)
+
+  @PublishedApi
+  internal fun withGlobeFreeBearing(globeFreeBearing: Boolean): MapViewportOptions =
+    copy(globeFreeBearing = globeFreeBearing)
 
   public companion object {
     /**
@@ -7065,7 +9667,6 @@ public data class CameraUpdate(
   public val mode: CameraUpdateMode = CameraUpdateMode.JUMP,
   public val camera: CameraOptions = CameraOptions(),
   public val animation: AnimationOptions = AnimationOptions(),
-  public val gesturePhase: GesturePhase = GesturePhase.NONE,
 ) {
   @PublishedApi internal fun withMode(mode: CameraUpdateMode): CameraUpdate = copy(mode = mode)
 
@@ -7074,10 +9675,6 @@ public data class CameraUpdate(
   @PublishedApi
   internal fun withAnimation(animation: AnimationOptions): CameraUpdate =
     copy(animation = animation)
-
-  @PublishedApi
-  internal fun withGesturePhase(gesturePhase: GesturePhase): CameraUpdate =
-    copy(gesturePhase = gesturePhase)
 
   public companion object {
     /**
@@ -7089,6 +9686,427 @@ public data class CameraUpdate(
 }
 
 /**
+ * A pointer went down. The host sends no pointer whose buttons mean nothing, such as a mouse's
+ * middle button.
+ *
+ * See `mln_gesture_pointer_down` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GesturePointerDown(
+  @get:JvmName("getId") public val id: UInt = 0u,
+  public val kind: PointerKind = PointerKind.MOUSE,
+  public val position: ScreenPoint = ScreenPoint(),
+  public val dragAction: GestureDragAction = GestureDragAction.PAN,
+  public val flags: GesturePointerFlag = GesturePointerFlag.NONE,
+) {
+  @PublishedApi internal fun withId(id: Int): GesturePointerDown = copy(id = id.toUInt())
+
+  @PublishedApi internal fun withKind(kind: PointerKind): GesturePointerDown = copy(kind = kind)
+
+  @PublishedApi
+  internal fun withPosition(position: ScreenPoint): GesturePointerDown = copy(position = position)
+
+  @PublishedApi
+  internal fun withDragAction(dragAction: GestureDragAction): GesturePointerDown =
+    copy(dragAction = dragAction)
+
+  @PublishedApi
+  internal fun withFlags(flags: GesturePointerFlag): GesturePointerDown = copy(flags = flags)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GesturePointerDown = GesturePointerDown()
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      id: Int,
+      kind: PointerKind,
+      position: ScreenPoint,
+      dragAction: GestureDragAction,
+      flags: GesturePointerFlag,
+    ): GesturePointerDown =
+      GesturePointerDown(
+        id = id.toUInt(),
+        kind = kind,
+        position = position,
+        dragAction = dragAction,
+        flags = flags,
+      )
+  }
+}
+
+/**
+ * A pointer moved, went up, or was taken away.
+ *
+ * See `mln_gesture_pointer` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GesturePointer(
+  @get:JvmName("getId") public val id: UInt = 0u,
+  /** Unused for `GestureInput.PointerCancel`. */
+  public val position: ScreenPoint = ScreenPoint(),
+) {
+  @PublishedApi internal fun withId(id: Int): GesturePointer = copy(id = id.toUInt())
+
+  @PublishedApi
+  internal fun withPosition(position: ScreenPoint): GesturePointer = copy(position = position)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GesturePointer = GesturePointer()
+
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(id: Int, position: ScreenPoint): GesturePointer =
+      GesturePointer(id = id.toUInt(), position = position)
+  }
+}
+
+/**
+ * Camera movement from anything but a pointer, such as a wheel, a trackpad scroll, a dial, a crown,
+ * keys, buttons, or a pinch or a pan that the platform recognized, which the host converts into
+ * camera units. Zooms and turns hold `anchor` in place when `has_anchor` is true, or the padded
+ * camera center when false. A platform pinch that scales by `s` and turns its fingers `r` degrees
+ * clockwise is a zoom of log2(`s`) and a bearing of -`r` around its center.
+ *
+ * A continuous delta, such as a trackpad scroll or a platform pinch, applies at once. A discrete
+ * one, such as a wheel detent or a key press, eases, and a quick run of them merges into one ease
+ * that speeds up. During a pointer gesture they join it, and a pointer that goes down takes over
+ * from them. The recommended amounts are a third of a level per wheel detent, 1/300 of a level per
+ * pixel of trackpad scrolling, and, for keys, 100 logical pixels of pan, a level of zoom, 15
+ * degrees of bearing, and 10 of pitch.
+ *
+ * See `mln_gesture_delta` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureDelta(
+  /** Whether `anchor` holds a screen point; false anchors at the padded camera center. */
+  public val hasAnchor: Boolean = false,
+  public val anchor: ScreenPoint = ScreenPoint(),
+  public val discrete: Boolean = false,
+  /** How far the map's content moves on the screen, in logical pixels. */
+  public val pan: ScreenPoint = ScreenPoint(),
+  /** Zoom levels to add. */
+  public val zoom: Double = 0.0,
+  /** Degrees to turn clockwise. */
+  public val bearing: Double = 0.0,
+  /** Degrees to tilt. */
+  public val pitch: Double = 0.0,
+) {
+  @PublishedApi
+  internal fun withHasAnchor(hasAnchor: Boolean): GestureDelta = copy(hasAnchor = hasAnchor)
+
+  @PublishedApi internal fun withAnchor(anchor: ScreenPoint): GestureDelta = copy(anchor = anchor)
+
+  @PublishedApi
+  internal fun withDiscrete(discrete: Boolean): GestureDelta = copy(discrete = discrete)
+
+  @PublishedApi internal fun withPan(pan: ScreenPoint): GestureDelta = copy(pan = pan)
+
+  @PublishedApi internal fun withZoom(zoom: Double): GestureDelta = copy(zoom = zoom)
+
+  @PublishedApi internal fun withBearing(bearing: Double): GestureDelta = copy(bearing = bearing)
+
+  @PublishedApi internal fun withPitch(pitch: Double): GestureDelta = copy(pitch = pitch)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureDelta = GestureDelta()
+  }
+}
+
+/**
+ * The speeds of a release that the platform measured, per second in `GestureDelta`'s units. Zooms
+ * and turns hold `anchor` in place when `has_anchor` is true, or the padded camera center when
+ * false.
+ *
+ * See `mln_gesture_fling` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureFling(
+  /** Whether `anchor` holds a screen point; false anchors at the padded camera center. */
+  public val hasAnchor: Boolean = false,
+  public val anchor: ScreenPoint = ScreenPoint(),
+  /** Logical pixels per second that the map's content moves on the screen. */
+  public val pan: ScreenPoint = ScreenPoint(),
+  /** Zoom levels per second. */
+  public val zoom: Double = 0.0,
+  /** Degrees per second of bearing, clockwise. */
+  public val bearing: Double = 0.0,
+  /** Degrees per second of pitch. */
+  public val pitch: Double = 0.0,
+) {
+  @PublishedApi
+  internal fun withHasAnchor(hasAnchor: Boolean): GestureFling = copy(hasAnchor = hasAnchor)
+
+  @PublishedApi internal fun withAnchor(anchor: ScreenPoint): GestureFling = copy(anchor = anchor)
+
+  @PublishedApi internal fun withPan(pan: ScreenPoint): GestureFling = copy(pan = pan)
+
+  @PublishedApi internal fun withZoom(zoom: Double): GestureFling = copy(zoom = zoom)
+
+  @PublishedApi internal fun withBearing(bearing: Double): GestureFling = copy(bearing = bearing)
+
+  @PublishedApi internal fun withPitch(pitch: Double): GestureFling = copy(pitch = pitch)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureFling = GestureFling()
+  }
+}
+
+/**
+ * The platform ended the deltas under way, as when the fingers of a pinch or a pan it recognized
+ * lift. They glide on at `fling`, or without one at the speed their continuous deltas had over
+ * their last 100 ms, by the options' momentum. With no deltas under way, a fling starts and
+ * releases a gesture of its own, such as an Android Auto fling. Discrete deltas still easing finish
+ * their ease. During a pointer gesture it does nothing.
+ *
+ * See `mln_gesture_delta_end` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureDeltaEnd(
+  /** Whether `fling` holds the platform's speeds. */
+  public val hasFling: Boolean = false,
+  public val fling: GestureFling = GestureFling(),
+) {
+  @PublishedApi
+  internal fun withHasFling(hasFling: Boolean): GestureDeltaEnd = copy(hasFling = hasFling)
+
+  @PublishedApi internal fun withFling(fling: GestureFling): GestureDeltaEnd = copy(fling = fling)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): GestureDeltaEnd = GestureDeltaEnd()
+  }
+}
+
+/**
+ * One input, in logical pixels from the map's top-left corner.
+ *
+ * When the view loses focus, the host cancels the pointers it sent and sends empty modes.
+ *
+ * See `mln_gesture_input` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public sealed interface GestureInput {
+  public data class PointerDown(public val value: GesturePointerDown) : GestureInput
+
+  public data class PointerMove(public val value: GesturePointer) : GestureInput
+
+  public data class PointerUp(public val value: GesturePointer) : GestureInput
+
+  public data class PointerCancel(public val value: GesturePointer) : GestureInput
+
+  public data class Modes(public val value: GestureMode) : GestureInput
+
+  public data class Delta(public val value: GestureDelta) : GestureInput
+
+  public data class DeltaEnd(public val value: GestureDeltaEnd) : GestureInput
+
+  public data object DeltaCancel : GestureInput
+}
+
+/**
+ * A rectangle of the screen, from its `min` corner to its `max` corner.
+ *
+ * See `mln_screen_box` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/query_8h.html).
+ */
+public data class ScreenBox(
+  public val min: ScreenPoint = ScreenPoint(),
+  public val max: ScreenPoint = ScreenPoint(),
+) {
+  @PublishedApi internal fun withMin(min: ScreenPoint): ScreenBox = copy(min = min)
+
+  @PublishedApi internal fun withMax(max: ScreenPoint): ScreenBox = copy(max = max)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): ScreenBox = ScreenBox()
+  }
+}
+
+/**
+ * A tap, at `position`, by the pointer `id`.
+ *
+ * See `mln_gesture_tap` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureTap(
+  /** Unused for `GestureEvent.TwoFingerTap`. */
+  @get:JvmName("getId") public val id: UInt,
+  public val position: ScreenPoint,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(id: Int, position: ScreenPoint): GestureTap =
+      GestureTap(id = id.toUInt(), position = position)
+  }
+}
+
+/**
+ * A notch that a part reached.
+ *
+ * See `mln_gesture_notch_event` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureNotchEvent(
+  public val axis: GestureAxis,
+  /** The notch's kind, from the options. */
+  @get:JvmName("getKind") public val kind: UInt,
+  /** In the part's unit; a bearing from 0 up to 360 degrees. */
+  public val value: Double,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(axis: GestureAxis, kind: Int, value: Double): GestureNotchEvent =
+      GestureNotchEvent(axis = axis, kind = kind.toUInt(), value = value)
+  }
+}
+
+/**
+ * What a gesture means beyond moving the camera. Double taps and two-finger taps also zoom, as the
+ * options say.
+ *
+ * See `mln_gesture_event` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public sealed interface GestureEvent {
+  public data class Tap(public val value: GestureTap) : GestureEvent
+
+  public data class DoubleTap(public val value: GestureTap) : GestureEvent
+
+  public data class TwoFingerTap(public val value: GestureTap) : GestureEvent
+
+  public data class Notch(public val value: GestureNotchEvent) : GestureEvent
+
+  public data class LongPress(public val value: GestureTap) : GestureEvent
+
+  public data class SingleTap(public val value: GestureTap) : GestureEvent
+
+  public data class Unknown(
+    @get:JvmName("getTag") public val tag: UInt,
+    public val bytes: ByteArray,
+  ) : GestureEvent {
+    private fun contentFields(): Array<Any?> = arrayOf(tag, bytes)
+
+    override fun equals(other: Any?): Boolean =
+      this === other || other is Unknown && contentFields().contentDeepEquals(other.contentFields())
+
+    override fun hashCode(): Int = contentFields().contentDeepHashCode()
+
+    public companion object {
+      /** Creates a value, for Java, which can't call the constructor. */
+      @JvmStatic
+      @PublishedApi
+      internal fun of(tag: Int, bytes: ByteArray): Unknown =
+        Unknown(tag = tag.toUInt(), bytes = bytes)
+    }
+  }
+}
+
+/**
+ * What an input or a tick did.
+ *
+ * See `mln_gesture_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public data class GestureResult(
+  /**
+   * Whether the recognizer used the input, so the host stops the platform's default for it. Ticks
+   * report false.
+   */
+  public val handled: Boolean,
+  public val nextTick: GestureNextTick,
+  /** For `GestureNextTick.AT`. */
+  public val nextTickMs: Double,
+  /**
+   * Whether a box-zoom drag is drawing `box_zoom`, which the host shows, in logical pixels corner
+   * to corner.
+   */
+  public val boxZoomActive: Boolean,
+  public val boxZoom: ScreenBox,
+  public val events: List<GestureEvent>,
+)
+
+/**
+ * What a GPU device can do.
+ *
+ * See `mln_gpu_device_capabilities` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class GpuDeviceCapabilities(
+  public val backend: RenderBackend,
+  /** The kinds of `RenderTarget` that sessions on the device render to. */
+  public val targetKinds: RenderTargetKindFlag,
+  /**
+   * The ways that the device can share the textures of an exported ring. A kind is here only once
+   * the device has exported a texture of it, so a driver that offers an extension but can't
+   * allocate the memory reports no kind of it.
+   */
+  public val exportKinds: GpuExportKindFlag,
+  /** The kinds of `GpuSync` that the device can signal and wait on. */
+  public val syncKinds: GpuSyncKindFlag,
+  /** The formats of the depth textures that a borrowed ring takes. */
+  public val depthStencilFormats: DepthStencilFormatFlag,
+  /**
+   * The kinds of `export_kinds` whose rings also share each frame's depth texture, with
+   * `RenderSessionAttachOptions.keepDepth`. An IOSurface or a dmabuf holds no depth format, so only
+   * `GpuExportKind.OPAQUE_FD` can be here.
+   */
+  public val depthExportKinds: GpuExportKindFlag,
+)
+
+/**
+ * The D3D12 objects of a device, as `GpuDeviceHandle.getD3d12Context()` reports them.
+ *
+ * See `mln_gpu_device_d3d12_context_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class GpuDeviceD3d12ContextResult(
+  /** The `ID3D12Device`. */
+  public val device: NativePointer,
+  /** The direct `ID3D12CommandQueue` that sessions on the device submit to. */
+  public val commandQueue: NativePointer,
+)
+
+/**
+ * The Vulkan objects of a device, as `GpuDeviceHandle.getVulkanContext()` reports them.
+ *
+ * See `mln_gpu_device_vulkan_context_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gpu__device_8h.html).
+ */
+public data class GpuDeviceVulkanContextResult(
+  public val context: VulkanContextDescriptor,
+)
+
+/**
  * A projection's camera, as `MapProjectionHandle.getCamera()` reports it.
  *
  * See `mln_map_projection_camera_result` in the
@@ -7096,6 +10114,19 @@ public data class CameraUpdate(
  */
 public data class MapProjectionCameraResult(
   public val camera: Camera,
+)
+
+/**
+ * The height of the ground at a coordinate.
+ *
+ * See `mln_map_projection_terrain_elevation_result` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+public data class MapProjectionTerrainElevationResult(
+  /** Whether the map drew terrain at the coordinate. */
+  public val hasElevation: Boolean,
+  /** Meters above sea level, with the terrain's exaggeration. 0 without `has_elevation`. */
+  public val elevationMeters: Double,
 )
 
 /**
@@ -7171,6 +10202,11 @@ public data class RenderSessionCapabilities(
    * and on what the device supports.
    */
   public val consumerSyncKinds: GpuSyncKindFlag,
+  /**
+   * How an exported ring shares its textures, which says which getter gets an acquired frame's
+   * texture, or `GpuExportKind.NONE` for another target.
+   */
+  public val exportKind: GpuExportKind,
 ) {
   public companion object {
     /** Creates a value, for Java, which can't call the constructor. */
@@ -7182,6 +10218,7 @@ public data class RenderSessionCapabilities(
       flags: RenderSessionCapabilityFlag,
       producerSyncKind: GpuSyncKind,
       consumerSyncKinds: GpuSyncKindFlag,
+      exportKind: GpuExportKind,
     ): RenderSessionCapabilities =
       RenderSessionCapabilities(
         driver = driver,
@@ -7189,6 +10226,7 @@ public data class RenderSessionCapabilities(
         flags = flags,
         producerSyncKind = producerSyncKind,
         consumerSyncKinds = consumerSyncKinds,
+        exportKind = exportKind,
       )
   }
 }
@@ -7239,29 +10277,6 @@ public data class RenderSessionSnapshot(
         failureStatus = failureStatus,
         hasTarget = hasTarget,
       )
-  }
-}
-
-/**
- * A rectangle of the screen, from its `min` corner to its `max` corner.
- *
- * See `mln_screen_box` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/query_8h.html).
- */
-public data class ScreenBox(
-  public val min: ScreenPoint = ScreenPoint(),
-  public val max: ScreenPoint = ScreenPoint(),
-) {
-  @PublishedApi internal fun withMin(min: ScreenPoint): ScreenBox = copy(min = min)
-
-  @PublishedApi internal fun withMax(max: ScreenPoint): ScreenBox = copy(max = max)
-
-  public companion object {
-    /**
-     * Creates a value from the members without defaults, for Java, which sets the others with the
-     * `withX` methods.
-     */
-    @JvmStatic @PublishedApi internal fun of(): ScreenBox = ScreenBox()
   }
 }
 
@@ -7448,264 +10463,43 @@ public data class TextureReadbackResult(
 }
 
 /**
- * A new Android window for `RenderSessionHandle.setAndroidSurfaceTarget()`.
+ * Options for `RenderSessionHandle.setFramePacing()`.
  *
- * Name the window by `window`, or by `jni_env` and `surface`. The session takes its own reference
- * to the window, so you can release yours once the call returns.
- *
- * See `mln_android_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html).
+ * See `mln_frame_pacing_options` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
  */
-public data class AndroidSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your `ANativeWindow*`, or null to name the window by `surface`. */
-  public val window: NativePointer,
-  /** The calling thread's `JNIEnv*`, with `surface`. */
-  public val jniEnv: NativePointer,
-  /** An `android.view.Surface`, with `jni_env`. */
-  public val surface: NativePointer,
-)
-
-/**
- * New Metal textures for a borrowed ring, for
- * `RenderSessionHandle.setMetalBorrowedTextureTarget()`.
- *
- * The members and the textures follow the rules of `MetalBorrowedTextureDescriptor`. The ring keeps
- * its depth, device, and command queue, so give it as many textures as it attached with, on the
- * same device.
- *
- * See `mln_metal_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class MetalBorrowedTextureReplacement(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val textures: List<MetalBorrowedTexture>,
+public data class FramePacingOptions(
+  /**
+   * The most frames per second that the library demands, greater than zero. It skips display
+   * refreshes to stay within it. By default, it can demand a frame at every refresh.
+   */
+  @get:JvmSynthetic public val maximumFramesPerSecond: UInt? = null,
+  /**
+   * The `NSView*` on macOS, or the `UIView*` on iOS and tvOS, that shows the session's frames, to
+   * pace them to its window's display rather than the main one. On iOS and tvOS, set the pacing
+   * again when the scene moves to another screen, as `windowScene:didUpdateEffectiveGeometry:`
+   * reports.
+   */
+  public val view: NativePointer? = null,
 ) {
+  @PublishedApi
+  @JvmName("getMaximumFramesPerSecond")
+  internal fun maximumFramesPerSecondForJava(): Int? = maximumFramesPerSecond?.toInt()
+
+  @PublishedApi
+  internal fun withMaximumFramesPerSecond(maximumFramesPerSecond: Int): FramePacingOptions =
+    copy(maximumFramesPerSecond = maximumFramesPerSecond.toUInt())
+
+  @PublishedApi internal fun withView(view: NativePointer): FramePacingOptions = copy(view = view)
+
   public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      textures: List<MetalBorrowedTexture>,
-    ): MetalBorrowedTextureReplacement =
-      MetalBorrowedTextureReplacement(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        textures = textures,
-      )
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): FramePacingOptions = FramePacingOptions()
   }
 }
-
-/**
- * A new Metal layer for `RenderSessionHandle.setMetalSurfaceTarget()`.
- *
- * The session renders to it with the device that it attached with. It uses the layer until a
- * replacement or release of the target completes, a detach or release of the session completes, or
- * an abandon of it returns.
- *
- * See `mln_metal_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class MetalSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your CAMetalLayer. */
-  public val layer: NativePointer,
-)
-
-/**
- * New OpenGL textures for a borrowed ring, for
- * `RenderSessionHandle.setOpenGlBorrowedTextureTarget()`.
- *
- * The members and the textures follow the rules of `OpenGlBorrowedTextureDescriptor`. The ring
- * keeps its depth, context, and texture target, so give it as many textures as it attached with, in
- * the same share group.
- *
- * See `mln_open_gl_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class OpenGlBorrowedTextureReplacement(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val textures: List<OpenGlBorrowedTexture>,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      textures: List<OpenGlBorrowedTexture>,
-    ): OpenGlBorrowedTextureReplacement =
-      OpenGlBorrowedTextureReplacement(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        textures = textures,
-      )
-  }
-}
-
-/**
- * A new OpenGL surface for `RenderSessionHandle.setOpenGlSurfaceTarget()`.
- *
- * The session presents to it with the context that it attached with. It uses the surface until a
- * replacement or release of the target completes, a detach or release of the session completes, or
- * an abandon of it returns.
- *
- * See `mln_open_gl_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class OpenGlSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your EGLSurface with EGL, or your HDC with WGL. WebGL doesn't use it, so leave it null. */
-  public val surface: NativePointer,
-)
-
-/**
- * New Vulkan images for a borrowed ring, for
- * `RenderSessionHandle.setVulkanBorrowedTextureTarget()`.
- *
- * The members and the images follow the rules of `VulkanBorrowedTextureDescriptor`. The ring keeps
- * its depth, context, `format`, `final_layout`, and `owner`, so give it as many images as it
- * attached with, in that format, on the same device.
- *
- * See `mln_vulkan_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class VulkanBorrowedTextureReplacement(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val textures: List<VulkanBorrowedTexture>,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      textures: List<VulkanBorrowedTexture>,
-    ): VulkanBorrowedTextureReplacement =
-      VulkanBorrowedTextureReplacement(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        textures = textures,
-      )
-  }
-}
-
-/**
- * A new Vulkan surface for `RenderSessionHandle.setVulkanSurfaceTarget()`.
- *
- * The session presents to it with the context that it attached with, so the queue family of that
- * context's `graphics_queue_family_index` must support presenting to the surface. It uses the
- * surface until a replacement or release of the target completes, a detach or release of the
- * session completes, or an abandon of it returns.
- *
- * See `mln_vulkan_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class VulkanSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your VkSurfaceKHR. */
-  @get:JvmName("getSurface") public val surface: ULong,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(logicalSize: LogicalSize, surface: Long): VulkanSurfaceReplacement =
-      VulkanSurfaceReplacement(logicalSize = logicalSize, surface = surface.toULong())
-  }
-}
-
-/**
- * A new Wayland surface for `RenderSessionHandle.setWaylandSurfaceTarget()`.
- *
- * See `mln_wayland_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html).
- */
-public data class WaylandSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your `wl_surface*`, on the display that the session attached with. */
-  public val surface: NativePointer,
-)
-
-/**
- * New WebGPU textures for a borrowed ring, for
- * `RenderSessionHandle.setWebGpuBorrowedTextureTarget()`.
- *
- * The members and the textures follow the rules of `WebGpuBorrowedTextureDescriptor`. The ring
- * keeps its depth, context, and `format`, so give it as many textures as it attached with, in that
- * format, on the same device.
- *
- * See `mln_web_gpu_borrowed_texture_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
- */
-public data class WebGpuBorrowedTextureReplacement(
-  public val logicalSize: LogicalSize,
-  @get:JvmName("getPhysicalWidth") public val physicalWidth: UInt,
-  @get:JvmName("getPhysicalHeight") public val physicalHeight: UInt,
-  public val textures: List<WebGpuBorrowedTexture>,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(
-      logicalSize: LogicalSize,
-      physicalWidth: Int,
-      physicalHeight: Int,
-      textures: List<WebGpuBorrowedTexture>,
-    ): WebGpuBorrowedTextureReplacement =
-      WebGpuBorrowedTextureReplacement(
-        logicalSize = logicalSize,
-        physicalWidth = physicalWidth.toUInt(),
-        physicalHeight = physicalHeight.toUInt(),
-        textures = textures,
-      )
-  }
-}
-
-/**
- * A new WebGPU surface for `RenderSessionHandle.setWebGpuSurfaceTarget()`.
- *
- * The session configures it with the context and format that it attached with. It uses the surface
- * until a replacement or release of the target completes, a detach or release of the session
- * completes, or an abandon of it returns.
- *
- * See `mln_web_gpu_surface_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html).
- */
-public data class WebGpuSurfaceReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your WGPUSurface. */
-  public val surface: NativePointer,
-)
-
-/**
- * A new Win32 window for `RenderSessionHandle.setWin32WindowTarget()`.
- *
- * See `mln_win32_window_replacement` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html).
- */
-public data class Win32WindowReplacement(
-  public val logicalSize: LogicalSize,
-  /** Your `HWND`. */
-  public val window: NativePointer,
-)
 
 /**
  * The answer to a resource request.
@@ -7721,14 +10515,21 @@ public data class ResourceResponse(
   public val bytes: ByteArray = byteArrayOf(),
   /** A description of the error, for `ResourceResponseStatus.ERROR`. */
   public val errorMessage: String = "",
-  /** Whether the library must request the resource again before it reuses this copy. */
+  /**
+   * Whether the library must not use this copy once it expires until it requests the resource
+   * again, not even while the server can't be reached, as `Cache-Control: must-revalidate` or
+   * `no-cache` says.
+   */
   public val mustRevalidate: Boolean = false,
   public val modifiedUnixMs: Long? = null,
+  /** When this copy stops being fresh. Without it, the copy never expires. */
   public val expiresUnixMs: Long? = null,
   /** Empty when the resource has no ETag. */
   public val etag: String = "",
   /** When to retry, for `ResourceResponseStatus.ERROR`. */
   public val retryAfterUnixMs: Long? = null,
+  /** Whether the library must not store this copy, as `Cache-Control: no-store` says. */
+  public val noStore: Boolean = false,
 ) {
   private fun contentFields(): Array<Any?> =
     arrayOf(
@@ -7741,6 +10542,7 @@ public data class ResourceResponse(
       expiresUnixMs,
       etag,
       retryAfterUnixMs,
+      noStore,
     )
 
   override fun equals(other: Any?): Boolean =
@@ -7779,6 +10581,9 @@ public data class ResourceResponse(
   @PublishedApi
   internal fun withRetryAfterUnixMs(retryAfterUnixMs: Long): ResourceResponse =
     copy(retryAfterUnixMs = retryAfterUnixMs)
+
+  @PublishedApi
+  internal fun withNoStore(noStore: Boolean): ResourceResponse = copy(noStore = noStore)
 
   public companion object {
     /**
@@ -7829,8 +10634,9 @@ public data class ResourceTransformError(
  */
 public data class MapOptions(
   /**
-   * The map's first size, and its scale factor. The scale factor stays fixed for the map's life,
-   * and every render session of the map renders at it.
+   * The map's first size, and its scale factor. Render sessions of the map render at its scale
+   * factor. `MapHandle.resize()` changes both, or `RenderSessionHandle.resize()` while a render
+   * session is attached.
    */
   public val initialExtent: LogicalExtent,
   public val mapMode: MapMode = MapMode.CONTINUOUS,
@@ -7846,7 +10652,42 @@ public data class MapOptions(
    * loading. Without it, the map keeps them.
    */
   public val tileCacheEnabled: Boolean? = null,
+  /**
+   * Fonts for the text that a style's own fonts don't draw. A JSON array of font files, each an
+   * object with a `url` and an optional `unicode-range`, as in a font face of a style's
+   * `font-faces`. They shape, in order, the text that glyph PBFs can't shape, such as Myanmar or
+   * Devanagari, or all the text of a style without glyph PBFs, and draw the glyphs that come from
+   * local fonts: those a style's PBFs lack, and CJK with `local_ideographs_enabled`. Empty for the
+   * system's fonts alone.
+   */
+  public val fallbackFontFaces: String = "",
+  /**
+   * Whether the map draws from the system's fonts what the style's fonts and `fallback_font_faces`
+   * don't: fonts that the platform's font matcher picks for the font stack's names, or for the
+   * character and the user's preferred languages. It shapes with them the text that glyph PBFs
+   * can't shape, and all the text of a style without glyph PBFs. Without it, the map does. The
+   * first map that uses them waits for the matcher to load. In the browser, the browser draws those
+   * glyphs in the font stack's families, then its sans-serif font, one at a time.
+   */
+  public val systemFontsEnabled: Boolean? = null,
+  /**
+   * Whether CJK ideographs, kana and hangul come from local fonts (`fallback_font_faces`, then the
+   * system's) before glyph PBFs, rather than from a glyph PBF downloaded for every few characters.
+   * Without it, they do.
+   */
+  public val localIdeographsEnabled: Boolean? = null,
+  /** The terrain's skirts. Without it, `TerrainSkirtLength.AUTO`. */
+  public val terrainSkirtLength: TerrainSkirtLength? = null,
+  /**
+   * The most GPU memory, in bytes, for the layers drawn over the terrain. Past it, the terrain
+   * farthest from the center of the view looks blurrier. Without it, there's no limit.
+   */
+  @get:JvmSynthetic public val terrainDrapeMemoryLimit: ULong? = null,
 ) {
+  @PublishedApi
+  @JvmName("getTerrainDrapeMemoryLimit")
+  internal fun terrainDrapeMemoryLimitForJava(): Long? = terrainDrapeMemoryLimit?.toLong()
+
   @PublishedApi internal fun withMapMode(mapMode: MapMode): MapOptions = copy(mapMode = mapMode)
 
   @PublishedApi
@@ -7859,6 +10700,26 @@ public data class MapOptions(
   @PublishedApi
   internal fun withTileCacheEnabled(tileCacheEnabled: Boolean): MapOptions =
     copy(tileCacheEnabled = tileCacheEnabled)
+
+  @PublishedApi
+  internal fun withFallbackFontFaces(fallbackFontFaces: String): MapOptions =
+    copy(fallbackFontFaces = fallbackFontFaces)
+
+  @PublishedApi
+  internal fun withSystemFontsEnabled(systemFontsEnabled: Boolean): MapOptions =
+    copy(systemFontsEnabled = systemFontsEnabled)
+
+  @PublishedApi
+  internal fun withLocalIdeographsEnabled(localIdeographsEnabled: Boolean): MapOptions =
+    copy(localIdeographsEnabled = localIdeographsEnabled)
+
+  @PublishedApi
+  internal fun withTerrainSkirtLength(terrainSkirtLength: TerrainSkirtLength): MapOptions =
+    copy(terrainSkirtLength = terrainSkirtLength)
+
+  @PublishedApi
+  internal fun withTerrainDrapeMemoryLimit(terrainDrapeMemoryLimit: Long): MapOptions =
+    copy(terrainDrapeMemoryLimit = terrainDrapeMemoryLimit.toULong())
 
   public companion object {
     /**
@@ -8032,6 +10893,49 @@ public data class OfflineRegionInfo(
 }
 
 /**
+ * How long the resources that an offline region holds stay usable.
+ *
+ * See `mln_offline_region_expiry` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+public data class OfflineRegionExpiry(
+  /**
+   * When the first of the region's resources goes stale, which may have passed. Maps show a stale
+   * resource while they check it with the server, unless it must be checked first, and the region's
+   * download refreshes it. Without it, no resource ever goes stale.
+   */
+  public val staleAfterUnixMs: Long?,
+  /**
+   * When the first of the region's resources that the server requires checking once stale stops
+   * being usable without the server, which may have passed. Refresh the region before then to keep
+   * all of it usable offline. Without it, every resource stays usable offline.
+   */
+  public val usableOfflineUntilUnixMs: Long?,
+  /** The resources that are stale now, tiles included. */
+  @get:JvmName("getStaleResourceCount") public val staleResourceCount: ULong,
+  /** The stale resources that maps can't use now without the server. */
+  @get:JvmName("getUnusableResourceCount") public val unusableResourceCount: ULong,
+) {
+  public companion object {
+    /** Creates a value, for Java, which can't call the constructor. */
+    @JvmStatic
+    @PublishedApi
+    internal fun of(
+      staleAfterUnixMs: Long?,
+      usableOfflineUntilUnixMs: Long?,
+      staleResourceCount: Long,
+      unusableResourceCount: Long,
+    ): OfflineRegionExpiry =
+      OfflineRegionExpiry(
+        staleAfterUnixMs = staleAfterUnixMs,
+        usableOfflineUntilUnixMs = usableOfflineUntilUnixMs,
+        staleResourceCount = staleResourceCount.toULong(),
+        unusableResourceCount = unusableResourceCount.toULong(),
+      )
+  }
+}
+
+/**
  * The download progress of an offline region.
  *
  * See `mln_offline_region_status` in the
@@ -8095,6 +10999,11 @@ public data class OfflineRegionStatus(
 public data class RuntimeEventCameraChange(
   public val mode: CameraChangeMode,
   public val source: CameraChangeSource,
+  /**
+   * The parts of the camera that a gesture or its momentum moves. Empty for
+   * `CameraChangeSource.COMMAND`.
+   */
+  public val parts: CameraChangePartFlag,
 )
 
 /**
@@ -8234,26 +11143,6 @@ public data class RuntimeEventOfflineRegionResponseError(
 )
 
 /**
- * The details of `RuntimeEventType.OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED`.
- *
- * See `mln_runtime_event_offline_region_tile_count_limit` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
- */
-public data class RuntimeEventOfflineRegionTileCountLimit(
-  public val regionId: Long,
-  /** The number of demo server tiles that the cache file's offline regions may hold together. */
-  @get:JvmName("getLimit") public val limit: ULong,
-) {
-  public companion object {
-    /** Creates a value, for Java, which can't call the constructor. */
-    @JvmStatic
-    @PublishedApi
-    internal fun of(regionId: Long, limit: Long): RuntimeEventOfflineRegionTileCountLimit =
-      RuntimeEventOfflineRegionTileCountLimit(regionId = regionId, limit = limit.toULong())
-  }
-}
-
-/**
  * The details of a glyph event.
  *
  * The event covers the glyphs from `first` to `last`, both included.
@@ -8324,10 +11213,6 @@ public sealed interface RuntimeEventPayload {
 
   public data class OfflineRegionResponseError(
     public val value: RuntimeEventOfflineRegionResponseError,
-  ) : RuntimeEventPayload
-
-  public data class OfflineRegionTileCountLimit(
-    public val value: RuntimeEventOfflineRegionTileCountLimit,
   ) : RuntimeEventPayload
 
   public data class Glyphs(public val value: RuntimeEventGlyphs) : RuntimeEventPayload
@@ -8687,16 +11572,6 @@ public data class StyleExpressionInfo(
   public val isZoomConstant: Boolean,
 )
 
-/**
- * A Vulkan device's context, as `VulkanDeviceHandle.getContext()` reports it.
- *
- * See `mln_vulkan_device_context_result` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/vulkan_8h.html).
- */
-public data class VulkanDeviceContextResult(
-  public val context: VulkanContextDescriptor,
-)
-
 public data class LogicalExtentPhysicalSizeResult(
   @get:JvmName("getWidth") public val width: UInt,
   @get:JvmName("getHeight") public val height: UInt,
@@ -8708,6 +11583,68 @@ public data class LogicalExtentPhysicalSizeResult(
     internal fun of(width: Int, height: Int): LogicalExtentPhysicalSizeResult =
       LogicalExtentPhysicalSizeResult(width = width.toUInt(), height = height.toUInt())
   }
+}
+
+/**
+ * Your lock on a Vulkan queue that you and the render sessions of a GPU device all submit to.
+ *
+ * A session holds the lock only while it submits or presents to the queue, or submits the empty
+ * batch that drains its work from the queue. It never holds the lock while it waits. Set both
+ * `lock` and `unlock`, or neither when you don't submit to the queue yourself.
+ *
+ * Don't hold the lock while you call the library.
+ *
+ * It can run on a library thread, and it can't call the library.
+ *
+ * The JVM, Android, and Kotlin/Native also create one from the host's native functions with
+ * `QueueLock.native`.
+ *
+ * See `mln_queue_lock` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+@ConsistentCopyVisibility
+public data class QueueLock
+private constructor(
+  public val lock: QueueLockCallback?,
+  public val unlock: QueueLockCallback?,
+  private val nativeRegistration: NativeRegistration?,
+) {
+  /** A registration of Kotlin callbacks. */
+  public constructor(
+    lock: QueueLockCallback? = null,
+    unlock: QueueLockCallback? = null,
+  ) : this(lock, unlock, null)
+
+  /**
+   * A registration that does nothing, for Java, which can't leave out the constructor's arguments.
+   */
+  @PublishedApi internal constructor() : this(null, null, null)
+
+  @get:JvmSynthetic
+  internal val bindingNative: NativeRegistration?
+    get() = nativeRegistration
+
+  public companion object {
+    /** A registration of native functions, which only `native` creates. */
+    @JvmSynthetic
+    internal fun wrap(native: NativeRegistration): QueueLock = QueueLock(null, null, native)
+  }
+}
+
+/**
+ * Locks or unlocks the Vulkan queue that you share with the render sessions of a GPU device.
+ *
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads and relies
+ * on its work being done when it returns. A browser page cannot run Kotlin on a native thread, so
+ * it refuses a registration that sets one.
+ *
+ * If it throws, the binding reports it as a `CallbackException`.
+ *
+ * See `mln_queue_lock_callback` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+public fun interface QueueLockCallback {
+  public operator fun invoke()
 }
 
 /**
@@ -8746,8 +11683,8 @@ public data class LogHandler(
 /**
  * Receives a log message.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -8837,8 +11774,8 @@ public data class CustomGeometrySourceOptions(
  * If it fails to load, report that with `MapHandle.setCustomGeometrySourceTileError()` or
  * `MapHandle.setCustomVectorSourceTileError()`.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -8854,8 +11791,8 @@ public fun interface CustomSourceFetchTileCallback {
  *
  * `map` and `sourceId` name the source.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -8864,6 +11801,129 @@ public fun interface CustomSourceFetchTileCallback {
  */
 public fun interface CustomSourceCancelTileCallback {
   public operator fun invoke(map: MapHandle, sourceId: String, tileId: CanonicalTileId)
+}
+
+/**
+ * The callbacks of a custom layer, which draws with your own GPU commands in the map's frame.
+ *
+ * A session runs the callbacks only when it can hand you its commands as one of
+ * `CustomLayerRenderParametersPass`'s variants, so a session on another backend, such as WebGPU
+ * outside a browser, doesn't draw the layer. Nor does a browser WebGPU session yet: the library's
+ * WebGPU (wgpu) exposes no command encoder or render pass to hand you. Leave unset the callbacks
+ * that you don't need.
+ *
+ * Runs on the thread that runs the session's graphics work: a library thread, or yours with
+ * `RenderDriverKind.CALLER_GRAPHICS_THREAD`. It can't call the library.
+ *
+ * Runs on the thread that runs the session's graphics work, as `CustomLayerPrerenderCallback` says.
+ * It can't call the library.
+ *
+ * The JVM, Android, and Kotlin/Native also create one from the host's native functions with
+ * `CustomLayerHost.native`.
+ *
+ * See `mln_custom_layer_host` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+@ConsistentCopyVisibility
+public data class CustomLayerHost
+private constructor(
+  public val prerender: CustomLayerPrerenderCallback?,
+  public val render: CustomLayerRenderCallback?,
+  public val deinitialize: CustomLayerSessionEndCallback?,
+  public val contextLost: CustomLayerSessionEndCallback?,
+  private val nativeRegistration: NativeRegistration?,
+) {
+  /** A registration of Kotlin callbacks. */
+  public constructor(
+    prerender: CustomLayerPrerenderCallback? = null,
+    render: CustomLayerRenderCallback? = null,
+    deinitialize: CustomLayerSessionEndCallback? = null,
+    contextLost: CustomLayerSessionEndCallback? = null,
+  ) : this(prerender, render, deinitialize, contextLost, null)
+
+  /**
+   * A registration that does nothing, for Java, which can't leave out the constructor's arguments.
+   */
+  @PublishedApi internal constructor() : this(null, null, null, null, null)
+
+  @get:JvmSynthetic
+  internal val bindingNative: NativeRegistration?
+    get() = nativeRegistration
+
+  public companion object {
+    /** A registration of native functions, which only `native` creates. */
+    @JvmSynthetic
+    internal fun wrap(native: NativeRegistration): CustomLayerHost =
+      CustomLayerHost(null, null, null, null, native)
+  }
+}
+
+/**
+ * Records a custom layer's GPU work that can't run in the map's render pass, such as drawing into
+ * textures of your own.
+ *
+ * Each frame that shows the layer runs the prerender callbacks of its custom layers, from the
+ * bottom of the style to the top, before the map begins its render pass, and so before any render
+ * callback.
+ *
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads and relies
+ * on its work being done when it returns. A browser page cannot run Kotlin on a native thread, so
+ * it refuses a registration that sets one.
+ *
+ * If it throws, the binding reports it as a `CallbackException`.
+ *
+ * See `mln_custom_layer_prerender_callback` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public fun interface CustomLayerPrerenderCallback {
+  public operator fun invoke(parameters: CustomLayerPrerenderParameters)
+}
+
+/**
+ * Draws a custom layer into the map's render pass, at its place in the style.
+ *
+ * The map draws its layers below the custom layer before the callback, and those above it after,
+ * except for the opaque fragments of 2D layers, which it draws before either, as
+ * `CustomLayerRenderParameters.layerDepth` describes. Draw through `frame.frame_projection.matrix`
+ * to depth-test against the map's 3D layers.
+ *
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads and relies
+ * on its work being done when it returns. A browser page cannot run Kotlin on a native thread, so
+ * it refuses a registration that sets one.
+ *
+ * If it throws, the binding reports it as a `CallbackException`.
+ *
+ * See `mln_custom_layer_render_callback` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public fun interface CustomLayerRenderCallback {
+  public operator fun invoke(parameters: CustomLayerRenderParameters)
+}
+
+/**
+ * Tells a custom layer that a session stopped drawing it.
+ *
+ * `deinitialize` runs once a session that ran the layer's prerender or render callback stops
+ * drawing the layer: when the layer leaves the style, or the session detaches, is released, or
+ * replaces its device's backend. Destroy the GPU objects that you made for that session then. The
+ * session's GPU no longer uses them, and an OpenGL session's context is current. `context_lost`
+ * runs instead when the session is abandoned. Its graphics objects may be gone already, so forget
+ * yours without destroying them.
+ *
+ * A later prerender or render callback is for a new session, which can render on another device or
+ * backend.
+ *
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads and relies
+ * on its work being done when it returns. A browser page cannot run Kotlin on a native thread, so
+ * it refuses a registration that sets one.
+ *
+ * If it throws, the binding reports it as a `CallbackException`.
+ *
+ * See `mln_custom_layer_session_end_callback` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html).
+ */
+public fun interface CustomLayerSessionEndCallback {
+  public operator fun invoke()
 }
 
 /**
@@ -8931,8 +11991,8 @@ public data class CameraTransitionHandler(
 /**
  * Receives the end of a camera change.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -8985,8 +12045,8 @@ private constructor(
  *
  * One call can stand for several pieces of ready work, so take all of it each time.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -8994,65 +12054,6 @@ private constructor(
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/wake_8h.html).
  */
 public fun interface WakeCallback {
-  public operator fun invoke()
-}
-
-/**
- * Your lock on a Vulkan queue that you and a render session both submit to.
- *
- * The session holds the lock only while it submits or presents to the queue. Set both `lock` and
- * `unlock`, or neither when you don't submit to the queue yourself.
- *
- * It can run on a library thread, and it can't call the library.
- *
- * The JVM, Android, and Kotlin/Native also create one from the host's native functions with
- * `QueueLock.native`.
- *
- * See `mln_queue_lock` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-@ConsistentCopyVisibility
-public data class QueueLock
-private constructor(
-  public val lock: QueueLockCallback?,
-  public val unlock: QueueLockCallback?,
-  private val nativeRegistration: NativeRegistration?,
-) {
-  /** A registration of Kotlin callbacks. */
-  public constructor(
-    lock: QueueLockCallback? = null,
-    unlock: QueueLockCallback? = null,
-  ) : this(lock, unlock, null)
-
-  /**
-   * A registration that does nothing, for Java, which can't leave out the constructor's arguments.
-   */
-  @PublishedApi internal constructor() : this(null, null, null)
-
-  @get:JvmSynthetic
-  internal val bindingNative: NativeRegistration?
-    get() = nativeRegistration
-
-  public companion object {
-    /** A registration of native functions, which only `native` creates. */
-    @JvmSynthetic
-    internal fun wrap(native: NativeRegistration): QueueLock = QueueLock(null, null, native)
-  }
-}
-
-/**
- * Locks or unlocks the Vulkan queue that you share with a render session.
- *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads and relies
- * on its work being done when it returns. Kotlin/Wasm cannot run Kotlin on a native thread, so it
- * refuses a registration that sets one.
- *
- * If it throws, the binding reports it as a `CallbackException`.
- *
- * See `mln_queue_lock_callback` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-public fun interface QueueLockCallback {
   public operator fun invoke()
 }
 
@@ -9071,8 +12072,8 @@ public data class ResourceRequestCancelHandler(
  *
  * The request no longer accepts an answer, so stop working on it and release it.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -9096,8 +12097,8 @@ public data class RuntimeEventHandler(
 /**
  * Receives a batch of events.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -9141,8 +12142,8 @@ public data class ResourceProvider(
  * `ResourceRequestHandle.passThrough()`. Either can come now or later, from any thread. A request
  * released without an answer fails.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -9193,8 +12194,8 @@ public data class ResourceTransform(
  * `ResourceTransformRequestHandle.fail()`. To keep `url`, complete with it. Releasing `request`
  * without an answer fails the request. You can answer now or later, from any thread.
  *
- * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. On
- * Kotlin/Wasm, the page calls it when it dispatches the binding's delivery queue.
+ * On the JVM, Android, and Kotlin/Native, native code calls it on one of its own threads. In the
+ * browser, the page calls it when it dispatches the binding's delivery queue.
  *
  * If it throws, the binding reports it as a `CallbackException`.
  *
@@ -9218,13 +12219,21 @@ public fun interface ResourceTransformCallback {
 public const val DIAGNOSTIC_MESSAGE_CAPACITY: UInt = 4096u
 
 /**
- * The token of the frame results that a session adds when it renders an image for
- * `MapHandle.requestStillImage()`. Your own demands can't use it.
+ * The token of the frame results of the demand that a session holds for an image of
+ * `MapHandle.requestStillImage()`, which says how that demand runs. Your own demands can't use it.
  *
  * See `MLN_FRAME_DEMAND_TOKEN_STILL_IMAGE` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html).
  */
 public const val FRAME_DEMAND_TOKEN_STILL_IMAGE: ULong = 18446744073709551615uL
+
+/**
+ * The most events that one input or tick reports.
+ *
+ * See `MLN_GESTURE_RESULT_EVENT_CAPACITY` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+public const val GESTURE_RESULT_EVENT_CAPACITY: Int = 4
 
 /**
  * The most textures that a render session's texture ring can have.

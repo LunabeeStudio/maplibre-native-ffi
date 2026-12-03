@@ -1,5 +1,5 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.maplibre.nativeffi.gradle.MaplibreRuntimeBackend
+import org.maplibre.nativeffi.gradle.MaplibreRuntime
 import org.maplibre.nativeffi.gradle.configureMaplibreRuntime
 
 plugins {
@@ -8,7 +8,8 @@ plugins {
 }
 
 kotlin {
+  js { browser() }
   @OptIn(ExperimentalWasmDsl::class) wasmJs { browser() }
 }
 
-configureMaplibreRuntime(MaplibreRuntimeBackend.WEBGPU)
+configureMaplibreRuntime(MaplibreRuntime.WEBGPU)

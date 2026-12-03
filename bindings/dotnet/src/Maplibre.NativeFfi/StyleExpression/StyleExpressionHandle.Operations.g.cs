@@ -37,7 +37,7 @@ public sealed unsafe partial class StyleExpressionHandle
     }
 
     NativeHandleState<MlnStyleExpression> INativeOwner<MlnStyleExpression>.State => state;
-    internal MlnStyleExpression Handle => state.Handle;
+    internal MlnStyleExpression NativeHandle => state.Handle;
 
     /// <summary>
     /// The native handle value. It stays readable after release.
@@ -100,12 +100,14 @@ public sealed unsafe partial class StyleExpressionHandle
     /// Evaluates a style expression and writes its result as JSON.
     /// </summary>
     /// <remarks>
-    /// <para>A number in the result that isn't finite becomes null. A color is
-    /// <c>["rgba", r, g, b, a]</c>, with red, green, and blue from 0 to 255 and
-    /// alpha from 0 to 1, each exact only to single precision. Formatted text
-    /// is a <c>["format", …]</c> expression, an image is <c>{"name": …,
-    /// "available": …}</c>, padding is <c>[top, right, bottom, left]</c>, and a
-    /// variable anchor offset is <c>[anchor, [x, y], …]</c>.</para>
+    /// <para>A number in the result that isn't finite becomes null. An sRGB
+    /// color is <c>["rgba", r, g, b, a]</c>, with red, green, and blue from 0
+    /// to 255 and alpha from 0 to 1, and a wide-gamut color is <c>["to-color",
+    /// "color(display-p3 …)"]</c>, each exact only to single precision.
+    /// Formatted text is a <c>["format", …]</c> expression, an image is
+    /// <c>{"name": …, "available": …}</c>, padding is <c>[top, right, bottom,
+    /// left]</c>, and a variable anchor offset is <c>[anchor, [x, y],
+    /// …]</c>.</para>
     /// <para>See <c>mln_style_expression_evaluate</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style__expression_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
@@ -128,7 +130,7 @@ public sealed unsafe partial class StyleExpressionHandle
         {
             Check(
                 NativeMethods.mln_style_expression_evaluate(
-                    Handle,
+                    NativeHandle,
                     inputs is null ? null : &nativeInputs,
                     outJson,
                     jsonCapacity,
@@ -159,7 +161,7 @@ public sealed unsafe partial class StyleExpressionHandle
         {
             size = (uint)sizeof(mln_style_expression_info),
         };
-        Check(NativeMethods.mln_style_expression_get_info(Handle, &outInfo, Diagnostic));
+        Check(NativeMethods.mln_style_expression_get_info(NativeHandle, &outInfo, Diagnostic));
         return CopyStyleExpressionInfo(outInfo);
     }
 

@@ -98,6 +98,11 @@ private constructor(
    *
    * See `mln_runtime_create_map` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.INVALID_ARGUMENT` when the `fallback_font_faces` of `options` isn't an array of font
+   *   files.
    */
   public fun createMap(options: MapOptions): MapHandle =
     nativeCall(this, binding) {
@@ -189,6 +194,25 @@ private constructor(
     }
 
   /**
+   * Reads how long the resources of the offline region `regionId` stay usable.
+   *
+   * See `mln_runtime_get_offline_region_expiry` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+   *
+   * Errors:
+   *
+   * - `Status.NOT_FOUND` when the cache file has no region `regionId`.
+   */
+  public fun getOfflineRegionExpiry(regionId: Long): Completion<OfflineRegionExpiry> =
+    nativeSubmit(
+      this,
+      binding,
+      { result -> readOfflineRegionExpiry(CompletionBridge.value(result)) },
+    ) {
+      check(C.mln_runtime_get_offline_region_expiry(handle, regionId, completion, diagnostic))
+    }
+
+  /**
    * Reads the download progress of the offline region `regionId`.
    *
    * While the download is active, the counts cover what it has visited. Once it's inactive, they
@@ -212,11 +236,12 @@ private constructor(
     }
 
   /**
-   * Makes maps check each resource of the offline region `regionId` with the server before they use
-   * it.
+   * Makes each resource of the offline region `regionId` stale, so maps check it with the server
+   * when they next use it.
    *
-   * The region keeps its resources. Starting its download again fetches the invalidated resources
-   * for offline use. If the style or a TileJSON document is then missing or invalid, the download
+   * The region keeps its resources, and maps show them while they check them, except those that the
+   * server requires checking first. Starting the region's download again checks every resource with
+   * the server. If the style or a TileJSON document is then missing or invalid, the download
    * reports an offline region response error and goes on from the stored copy. Resources that the
    * current style no longer lists stay in the region until it's deleted.
    *
@@ -268,8 +293,6 @@ private constructor(
    * Errors:
    *
    * - `Status.INVALID_ARGUMENT` when `sideDatabasePath` isn't a readable database file.
-   * - `Status.NATIVE_ERROR` when the merge would exceed the tile limit that
-   *   `RuntimeEventType.OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED` describes.
    */
   public fun mergeOfflineRegions(sideDatabasePath: String): Completion<List<OfflineRegionInfo>> =
     nativeSubmit(
@@ -360,8 +383,9 @@ private constructor(
   /**
    * Starts or pauses the download of the offline region `regionId`.
    *
-   * Setting the state that the download already has does nothing. A download stops when the runtime
-   * closes.
+   * A download fetches the resources that the region lacks, and checks those that are stale with
+   * the server, keeping each stored copy until its refresh arrives. Setting the state that the
+   * download already has does nothing. A download stops when the runtime closes.
    *
    * See `mln_runtime_set_offline_region_download_state` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
@@ -500,12 +524,14 @@ private constructor(
     /**
      * Creates a runtime.
      *
-     * A runtime holds maps and the resource loading, cache, and offline regions that they share. In
-     * a browser, create runtimes on a Web Worker, not on the main thread.
+     * A runtime holds maps and the resource loading, cache, and offline regions that they share.
      *
-     * The result completes once the call's thread starts. On the JVM, Android, and Kotlin/Native
-     * the call waits on the calling thread, which it blocks until then, and returns a completed
-     * result. On Kotlin/Wasm it runs on a thread of its own, so the page can call it.
+     * In a browser, the library runs on the thread that loaded its module and never blocks it:
+     * commands, render sessions, completions, wakes and callbacks all run on that thread, in tasks
+     * of the library's own after the call that started them returns. Wait for a completion with a
+     * callback, or yield to the event loop; a blocking wait can't end. Load the module on a
+     * dedicated Web Worker, so that the map's work doesn't delay the page. On the page's thread it
+     * works too, but every frame and style parse runs there.
      *
      * See `mln_runtime_create` in the
      * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
@@ -514,18 +540,15 @@ private constructor(
      *
      * - `Status.INVALID_ARGUMENT` when the cache database file that `options` names can't be opened
      *   or created.
+     * - `Status.UNSUPPORTED` in a browser for a cache path: the browser caches the runtime's
+     *   requests.
      */
     @JvmStatic
-    public fun create(options: RuntimeOptions? = null): Completion<RuntimeHandle> =
-      nativeThreadStart {
+    public fun create(options: RuntimeOptions? = null): RuntimeHandle =
+      nativeCall(null, null) {
         val out = allocate(8, w(8, 8, 4))
-        threadStart(
-          { diagnostic ->
-            C.mln_runtime_create(options?.let { writeRuntimeOptions(it) } ?: 0L, out, diagnostic)
-          },
-        ) {
-          adopt(out, GeneratedOwnerDisposal::runtime) { RuntimeHandle.wrap(it) }
-        }
+        check(C.mln_runtime_create(options?.let { writeRuntimeOptions(it) } ?: 0L, out, diagnostic))
+        adopt(out, GeneratedOwnerDisposal::runtime) { RuntimeHandle.wrap(it) }
       }
 
     /** Creates the owner of `handle`. */

@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from ..semantic import required_callbacks
+from ..semantic import empty_variant_absent, empty_variant_name, required_callbacks
 from .swift import TEXT_ENCODINGS, camel, doc, identifier
 
 
@@ -37,7 +37,7 @@ def encode_throws(value):
         return encode_throws(value.element)
     if value.kind == "array":
         return (
-            value.ctype.kind != "array" and value.length and value.length.isdigit()
+            value.extent is None and value.length and value.length.isdigit()
         ) or encode_throws(value.element)
     return value.kind not in {"scalar", "enum", "native_pointer"} and dynamic(value)
 
@@ -79,9 +79,19 @@ def encode(values, value, source):
     if value.kind == "reference":
         return f"arena.store({encode(values, value.element, source)})"
     if value.kind == "array":
-        if value.ctype.kind == "array":
+        if value.counted_inline:
+            # The elements in use, then zeroed storage up to the extent.
+            native = value.element.native
+            throws = encode_throws(value.element)
+            items = f"{'try ' if throws else ''}{source}.map {{ {encode(values, value.element, '$0')} }}"
+            slots = ", ".join(
+                f"{i} < items.count ? items[{i}] : {native}()"
+                for i in range(value.extent)
+            )
+            return f"{'try ' if throws else ''}{{ () {'throws ' if throws else ''}-> ({', '.join([native] * value.extent)}) in let items = {items}; return ({slots}) }}()"
+        if value.extent is not None:
             # Swift's imported fixed C arrays use tuples rather than Array.
-            count = int(value.length)
+            count = value.extent
             return (
                 "("
                 + ", ".join(
@@ -197,7 +207,18 @@ def decode(values, value, source, context="raw"):
         )
         return f"try NativeInputArena.copyStrided({source}, count: {context}.{identifier(value.length)}, stride: {context}.{identifier(value.stride)}) {{ {item} }}"
     if value.kind == "array":
-        if value.ctype.kind == "array":
+        if value.counted_inline:
+            # The count selects the elements in use, never past the extent.
+            count = f"Int({context}.{identifier(value.length)})"
+            items = ", ".join(f"{source}.{i}" for i in range(value.extent))
+            element = values.public(value.element)
+            copied = decode(values, value.element, "$0", context)
+            return (
+                f"try {{ () throws -> [{element}] in guard {count} <= {value.extent} else "
+                '{ throw MaplibreError.invalidState("native count exceeds its array") }; '
+                f"return {'try ' if 'try ' in copied else ''}[{items}].prefix({count}).map {{ {copied} }} }}()"
+            )
+        if value.extent is not None:
             return (
                 "["
                 + ", ".join(
@@ -232,8 +253,8 @@ def decode(values, value, source, context="raw"):
             f"case {field.presence.variant}.rawValue: return .{identifier(camel(field.name))}({decode(values, field.value, source + '.' + identifier(field.name), context)})"
             for field in value.fields
         )
-        if value.empty_variant:
-            cases += f" case {value.empty_variant[0]}.rawValue: return .none"
+        if (empty := empty_variant_name(value)) is not None:
+            cases += f" case {value.empty_variant[0]}.rawValue: return .{identifier(camel(empty))}"
         field = next(
             field for field in parent.fields if field.value.native == value.native
         )
@@ -295,7 +316,11 @@ def declaration(values, value):
             decode_lines.append(f"    self.{local} = {decode(values, union, raw)}")
             encode_lines.append(union_encode(values, value, f, f"self.{local}"))
             continue
-        if f.value.kind == "array" and f.value.ctype.kind == "array":
+        if f.value.counted_inline:
+            encode_lines.append(
+                f'    guard self.{local}.count <= {f.value.extent} else {{ throw MaplibreError.invalidArgument("too many elements for a fixed array") }}'
+            )
+        elif f.value.extent is not None:
             encode_lines.append(
                 f'    guard self.{local}.count == {f.value.length} else {{ throw MaplibreError.invalidArgument("incorrect fixed array length") }}'
             )
@@ -351,8 +376,11 @@ def declaration(values, value):
 
 
 def union_default(values, union):
-    """The default case of a union, or None when it has no case to default to."""
-    if union.empty_variant:
+    """The default case of a union, or None when it has no case to default to.
+
+    Only an empty variant that means none is a default; one that names a value
+    is a choice the caller makes."""
+    if empty_variant_absent(union):
         return ".none"
     if union.native in values.bound.returned:
         return ".unknown(0, Data())"
@@ -364,8 +392,8 @@ def union_cases(values, union):
         f"{doc(values.bound, f'{union.native}.{field.name}', '  ')}  case {identifier(camel(field.name))}({values.public(field.value)})"
         for field in union.fields
     ]
-    if union.empty_variant:
-        lines.append("  case none")
+    if (empty := empty_variant_name(union)) is not None:
+        lines.append(f"  case {identifier(camel(empty))}")
     # Only a union that native returns can hold a tag this binding does not know.
     if union.native in values.bound.returned:
         lines.append("  case unknown(UInt32, Data)")
@@ -382,8 +410,10 @@ def union_encode(values, record, field, selector):
         f"    case .{identifier(camel(member.name))}(let item): {tag} = {member.presence.variant}{tag_suffix}; {raw}.{identifier(member.name)} = {encode(values, member.value, 'item')}"
         for member in union.fields
     ]
-    if union.empty_variant:
-        cases.append(f"    case .none: {tag} = {union.empty_variant[0]}{tag_suffix}")
+    if (empty := empty_variant_name(union)) is not None:
+        cases.append(
+            f"    case .{identifier(camel(empty))}: {tag} = {union.empty_variant[0]}{tag_suffix}"
+        )
     if union.native in values.bound.returned:
         cases.append(
             '    case .unknown: throw MaplibreError.invalidArgument("unknown union variant cannot be submitted")'

@@ -48,7 +48,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         NativeMethods.mln_map_dispose(live, diagnostic);
 
     NativeHandleState<MlnMap> INativeOwner<MlnMap>.State => state;
-    internal MlnMap Handle => state.Handle;
+    internal MlnMap NativeHandle => state.Handle;
 
     /// <summary>
     /// The native handle value, which runtime events report as their
@@ -82,6 +82,41 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
+    /// Creates a gesture recognizer that moves <c>map</c>'s camera.
+    /// </summary>
+    /// <remarks>
+    /// <para>Its moves go to the map as camera commands, which apply
+    /// asynchronously, and the map's snapshot and camera events report them as
+    /// gestures. After the map is released, its moves do nothing.
+    /// <c>options</c> may be null for every default.</para>
+    /// <para>See <c>mln_gesture_recognizer_create</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html">C API reference</see>.</para>
+    /// <para>Errors:</para>
+    /// <list type="bullet">
+    /// <item><description><c>Status.InvalidArgument</c> when an option is out
+    /// of range.</description></item>
+    /// </list>
+    /// </remarks>
+    public GestureRecognizerHandle GestureRecognizerCreate(GestureOptions? options = null)
+    {
+        using var scope = new NativeCallScope(this);
+        var nativeOptions = options is null
+            ? default(mln_gesture_options)
+            : NativeGestureOptions(options.Value, scope);
+        MlnGestureRecognizer outRecognizer = default;
+        Check(
+            NativeMethods.mln_gesture_recognizer_create(
+                NativeHandle,
+                options is null ? null : &nativeOptions,
+                &outRecognizer,
+                Diagnostic
+            )
+        );
+        scope.Accept();
+        return GestureRecognizerHandle.Adopt(outRecognizer);
+    }
+
+    /// <summary>
     /// Adds a source whose GeoJSON tiles come from callbacks.
     /// </summary>
     /// <remarks>
@@ -105,9 +140,58 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeCustomGeometrySourceOptions(options, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_custom_geometry_source(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             &nativeOptions,
+            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
+            Diagnostic
+        );
+        return scope.Accepted(nativePending.Submitted(nativeStatus));
+    }
+
+    /// <summary>
+    /// Adds a layer that draws with your own GPU commands, through <c>host</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>The layer goes below the layer named <c>beforeLayerId</c>, or
+    /// above every layer when <c>beforeLayerId</c> is empty. Its type is
+    /// <c>custom</c>, and it takes the <c>visibility</c>, <c>minzoom</c>, and
+    /// <c>maxzoom</c> properties, but no paint properties.
+    /// <c>MapHandle.RemoveStyleLayerAsync()</c> removes it.</para>
+    /// <para>Runs on the thread that runs the session's graphics work: a
+    /// library thread, or yours with
+    /// <c>RenderDriverKind.CallerGraphicsThread</c>. It can't call the
+    /// library.</para>
+    /// <para>Runs on the thread that runs the session's graphics work, as
+    /// <c>CustomLayerPrerenderCallback</c> says. It can't call the
+    /// library.</para>
+    /// <para>See <c>mln_map_add_custom_layer</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html">C API reference</see>.</para>
+    /// <para>Errors:</para>
+    /// <list type="bullet">
+    /// <item><description><c>Status.NotFound</c> when the style has no layer
+    /// named <c>beforeLayerId</c>.</description></item>
+    /// <item><description><c>Status.AlreadyExists</c> when the style already
+    /// has a layer named <c>layerId</c>.</description></item>
+    /// <item><description><c>Status.InvalidState</c> while the style isn't
+    /// loaded, as <c>MapHandle.SetStyleUrlAsync()</c>
+    /// describes.</description></item>
+    /// </list>
+    /// </remarks>
+    public Task<CommandCompletion> AddCustomLayerAsync(
+        string layerId,
+        string? beforeLayerId,
+        CustomLayerHost host
+    )
+    {
+        using var scope = new NativeCallScope(this);
+        var nativeHost = NativeCustomLayerHost(host, scope);
+        mln_completion nativeCompletion;
+        var nativeStatus = NativeMethods.mln_map_add_custom_layer(
+            NativeHandle,
+            scope.Utf8(layerId),
+            beforeLayerId is null ? default : scope.Utf8(beforeLayerId),
+            &nativeHost,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -138,7 +222,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeCustomVectorSourceOptions(options, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_custom_vector_source(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             &nativeOptions,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -182,7 +266,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             : NativeGeoJsonSourceOptions(options, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_geo_json_source(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             options is null ? null : &nativeOptions,
             attribution is null ? default : scope.Utf8(attribution),
@@ -219,7 +303,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeImage = NativePremultipliedRgba8Image(image, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_image_source_image(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Array<mln_lat_lng, LatLng>(
                 coordinates,
@@ -263,7 +347,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_style_layer_json(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerJson),
             beforeLayerId is null ? default : scope.Utf8(beforeLayerId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -295,7 +379,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_add_style_source_json(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Utf8(sourceJson),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -305,7 +389,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
-    /// Moves the camera relative to where it is, as a gesture does.
+    /// Moves the camera relative to where it is.
     /// </summary>
     /// <remarks>
     /// <para><c>delta</c> can pan the map's content by an offset on the screen,
@@ -318,19 +402,6 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// animation left the camera, so the rest of the replaced change never
     /// happens. To reach an exact camera, use
     /// <c>MapHandle.UpdateCameraAsync()</c>.</para>
-    /// <para>A delta in the end phase can carry momentum, which keeps the
-    /// camera moving from the gesture's release velocities and slows it on each
-    /// rendered frame. The gesture lasts until the momentum ends: the snapshot
-    /// keeps <c>gesture_in_progress</c> set, and camera events report
-    /// <c>CameraChangeSource.Momentum</c>. With momentum, <c>animation</c> sets
-    /// only <c>transition_id</c> and the end handler, which runs when the
-    /// gesture ends.</para>
-    /// <para>A delta in the begin phase,
-    /// <c>MapHandle.CancelCameraTransitionsAsync()</c>, or a cancellation by
-    /// that ID stops the momentum. A later command that sets a field stops only
-    /// the parts of the momentum that move that field. On a tilted map, the pan
-    /// moves the map's content the same distance on the screen in every
-    /// direction.</para>
     /// <para>See <c>mln_map_apply_camera_delta</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// </remarks>
@@ -340,7 +411,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeDelta = NativeCameraDelta(delta, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_apply_camera_delta(
-            Handle,
+            NativeHandle,
             &nativeDelta,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -349,692 +420,53 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
-    /// Creates a session that renders the map into a ring of Android hardware
-    /// buffers that the library allocates.
+    /// Attaches a render session that renders the map into <c>target</c>.
     /// </summary>
     /// <remarks>
-    /// <para>Acquire each frame with <c>RenderSessionHandle.AcquireFrame()</c>,
-    /// and get its buffer with
-    /// <c>AcquiredFrameHandle.WithAndroidHardwareBuffer()</c>.
-    /// <c>RenderSessionHandle.ResizeAsync()</c> gives the ring new buffers of
-    /// the new size.</para>
-    /// <para>A Vulkan build renders with <c>device</c>, or, when <c>device</c>
-    /// is null, with a device that the library creates. An OpenGL build uses an
-    /// EGL context on the default display, and <c>device</c> must be null.
-    /// Attach with <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>To show the buffers through Android's UI, such as with
-    /// <c>Bitmap.wrapHardwareBuffer</c>, attach without
-    /// <c>GpuSyncKindFlag.SyncFd</c> in
-    /// <c>RenderSessionAttachOptions.ProducerSyncKinds</c>, so that each frame
-    /// finishes before you acquire it. Keep each frame acquired until the next
-    /// one replaces it on screen, then release it with
-    /// <c>GpuSyncKind.CpuComplete</c>. Give the ring 3 buffers, so the session
-    /// can render while you hold two frames.</para>
-    /// <para>See <c>mln_map_attach_android_hardware_buffer_ring</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when Android is older than
-    /// 8.0, API level 26, or when the graphics context can't render into
-    /// hardware buffers: the Vulkan device lacks
-    /// VK_ANDROID_external_memory_android_hardware_buffer, or the EGL display
-    /// lacks EGL_ANDROID_get_native_client_buffer or
-    /// EGL_ANDROID_image_native_buffer.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create its Vulkan device or initialize the default EGL
-    /// display.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("android")]
-    public RenderSessionHandle AttachAndroidHardwareBufferRing(
-        AndroidHardwareBufferRingDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeAndroidHardwareBufferRingDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_android_hardware_buffer_ring(
-            Handle,
-            &nativeDescriptor,
-            scope.UseOptional(device),
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that presents the map to an Android window, with a
-    /// graphics context that the library creates.
-    /// </summary>
-    /// <remarks>
-    /// <para>A Vulkan build presents with <c>device</c>, or, when <c>device</c>
-    /// is null, with a device that the library creates. An OpenGL build uses an
-    /// EGL context on the default display, and <c>device</c> must be null.
-    /// Attach with <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>When the platform destroys the window, such as in
-    /// <c>SurfaceHolder.Callback.surfaceDestroyed</c>, release the target with
-    /// <c>RenderSessionHandle.ReleaseTargetAsync()</c>, or give the session a
-    /// new window with
-    /// <c>RenderSessionHandle.SetAndroidSurfaceTargetAsync()</c>, without
-    /// waiting for that to complete. The session keeps its own reference to the
-    /// window and stays usable for the next window. A frame to the destroyed
-    /// window finishes with <c>RenderResult.TargetNotReady</c>, or with
-    /// <c>RenderResult.Rendered</c> if the window went away while the frame was
-    /// presenting.</para>
-    /// <para>See <c>mln_map_attach_android_surface</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/android_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when <c>surface</c> has
-    /// no window, such as after the platform destroyed it.</description></item>
-    /// <item><description><c>Status.Unsupported</c> when you created
-    /// <c>device</c> without
-    /// <c>VulkanDeviceOptions.Presentation</c>.</description></item>
-    /// <item><description><c>Status.Unsupported</c> when the GPU or the Vulkan
-    /// loader can't present.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create the graphics context or the window's
-    /// surface.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("android")]
-    public RenderSessionHandle AttachAndroidSurface(
-        AndroidSurfaceDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeAndroidSurfaceDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_android_surface(
-            Handle,
-            &nativeDescriptor,
-            scope.UseOptional(device),
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of dmabufs that the
-    /// library allocates.
-    /// </summary>
-    /// <remarks>
-    /// <para>Acquire each frame with <c>RenderSessionHandle.AcquireFrame()</c>,
-    /// and get its buffer with <c>AcquiredFrameHandle.WithDmaBuf()</c>.
-    /// <c>RenderSessionHandle.ResizeAsync()</c> gives the ring new buffers of
-    /// the new size.</para>
-    /// <para>A Vulkan build renders with <c>device</c>, or, when <c>device</c>
-    /// is null, with a device that the library creates. An OpenGL build uses an
-    /// EGL context of its own, and <c>device</c> must be null. Attach with
-    /// <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>For a reader that waits on no sync file, such as a Wayland
-    /// compositor without explicit synchronization, attach without
-    /// <c>GpuSyncKindFlag.SyncFd</c> in
-    /// <c>RenderSessionAttachOptions.ProducerSyncKinds</c>, so that each frame
-    /// finishes before you acquire it. Keep each frame acquired until its
-    /// reader is done with the buffer. Give the ring 3 buffers, so the session
-    /// can render while you hold two frames.</para>
-    /// <para>See <c>mln_map_attach_dma_buf_ring</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/linux_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when the graphics context
-    /// can't render into a dmabuf of any of
-    /// <c>formats</c>.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create its Vulkan device or initialize an EGL
-    /// display.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    public RenderSessionHandle AttachDmaBufRing(
-        DmaBufRingDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeDmaBufRingDescriptor(descriptor, scope);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_dma_buf_ring(
-            Handle,
-            &nativeDescriptor,
-            scope.UseOptional(device),
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of DXGI shared
-    /// textures that the library allocates.
-    /// </summary>
-    /// <remarks>
-    /// <para>Acquire each frame with <c>RenderSessionHandle.AcquireFrame()</c>,
-    /// and get its texture with
-    /// <c>AcquiredFrameHandle.WithDxgiSharedTexture()</c>.
-    /// <c>RenderSessionHandle.ResizeAsync()</c> gives the ring new textures of
-    /// the new size.</para>
-    /// <para>The session renders with the Vulkan device <c>device</c>, or, when
-    /// <c>device</c> is null, with one that the library creates. The textures
-    /// belong to the device's GPU, so open them on a D3D11 or D3D12 device of
-    /// the same adapter. To pick the GPU, create <c>device</c> with
-    /// <c>VulkanDeviceOptions.DeviceLuid</c> set to your adapter's LUID. Attach
-    /// with <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>For a reader that waits on no fence, such as Flutter's texture
-    /// registrar, attach without <c>GpuSyncKindFlag.D3d12Fence</c> in
-    /// <c>RenderSessionAttachOptions.ProducerSyncKinds</c>, so that each frame
-    /// finishes before you acquire it. Release a frame with
-    /// <c>GpuSyncKind.CpuComplete</c> only once the reader has finished with
-    /// its texture.</para>
-    /// <para>See <c>mln_map_attach_dxgi_shared_texture_ring</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> in an OpenGL build, or when
-    /// the GPU can't share the textures: D3D11 has no adapter with the Vulkan
-    /// device's LUID or can't share textures through NT handles, or the device
-    /// lacks VK_KHR_external_memory_win32 or can't import D3D11
-    /// textures.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create its Vulkan device or a D3D11 device on the
-    /// adapter.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public RenderSessionHandle AttachDxgiSharedTextureRing(
-        DxgiSharedTextureRingDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeDxgiSharedTextureRingDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_dxgi_shared_texture_ring(
-            Handle,
-            &nativeDescriptor,
-            scope.UseOptional(device),
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of IOSurfaces that
-    /// the library allocates.
-    /// </summary>
-    /// <remarks>
-    /// <para>Acquire each frame with <c>RenderSessionHandle.AcquireFrame()</c>,
-    /// and get its surface with <c>AcquiredFrameHandle.WithIoSurface()</c>.
-    /// <c>RenderSessionHandle.ResizeAsync()</c> gives the ring new surfaces of
-    /// the new size. Attach with <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>To hand frames to a reader that can't wait on an event, such as
-    /// Flutter's <c>copyPixelBuffer</c>, attach without
-    /// <c>GpuSyncKindFlag.MetalSharedEvent</c> in
-    /// <c>RenderSessionAttachOptions.ProducerSyncKinds</c>, so that each frame
-    /// finishes before you acquire it. Release a frame with
-    /// <c>GpuSyncKind.CpuComplete</c> only once the reader has finished with
-    /// its surface.</para>
-    /// <para>See <c>mln_map_attach_io_surface_ring</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/apple_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.SupportedRenderBackendMask()</c> lacks
-    /// <c>RenderBackendFlag.Metal</c>.</description></item>
-    /// <item><description><c>Status.NativeError</c> when <c>context</c> names
-    /// no device and the system has no Metal device.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("ios")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("maccatalyst")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("tvos")]
-    public RenderSessionHandle AttachIoSurfaceRing(
-        IoSurfaceRingDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeIoSurfaceRingDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_io_surface_ring(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of your Metal
-    /// textures.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_metal_borrowed_texture</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.SupportedRenderBackendMask()</c> lacks
-    /// <c>RenderBackendFlag.Metal</c>, or when the target supports none of the
-    /// <c>producer_sync_kinds</c> in <c>options</c>.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("ios")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("maccatalyst")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("tvos")]
-    public RenderSessionHandle AttachMetalBorrowedTexture(
-        MetalBorrowedTextureDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeMetalBorrowedTextureDescriptor(descriptor, scope);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_metal_borrowed_texture(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map to a Metal layer.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_metal_surface</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.SupportedRenderBackendMask()</c> lacks
-    /// <c>RenderBackendFlag.Metal</c>.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("ios")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("maccatalyst")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("tvos")]
-    public RenderSessionHandle AttachMetalSurface(
-        MetalSurfaceDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeMetalSurfaceDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_metal_surface(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Attaches a render session that renders the map offscreen.
-    /// </summary>
-    /// <remarks>
-    /// <para>Read each image's pixels with
-    /// <c>RenderSessionHandle.ReadTextureAsync()</c>.</para>
     /// <para>The session renders on <c>device</c>. When <c>device</c> is null,
     /// the session creates a device with the default options, and releases it
     /// when the session ends.</para>
-    /// <para>See <c>mln_map_attach_offscreen</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/offscreen_8h.html">C API reference</see>.</para>
+    /// <para>See <c>mln_map_attach</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/render__session_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
+    /// <item><description><c>Status.InvalidArgument</c> when a borrowed ring
+    /// has depth textures, but not one for each of its
+    /// textures.</description></item>
     /// <item><description><c>Status.InvalidState</c> when the map already has a
-    /// render session.</description></item>
+    /// render session, or a window is minimized or has no client
+    /// area.</description></item>
+    /// <item><description><c>Status.Unsupported</c> when the device's
+    /// <c>GpuDeviceCapabilities.TargetKinds</c> lacks the target's kind, or,
+    /// for a null <c>device</c>, when no backend of this build renders to it,
+    /// when <c>options</c> sets <c>keep_depth</c> for a target other than an
+    /// exported ring, or when a borrowed ring's depth format isn't one of the
+    /// device's
+    /// <c>GpuDeviceCapabilities.DepthStencilFormats</c>.</description></item>
+    /// <item><description><c>Status.InvalidState</c> when a window was
+    /// minimized or had no client area when the attach
+    /// ran.</description></item>
+    /// <item><description><c>Status.Unsupported</c> when the GPU or the
+    /// graphics driver can't present to the window.</description></item>
     /// <item><description><c>Status.NativeError</c> when <c>device</c> is null
-    /// and the platform can't create a device.</description></item>
+    /// and the platform can't create a device, or when the library can't create
+    /// its graphics context or present to the window.</description></item>
     /// </list>
     /// </remarks>
-    public RenderSessionHandle AttachOffscreen(
-        OffscreenDescriptor descriptor,
-        RenderSessionAttachOptions options,
-        OffscreenDeviceHandle? device = null
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeOffscreenDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_offscreen(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            scope.UseOptional(device),
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of your OpenGL
-    /// textures.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_open_gl_borrowed_texture</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.OpenGlSupportedContextProviderMask()</c> lacks the
-    /// context's platform, or when the target supports none of the
-    /// <c>producer_sync_kinds</c> in <c>options</c>.</description></item>
-    /// </list>
-    /// </remarks>
-    public RenderSessionHandle AttachOpenGlBorrowedTexture(
-        OpenGlBorrowedTextureDescriptor descriptor,
+    public RenderSessionHandle Attach(
+        RenderTarget target,
+        GpuDeviceHandle? device,
         RenderSessionAttachOptions options
     )
     {
         using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeOpenGlBorrowedTextureDescriptor(descriptor, scope);
+        var nativeTarget = NativeRenderTarget(target, scope);
         var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
         MlnRenderSession outSession = default;
         mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_open_gl_borrowed_texture(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map to an OpenGL surface.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_open_gl_surface</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.OpenGlSupportedContextProviderMask()</c> lacks the
-    /// context's platform.</description></item>
-    /// </list>
-    /// </remarks>
-    public RenderSessionHandle AttachOpenGlSurface(
-        OpenGlSurfaceDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeOpenGlSurfaceDescriptor(descriptor, scope);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_open_gl_surface(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map into a ring of your Vulkan
-    /// images.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_vulkan_borrowed_texture</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.SupportedRenderBackendMask()</c> lacks
-    /// <c>RenderBackendFlag.Vulkan</c>, or when the target supports none of the
-    /// <c>producer_sync_kinds</c> in <c>options</c>.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("android")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public RenderSessionHandle AttachVulkanBorrowedTexture(
-        VulkanBorrowedTextureDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeVulkanBorrowedTextureDescriptor(descriptor, scope);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_vulkan_borrowed_texture(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that renders the map to a Vulkan surface.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_attach_vulkan_surface</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/surface_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when
-    /// <c>MaplibreNative.SupportedRenderBackendMask()</c> lacks
-    /// <c>RenderBackendFlag.Vulkan</c>.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("android")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    [global::System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public RenderSessionHandle AttachVulkanSurface(
-        VulkanSurfaceDescriptor descriptor,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeVulkanSurfaceDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_vulkan_surface(
-            Handle,
-            &nativeDescriptor,
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that presents the map to a Wayland surface, with a
-    /// graphics context that the library creates.
-    /// </summary>
-    /// <remarks>
-    /// <para>A Vulkan build presents with <c>device</c>, or, when <c>device</c>
-    /// is null, with a device that the library creates. An OpenGL build uses an
-    /// EGL context on the display, and <c>device</c> must be null. Attach with
-    /// <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>The session presents without waiting for the compositor, so demand
-    /// at most one frame per display refresh.</para>
-    /// <para>Keep the surface until a release or replacement of the target, or
-    /// a detach of the session, completes. Keep the display connected until the
-    /// session's detach completes. In an OpenGL build, if you also use EGL on
-    /// the display, initialize it before you attach.</para>
-    /// <para>See <c>mln_map_attach_wayland_surface</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/wayland_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.Unsupported</c> when you created
-    /// <c>device</c> without
-    /// <c>VulkanDeviceOptions.Presentation</c>.</description></item>
-    /// <item><description><c>Status.Unsupported</c> when the GPU or the Vulkan
-    /// loader can't present to Wayland.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create the graphics context or present to the
-    /// surface.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    public RenderSessionHandle AttachWaylandSurface(
-        WaylandSurfaceDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeWaylandSurfaceDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_wayland_surface(
-            Handle,
-            &nativeDescriptor,
-            scope.UseOptional(device),
-            &nativeOptions,
-            &outSession,
-            NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        var nativeReady = nativePending.Submitted(nativeStatus);
-        scope.Accept();
-        return RenderSessionHandle.Adopt(this, outSession, nativeReady);
-    }
-
-    /// <summary>
-    /// Creates a session that presents the map to a Win32 window, with a
-    /// graphics context that the library creates.
-    /// </summary>
-    /// <remarks>
-    /// <para>A Vulkan build presents with <c>device</c>, or, when <c>device</c>
-    /// is null, with a device that the library creates. An OpenGL build uses a
-    /// WGL context, and <c>device</c> must be null. Attach with
-    /// <c>RenderDriverKind.CoreWorker</c>.</para>
-    /// <para>An OpenGL build sets the window's pixel format, so don't set one
-    /// yourself.</para>
-    /// <para>The session presents without waiting for the display, so demand at
-    /// most one frame per display refresh. While the window is minimized, frame
-    /// demands finish with <c>RenderResult.TargetNotReady</c>.</para>
-    /// <para>Keep the window until a release or replacement of the target, or a
-    /// detach of the session, completes.</para>
-    /// <para>See <c>mln_map_attach_win32_window</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/win32_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when <c>window</c>
-    /// isn't a window, or, in an OpenGL build, already has another pixel
-    /// format.</description></item>
-    /// <item><description><c>Status.InvalidState</c> when <c>window</c> is
-    /// minimized or has no client area.</description></item>
-    /// <item><description><c>Status.Unsupported</c> when you created
-    /// <c>device</c> without
-    /// <c>VulkanDeviceOptions.Presentation</c>.</description></item>
-    /// <item><description><c>Status.InvalidState</c> when <c>window</c> was
-    /// minimized before the attach ran.</description></item>
-    /// <item><description><c>Status.Unsupported</c> when the GPU or the Vulkan
-    /// loader can't present.</description></item>
-    /// <item><description><c>Status.NativeError</c> when the library can't
-    /// create the graphics context or present to the
-    /// window.</description></item>
-    /// </list>
-    /// </remarks>
-    [global::System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    public RenderSessionHandle AttachWin32Window(
-        Win32WindowDescriptor descriptor,
-        VulkanDeviceHandle? device,
-        RenderSessionAttachOptions options
-    )
-    {
-        using var scope = new NativeCallScope(this);
-        var nativeDescriptor = NativeWin32WindowDescriptor(descriptor);
-        var nativeOptions = NativeRenderSessionAttachOptions(options, scope);
-        MlnRenderSession outSession = default;
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_attach_win32_window(
-            Handle,
-            &nativeDescriptor,
+        var nativeStatus = NativeMethods.mln_map_attach(
+            NativeHandle,
+            &nativeTarget,
             scope.UseOptional(device),
             &nativeOptions,
             &outSession,
@@ -1061,7 +493,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_begin_command_group(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -1073,15 +505,14 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// </summary>
     /// <remarks>
     /// <para><c>geometry</c> is a GeoJSON geometry object with at least one
-    /// coordinate, not a feature. The camera keeps the map's bearing and pitch
-    /// unless <c>fitOptions</c> sets them, and its zoom stays within the map's
-    /// zoom limits.</para>
+    /// coordinate, not a feature. The camera is as
+    /// <c>MapHandle.CameraForLatLngBoundsAsync()</c> describes.</para>
     /// <para>See <c>mln_map_camera_for_geometry</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>fitOptions</c> leaves no room for the area.</description></item>
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area.</description></item>
     /// </list>
     /// </remarks>
     public Task<CameraOptions> CameraForGeometryAsync(
@@ -1095,7 +526,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             : NativeCameraFitOptions(fitOptions);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_camera_for_geometry(
-            Handle,
+            NativeHandle,
             scope.Utf8(geometry),
             fitOptions is null ? null : &nativeFitOptions,
             NativeCompletion.Start<CameraOptions>(
@@ -1116,15 +547,15 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// Computes a camera that fits <c>bounds</c> in the map's view.
     /// </summary>
     /// <remarks>
-    /// <para>The camera keeps the map's bearing and pitch unless
-    /// <c>fitOptions</c> sets them, and its zoom stays within the map's zoom
-    /// limits.</para>
+    /// <para>The camera sets the center, zoom, padding, bearing, and pitch, so
+    /// moving to it shows the view that it fits. Its zoom stays within the
+    /// map's zoom limits.</para>
     /// <para>See <c>mln_map_camera_for_lat_lng_bounds</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>fitOptions</c> leaves no room for the area.</description></item>
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area.</description></item>
     /// </list>
     /// </remarks>
     public Task<CameraOptions> CameraForLatLngBoundsAsync(
@@ -1138,7 +569,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             : NativeCameraFitOptions(fitOptions);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_camera_for_lat_lng_bounds(
-            Handle,
+            NativeHandle,
             NativeLatLngBounds(bounds),
             fitOptions is null ? null : &nativeFitOptions,
             NativeCompletion.Start<CameraOptions>(
@@ -1159,15 +590,14 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// Computes a camera that fits <c>coordinates</c> in the map's view.
     /// </summary>
     /// <remarks>
-    /// <para><c>coordinates</c> must not be empty. The camera keeps the map's
-    /// bearing and pitch unless <c>fitOptions</c> sets them, and its zoom stays
-    /// within the map's zoom limits.</para>
+    /// <para><c>coordinates</c> must not be empty. The camera is as
+    /// <c>MapHandle.CameraForLatLngBoundsAsync()</c> describes.</para>
     /// <para>See <c>mln_map_camera_for_lat_lngs</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>fitOptions</c> leaves no room for the area.</description></item>
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area.</description></item>
     /// </list>
     /// </remarks>
     public Task<CameraOptions> CameraForLatLngsAsync(
@@ -1181,7 +611,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             : NativeCameraFitOptions(fitOptions);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_camera_for_lat_lngs(
-            Handle,
+            NativeHandle,
             scope.Array<mln_lat_lng, LatLng>(
                 coordinates,
                 static (item, scope) => NativeLatLng(item)
@@ -1216,7 +646,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_cancel_camera_transitions(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -1238,7 +668,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_cancel_camera_transitions_with_id(
-            Handle,
+            NativeHandle,
             transitionId,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -1258,7 +688,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_dump_debug_logs(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -1277,7 +707,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_end_command_group(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -1298,8 +728,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>update</c> leaves no room for the area. The camera doesn't
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area. The camera doesn't
     /// move.</description></item>
     /// </list>
     /// </remarks>
@@ -1309,7 +739,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeUpdate = NativeCameraFitUpdate(update, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_fit_camera_to_geometry(
-            Handle,
+            NativeHandle,
             scope.Utf8(geometry),
             &nativeUpdate,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1331,8 +761,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>update</c> leaves no room for the area. The camera doesn't
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area. The camera doesn't
     /// move.</description></item>
     /// </list>
     /// </remarks>
@@ -1345,7 +775,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeUpdate = NativeCameraFitUpdate(update, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_fit_camera_to_lat_lng_bounds(
-            Handle,
+            NativeHandle,
             NativeLatLngBounds(bounds),
             &nativeUpdate,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1367,8 +797,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.InvalidArgument</c> when the padding in
-    /// <c>update</c> leaves no room for the area. The camera doesn't
+    /// <item><description><c>Status.InvalidArgument</c> when the padding and
+    /// margin leave no room for the area. The camera doesn't
     /// move.</description></item>
     /// </list>
     /// </remarks>
@@ -1381,7 +811,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeUpdate = NativeCameraFitUpdate(update, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_fit_camera_to_lat_lngs(
-            Handle,
+            NativeHandle,
             scope.Array<mln_lat_lng, LatLng>(
                 coordinates,
                 static (item, scope) => NativeLatLng(item)
@@ -1408,7 +838,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_camera(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<CameraQueryResult>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -1427,7 +857,9 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// Reads the state of a feature, as a JSON object.
     /// </summary>
     /// <remarks>
-    /// <para>The object is empty when the feature has no state.</para>
+    /// <para>The object is empty when the feature has no state, including after
+    /// its source leaves the style or a style loads, as
+    /// <c>MapHandle.SetFeatureStateAsync()</c> describes.</para>
     /// <para>See <c>mln_map_get_feature_state</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html">C API reference</see>.</para>
     /// </remarks>
@@ -1437,7 +869,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeSelector = NativeFeatureStateSelector(selector, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_feature_state(
-            Handle,
+            NativeHandle,
             &nativeSelector,
             NativeCompletion.Start<string>(
                 &nativeCompletion,
@@ -1465,7 +897,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_global_state(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<string>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -1500,7 +932,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_image_source_coordinates(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCompletion.Start<LatLng[]>(
                 &nativeCompletion,
@@ -1527,7 +959,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_loaded_style_json(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<string>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -1561,7 +993,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     {
         using var call = Enter(this);
         var outSnapshot = new mln_map_snapshot { size = (uint)sizeof(mln_map_snapshot) };
-        Check(NativeMethods.mln_map_get_snapshot(Handle, &outSnapshot, Diagnostic));
+        Check(NativeMethods.mln_map_get_snapshot(NativeHandle, &outSnapshot, Diagnostic));
         return CopyMapSnapshot(outSnapshot);
     }
 
@@ -1579,7 +1011,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_image(
-            Handle,
+            NativeHandle,
             scope.Utf8(imageId),
             NativeCompletion.Start<StyleImageInfo?>(
                 &nativeCompletion,
@@ -1609,7 +1041,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_layer(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             NativeCompletion.Start<StyleLayerInfo?>(
                 &nativeCompletion,
@@ -1640,7 +1072,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_layer_json(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             NativeCompletion.Start<string?>(
                 &nativeCompletion,
@@ -1661,8 +1093,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// </summary>
     /// <remarks>
     /// <para>The value can differ in form from the value that was set: a color
-    /// set as <c>"#ff0000"</c> reads back as <c>["rgba", 255, 0, 0,
-    /// 1]</c>.</para>
+    /// set as <c>"#ff0000"</c> reads back as <c>"rgba(255,0,0,1)"</c>.</para>
     /// <para>Completes with no value when the layer doesn't set the
     /// property.</para>
     /// <para>See <c>mln_map_get_style_layer_property</c> in the <see
@@ -1678,7 +1109,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_layer_property(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             scope.Utf8(propertyName),
             NativeCompletion.Start<string?>(
@@ -1696,23 +1127,30 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
-    /// Reads a property of the light of the map's style.
+    /// Reads a [root property](https://maplibre.org/maplibre-style-spec/root/)
+    /// of the map's style.
     /// </summary>
     /// <remarks>
     /// <para>The value can differ in form from the value that was set: a color
-    /// set as <c>"#ff0000"</c> reads back as <c>["rgba", 255, 0, 0,
-    /// 1]</c>.</para>
-    /// <para>Completes with no value when the light doesn't set the
-    /// property.</para>
-    /// <para>See <c>mln_map_get_style_light_property</c> in the <see
+    /// set as <c>"#ff0000"</c> reads back as <c>"rgba(255,0,0,1)"</c>.</para>
+    /// <para>Completes with no value when neither the style nor the library
+    /// sets the property. The library can give a property a value of its own,
+    /// such as a default <c>transition</c>.</para>
+    /// <para>See <c>mln_map_get_style_root_property</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html">C API reference</see>.</para>
+    /// <para>Errors:</para>
+    /// <list type="bullet">
+    /// <item><description><c>Status.InvalidArgument</c> when
+    /// <c>propertyName</c> isn't a root property, or is <c>sources</c> or
+    /// <c>layers</c>.</description></item>
+    /// </list>
     /// </remarks>
-    public Task<string?> GetStyleLightPropertyAsync(string propertyName)
+    public Task<string?> GetStyleRootPropertyAsync(string propertyName)
     {
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_get_style_light_property(
-            Handle,
+        var nativeStatus = NativeMethods.mln_map_get_style_root_property(
+            NativeHandle,
             scope.Utf8(propertyName),
             NativeCompletion.Start<string?>(
                 &nativeCompletion,
@@ -1745,7 +1183,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_source(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCompletion.Start<StyleSourceInfo?>(
                 &nativeCompletion,
@@ -1773,7 +1211,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_transition_options(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<StyleTransitionOptions>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -1802,7 +1240,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_get_style_url(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<string>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -1841,7 +1279,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_invalidate_custom_geometry_source_region(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeLatLngBounds(bounds),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1874,7 +1312,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_invalidate_custom_geometry_source_tile(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCanonicalTileId(tileId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1907,7 +1345,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_invalidate_custom_vector_source_region(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeLatLngBounds(bounds),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1939,7 +1377,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_invalidate_custom_vector_source_tile(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCanonicalTileId(tileId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -1964,7 +1402,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeCamera = NativeCameraOptions(camera);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_lat_lng_bounds_for_camera(
-            Handle,
+            NativeHandle,
             &nativeCamera,
             NativeCompletion.Start<LatLngBounds>(
                 &nativeCompletion,
@@ -1992,7 +1430,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_list_style_layers(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<StyleLayerInfo[]>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -2019,7 +1457,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_list_style_sources(
-            Handle,
+            NativeHandle,
             NativeCompletion.Start<StyleSourceInfo[]>(
                 &nativeCompletion,
                 static nativeResult =>
@@ -2056,13 +1494,51 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_move_style_layer(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             beforeLayerId is null ? default : scope.Utf8(beforeLayerId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
         return scope.Accepted(nativePending.Submitted(nativeStatus));
+    }
+
+    /// <summary>
+    /// Creates a projection that converts coordinates as a map does, for one
+    /// view of it.
+    /// </summary>
+    /// <remarks>
+    /// <para><c>view</c> is the view to convert for, such as a frame result's,
+    /// or null for the map's current view. Over terrain, coordinates convert on
+    /// the ground that the map drew. The projection doesn't follow the map, so
+    /// create a new one after the map's view or terrain changes.</para>
+    /// <para>When the map's style projection is a registered one, such as
+    /// <c>identity</c>, coordinates convert in it for any <c>view</c>, even one
+    /// from before the style projection changed: a view doesn't record a
+    /// registered projection.</para>
+    /// <para>See <c>mln_map_projection_create</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
+    /// <para>Errors:</para>
+    /// <list type="bullet">
+    /// <item><description><c>Status.InvalidState</c> until
+    /// <c>RuntimeHandle.CreateMap()</c> completes with
+    /// <c>Status.Ok</c>.</description></item>
+    /// </list>
+    /// </remarks>
+    public MapProjectionHandle ProjectionCreate(MapView? view = null)
+    {
+        using var call = Enter(this);
+        var nativeView = view is null ? default(mln_map_view) : NativeMapView(view.Value);
+        MlnMapProjection outProjection = default;
+        Check(
+            NativeMethods.mln_map_projection_create(
+                NativeHandle,
+                view is null ? null : &nativeView,
+                &outProjection,
+                Diagnostic
+            )
+        );
+        return MapProjectionHandle.Adopt(outProjection);
     }
 
     /// <summary>
@@ -2106,7 +1582,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeSelector = NativeFeatureStateSelector(selector, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_remove_feature_state(
-            Handle,
+            NativeHandle,
             &nativeSelector,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2134,7 +1610,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_remove_style_image(
-            Handle,
+            NativeHandle,
             scope.Utf8(imageId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2162,7 +1638,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_remove_style_layer(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2190,7 +1666,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_remove_style_source(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2210,7 +1686,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_request_repaint(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2222,7 +1698,27 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// </summary>
     /// <remarks>
     /// <para>The map's render session draws the image once every resource that
-    /// the image needs has loaded.</para>
+    /// the image needs has loaded. While the image waits, the session holds a
+    /// demand of its own for it, whose frame result carries
+    /// <c>MaplibreNative.FrameDemandTokenStillImage</c>:</para>
+    /// <list type="bullet">
+    /// <item><description>It waits for the map to load what the image needs,
+    /// and while every texture of a borrowed ring holds a
+    /// frame.</description></item>
+    /// <item><description>It finishes with the image's frame, and the image
+    /// completes once that frame's result is queued. Frames of your own demands
+    /// complete no image.</description></item>
+    /// <item><description>Your demands never replace it, nor it
+    /// them.</description></item>
+    /// <item><description><c>RenderSessionHandle.BarrierAsync()</c> ends it
+    /// with <c>RenderResult.NoUpdate</c>, and a detach or
+    /// <c>RenderSessionHandle.ReleaseTargetAsync()</c> ends it with
+    /// <c>RenderResult.TargetNotReady</c>. The image gets a new demand once the
+    /// barrier runs, the session has a target again, or the next session
+    /// attaches.</description></item>
+    /// <item><description>An image that fails ends its demand with
+    /// <c>RenderResult.NoUpdate</c>.</description></item>
+    /// </list>
     /// <para>See <c>mln_map_request_still_image</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
@@ -2230,7 +1726,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// <item><description><c>Status.Cancelled</c> when the map is released
     /// before the image is done.</description></item>
     /// <item><description><c>Status.NativeError</c> when the style or a
-    /// resource that the image needs fails to load.</description></item>
+    /// resource that the image needs fails to load, or rendering the image
+    /// fails on the GPU.</description></item>
     /// </list>
     /// </remarks>
     public Task RequestStillImageAsync()
@@ -2238,7 +1735,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_request_still_image(
-            Handle,
+            NativeHandle,
             NativeCompletion.StartUnit(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2246,12 +1743,12 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
-    /// Sets the map's size.
+    /// Sets the map's size and scale factor.
     /// </summary>
     /// <remarks>
-    /// <para>A map with a render session takes its size from the session, so
-    /// resize the session with <c>RenderSessionHandle.ResizeAsync()</c>
-    /// instead.</para>
+    /// <para>The map keeps its loaded tiles. A map with a render session takes
+    /// its size and scale factor from the session, so resize the session with
+    /// <c>RenderSessionHandle.ResizeAsync()</c> instead.</para>
     /// <para>See <c>mln_map_resize</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
@@ -2262,13 +1759,13 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// attached to the map before the resize applied.</description></item>
     /// </list>
     /// </remarks>
-    public Task<CommandCompletion> ResizeAsync(LogicalSize logicalSize)
+    public Task<CommandCompletion> ResizeAsync(LogicalExtent extent)
     {
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_resize(
-            Handle,
-            NativeLogicalSize(logicalSize),
+            NativeHandle,
+            NativeLogicalExtent(extent),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2283,6 +1780,13 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// When the camera is outside the new limits, it moves inside them.</para>
     /// <para>See <c>mln_map_set_bounds</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
+    /// <para>Errors:</para>
+    /// <list type="bullet">
+    /// <item><description><c>Status.InvalidArgument</c>, changing nothing, when
+    /// the minimum zoom would be above the maximum zoom, the minimum pitch
+    /// above the maximum pitch, or the maximum zoom below the lowest zoom the
+    /// map can show at its size.</description></item>
+    /// </list>
     /// </remarks>
     public Task<CommandCompletion> SetBoundsAsync(BoundOptions options)
     {
@@ -2290,32 +1794,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeBoundOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_bounds(
-            Handle,
+            NativeHandle,
             &nativeOptions,
-            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        return scope.Accepted(nativePending.Submitted(nativeStatus));
-    }
-
-    /// <summary>
-    /// Keeps the camera's center on the terrain and its eye above it.
-    /// </summary>
-    /// <remarks>
-    /// <para>While <c>clamped</c> is true and the style has terrain, the
-    /// camera's center follows the ground under it, and the camera's eye stays
-    /// at least 20 meters over the ground read from the loaded elevation tiles,
-    /// whatever the pitch. Off by default.</para>
-    /// <para>See <c>mln_map_set_center_clamped_to_ground</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
-    /// </remarks>
-    public Task<CommandCompletion> SetCenterClampedToGroundAsync(bool clamped)
-    {
-        using var scope = new NativeCallScope(this);
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_set_center_clamped_to_ground(
-            Handle,
-            (byte)(clamped ? 1 : 0),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2349,7 +1829,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_custom_geometry_source_tile_data(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCanonicalTileId(tileId),
             scope.Utf8(data),
@@ -2383,7 +1863,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_custom_geometry_source_tile_error(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCanonicalTileId(tileId),
             scope.Utf8(message),
@@ -2422,7 +1902,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             using var scope = new NativeCallScope(this);
             mln_completion nativeCompletion;
             var nativeStatus = NativeMethods.mln_map_set_custom_vector_source_tile_data(
-                Handle,
+                NativeHandle,
                 scope.Utf8(sourceId),
                 NativeCanonicalTileId(tileId),
                 (mln_style_vector_tile_encoding)encoding,
@@ -2457,31 +1937,10 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_custom_vector_source_tile_error(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             NativeCanonicalTileId(tileId),
             scope.Utf8(message),
-            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        return scope.Accepted(nativePending.Submitted(nativeStatus));
-    }
-
-    /// <summary>
-    /// Draws debugging overlays, such as tile borders, on the map.
-    /// </summary>
-    /// <remarks>
-    /// <para><c>flags</c> replaces the overlays set before.</para>
-    /// <para>See <c>mln_map_set_debug_flags</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.</para>
-    /// </remarks>
-    public Task<CommandCompletion> SetDebugFlagsAsync(MapDebugFlag flags)
-    {
-        using var scope = new NativeCallScope(this);
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_set_debug_flags(
-            Handle,
-            (uint)flags,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2500,7 +1959,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_event_mask(
-            Handle,
+            NativeHandle,
             (ulong)mask,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2514,6 +1973,14 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// <remarks>
     /// <para><c>state</c> is a JSON object. Its keys replace the same keys in
     /// the feature's state, and the other keys stay.</para>
+    /// <para>The map keeps the state until it is removed, its source leaves the
+    /// style, or a style loads. <c>MapHandle.RemoveStyleSourceAsync()</c>
+    /// removes the state of the source's features, and a style that loads
+    /// removes the state of every source, so a later source with the same ID
+    /// starts with no state. To set state for a new style's sources, wait until
+    /// <c>MapHandle.SetStyleUrlAsync()</c> or
+    /// <c>MapHandle.SetStyleJsonAsync()</c> completes. The style load removes
+    /// state set before then.</para>
     /// <para>See <c>mln_map_set_feature_state</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html">C API reference</see>.</para>
     /// </remarks>
@@ -2523,7 +1990,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeSelector = NativeFeatureStateSelector(selector, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_feature_state(
-            Handle,
+            NativeHandle,
             &nativeSelector,
             scope.Utf8(state),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2548,7 +2015,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeFreeCameraOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_free_camera_options(
-            Handle,
+            NativeHandle,
             &nativeOptions,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2594,7 +2061,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_geo_json_source_data(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Utf8(data),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2633,7 +2100,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_geo_json_source_synchronous_tiling(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             (byte)(enabled ? 1 : 0),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2664,7 +2131,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_geo_json_source_url(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Utf8(url),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2693,7 +2160,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_global_state_property(
-            Handle,
+            NativeHandle,
             scope.Utf8(propertyName),
             scope.Utf8(value),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2729,7 +2196,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_image_source_coordinates(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Array<mln_lat_lng, LatLng>(
                 coordinates,
@@ -2768,7 +2235,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeImage = NativePremultipliedRgba8Image(image, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_image_source_image(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             &nativeImage,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2799,7 +2266,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_image_source_url(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             scope.Utf8(url),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -2824,28 +2291,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeProjectionModeOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_projection_mode(
-            Handle,
+            NativeHandle,
             &nativeOptions,
-            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        return scope.Accepted(nativePending.Submitted(nativeStatus));
-    }
-
-    /// <summary>
-    /// Shows or hides an overlay of rendering statistics on the map.
-    /// </summary>
-    /// <remarks>
-    /// See <c>mln_map_set_rendering_stats_view_enabled</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/camera_8h.html">C API reference</see>.
-    /// </remarks>
-    public Task<CommandCompletion> SetRenderingStatsViewEnabledAsync(bool enabled)
-    {
-        using var scope = new NativeCallScope(this);
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_set_rendering_stats_view_enabled(
-            Handle,
-            (byte)(enabled ? 1 : 0),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
         );
@@ -2879,7 +2326,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             : NativeStyleImageOptions(options, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_image(
-            Handle,
+            NativeHandle,
             scope.Utf8(imageId),
             &nativeImage,
             options is null ? null : &nativeOptions,
@@ -2900,8 +2347,8 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
-    /// <item><description><c>Status.NativeError</c> when <c>json</c> isn't a
-    /// valid style. The map keeps its current style.</description></item>
+    /// <item><description><c>Status.InvalidArgument</c> when <c>json</c> isn't
+    /// a valid style. The map keeps its current style.</description></item>
     /// </list>
     /// </remarks>
     public Task<CommandCompletion> SetStyleJsonAsync(string json)
@@ -2909,7 +2356,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_json(
-            Handle,
+            NativeHandle,
             scope.Utf8(json),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -2922,10 +2369,11 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     /// </summary>
     /// <remarks>
     /// <para><c>propertyName</c> is one of the layer's layout or paint
-    /// [properties](https://maplibre.org/maplibre-style-spec/layers/), or
+    /// [properties](https://maplibre.org/maplibre-style-spec/layers/),
     /// <c>filter</c>, <c>minzoom</c>, <c>maxzoom</c>, <c>source</c>, or
-    /// <c>source-layer</c>. A null <c>value</c> resets any of these but
-    /// <c>source</c> and <c>source-layer</c> to its default.</para>
+    /// <c>source-layer</c>, or an extension's member, named
+    /// <c>&lt;namespace&gt;:&lt;name&gt;</c>. A null <c>value</c> resets any of
+    /// these but <c>source</c> and <c>source-layer</c> to its default.</para>
     /// <para>See <c>mln_map_set_style_layer_property</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
@@ -2946,7 +2394,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_layer_property(
-            Handle,
+            NativeHandle,
             scope.Utf8(layerId),
             scope.Utf8(propertyName),
             scope.Utf8(value),
@@ -2957,51 +2405,38 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
     }
 
     /// <summary>
-    /// Replaces the [light](https://maplibre.org/maplibre-style-spec/light/) of
-    /// the map's style.
+    /// Sets a [root property](https://maplibre.org/maplibre-style-spec/root/)
+    /// of the map's style, such as <c>light</c>, <c>sky</c>, <c>projection</c>,
+    /// or <c>terrain</c>, without reloading the style.
     /// </summary>
     /// <remarks>
-    /// <para>See <c>mln_map_set_style_light_json</c> in the <see
+    /// <para><c>propertyName</c> is a root property other than <c>sources</c>
+    /// and <c>layers</c>, which the source and layer calls change, or an
+    /// extension's member, named <c>&lt;namespace&gt;:&lt;name&gt;</c>. A null
+    /// <c>value</c> resets the property to its default, as if the style didn't
+    /// set it.</para>
+    /// <para>See <c>mln_map_set_style_root_property</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html">C API reference</see>.</para>
     /// <para>Errors:</para>
     /// <list type="bullet">
+    /// <item><description><c>Status.InvalidArgument</c> when
+    /// <c>propertyName</c> isn't a root property, is <c>sources</c> or
+    /// <c>layers</c>, or when <c>value</c> isn't a valid value for
+    /// it.</description></item>
+    /// <item><description><c>Status.Unsupported</c> when the library can't
+    /// change the property while the style is loaded. Load a style that sets it
+    /// instead.</description></item>
     /// <item><description><c>Status.InvalidState</c> while the style isn't
     /// loaded, as <c>MapHandle.SetStyleUrlAsync()</c>
     /// describes.</description></item>
     /// </list>
     /// </remarks>
-    public Task<CommandCompletion> SetStyleLightJsonAsync(string lightJson)
+    public Task<CommandCompletion> SetStyleRootPropertyAsync(string propertyName, string value)
     {
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_set_style_light_json(
-            Handle,
-            scope.Utf8(lightJson),
-            NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
-            Diagnostic
-        );
-        return scope.Accepted(nativePending.Submitted(nativeStatus));
-    }
-
-    /// <summary>
-    /// Sets a property of the light of the map's style.
-    /// </summary>
-    /// <remarks>
-    /// <para>See <c>mln_map_set_style_light_property</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/style_8h.html">C API reference</see>.</para>
-    /// <para>Errors:</para>
-    /// <list type="bullet">
-    /// <item><description><c>Status.InvalidState</c> while the style isn't
-    /// loaded, as <c>MapHandle.SetStyleUrlAsync()</c>
-    /// describes.</description></item>
-    /// </list>
-    /// </remarks>
-    public Task<CommandCompletion> SetStyleLightPropertyAsync(string propertyName, string value)
-    {
-        using var scope = new NativeCallScope(this);
-        mln_completion nativeCompletion;
-        var nativeStatus = NativeMethods.mln_map_set_style_light_property(
-            Handle,
+        var nativeStatus = NativeMethods.mln_map_set_style_root_property(
+            NativeHandle,
             scope.Utf8(propertyName),
             scope.Utf8(value),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -3032,7 +2467,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_source_volatile(
-            Handle,
+            NativeHandle,
             scope.Utf8(sourceId),
             (byte)(isVolatile ? 1 : 0),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
@@ -3060,7 +2495,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeStyleTransitionOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_transition_options(
-            Handle,
+            NativeHandle,
             &nativeOptions,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -3096,7 +2531,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         using var scope = new NativeCallScope(this);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_style_url(
-            Handle,
+            NativeHandle,
             scope.Utf8(url),
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -3119,7 +2554,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeMapTileOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_tile_options(
-            Handle,
+            NativeHandle,
             &nativeOptions,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -3142,7 +2577,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeOptions = NativeMapViewportOptions(options);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_set_viewport_options(
-            Handle,
+            NativeHandle,
             &nativeOptions,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -3168,7 +2603,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         var nativeUpdate = NativeCameraUpdate(update, scope);
         mln_completion nativeCompletion;
         var nativeStatus = NativeMethods.mln_map_update_camera(
-            Handle,
+            NativeHandle,
             &nativeUpdate,
             NativeCompletion.StartCommand(&nativeCompletion, out var nativePending),
             Diagnostic
@@ -3197,7 +2632,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void AddCustomGeometrySource(string sourceId, CustomGeometrySourceOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeCustomGeometrySourceOptions(options, scope);
             Check(
@@ -3212,9 +2647,27 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             scope.Accept();
         }
 
+        public void AddCustomLayer(string layerId, string? beforeLayerId, CustomLayerHost host)
+        {
+            var receiverHandle = owner.NativeHandle;
+            using var scope = new NativeCallScope(owner);
+            var nativeHost = NativeCustomLayerHost(host, scope);
+            Check(
+                NativeMethods.mln_map_add_custom_layer(
+                    receiverHandle,
+                    scope.Utf8(layerId),
+                    beforeLayerId is null ? default : scope.Utf8(beforeLayerId),
+                    &nativeHost,
+                    null,
+                    Diagnostic
+                )
+            );
+            scope.Accept();
+        }
+
         public void AddCustomVectorSource(string sourceId, CustomVectorSourceOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeCustomVectorSourceOptions(options, scope);
             Check(
@@ -3235,7 +2688,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             string? attribution = null
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = options is null
                 ? default(mln_geo_json_source_options)
@@ -3259,7 +2712,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             PremultipliedRgba8Image image
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeImage = NativePremultipliedRgba8Image(image, scope);
             Check(
@@ -3281,7 +2734,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void AddStyleLayerJson(string layerJson, string? beforeLayerId = null)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_add_style_layer_json(
@@ -3297,7 +2750,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void AddStyleSourceJson(string sourceId, string sourceJson)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_add_style_source_json(
@@ -3313,7 +2766,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void ApplyCameraDelta(CameraDelta delta)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeDelta = NativeCameraDelta(delta, scope);
             Check(
@@ -3329,7 +2782,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void BeginCommandGroup()
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(NativeMethods.mln_map_begin_command_group(receiverHandle, null, Diagnostic));
             scope.Accept();
@@ -3337,7 +2790,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void CancelCameraTransitions()
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_cancel_camera_transitions(receiverHandle, null, Diagnostic)
@@ -3347,7 +2800,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void CancelCameraTransitionsWithId(ulong transitionId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_cancel_camera_transitions_with_id(
@@ -3362,7 +2815,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void DumpDebugLogs()
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(NativeMethods.mln_map_dump_debug_logs(receiverHandle, null, Diagnostic));
             scope.Accept();
@@ -3370,7 +2823,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void EndCommandGroup()
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(NativeMethods.mln_map_end_command_group(receiverHandle, null, Diagnostic));
             scope.Accept();
@@ -3378,7 +2831,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void FitCameraToGeometry(string geometry, CameraFitUpdate update)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeUpdate = NativeCameraFitUpdate(update, scope);
             Check(
@@ -3395,7 +2848,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void FitCameraToLatLngBounds(LatLngBounds bounds, CameraFitUpdate update)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeUpdate = NativeCameraFitUpdate(update, scope);
             Check(
@@ -3412,7 +2865,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void FitCameraToLatLngs(LatLng[] coordinates, CameraFitUpdate update)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeUpdate = NativeCameraFitUpdate(update, scope);
             Check(
@@ -3433,7 +2886,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void InvalidateCustomGeometrySourceRegion(string sourceId, LatLngBounds bounds)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_invalidate_custom_geometry_source_region(
@@ -3449,7 +2902,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void InvalidateCustomGeometrySourceTile(string sourceId, CanonicalTileId tileId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_invalidate_custom_geometry_source_tile(
@@ -3465,7 +2918,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void InvalidateCustomVectorSourceRegion(string sourceId, LatLngBounds bounds)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_invalidate_custom_vector_source_region(
@@ -3481,7 +2934,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void InvalidateCustomVectorSourceTile(string sourceId, CanonicalTileId tileId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_invalidate_custom_vector_source_tile(
@@ -3497,7 +2950,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void MoveStyleLayer(string layerId, string? beforeLayerId = null)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_move_style_layer(
@@ -3513,7 +2966,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void RemoveFeatureState(FeatureStateSelector selector)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeSelector = NativeFeatureStateSelector(selector, scope);
             Check(
@@ -3529,7 +2982,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void RemoveStyleImage(string imageId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_remove_style_image(
@@ -3544,7 +2997,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void RemoveStyleLayer(string layerId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_remove_style_layer(
@@ -3559,7 +3012,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void RemoveStyleSource(string sourceId)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_remove_style_source(
@@ -3574,20 +3027,20 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void RequestRepaint()
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(NativeMethods.mln_map_request_repaint(receiverHandle, null, Diagnostic));
             scope.Accept();
         }
 
-        public void Resize(LogicalSize logicalSize)
+        public void Resize(LogicalExtent extent)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_resize(
                     receiverHandle,
-                    NativeLogicalSize(logicalSize),
+                    NativeLogicalExtent(extent),
                     null,
                     Diagnostic
                 )
@@ -3597,26 +3050,11 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetBounds(BoundOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeBoundOptions(options);
             Check(
                 NativeMethods.mln_map_set_bounds(receiverHandle, &nativeOptions, null, Diagnostic)
-            );
-            scope.Accept();
-        }
-
-        public void SetCenterClampedToGround(bool clamped)
-        {
-            var receiverHandle = owner.Handle;
-            using var scope = new NativeCallScope(owner);
-            Check(
-                NativeMethods.mln_map_set_center_clamped_to_ground(
-                    receiverHandle,
-                    (byte)(clamped ? 1 : 0),
-                    null,
-                    Diagnostic
-                )
             );
             scope.Accept();
         }
@@ -3627,7 +3065,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             string data
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_custom_geometry_source_tile_data(
@@ -3648,7 +3086,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             string message
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_custom_geometry_source_tile_error(
@@ -3672,7 +3110,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
         {
             fixed (byte* pinnedData = data)
             {
-                var receiverHandle = owner.Handle;
+                var receiverHandle = owner.NativeHandle;
                 using var scope = new NativeCallScope(owner);
                 Check(
                     NativeMethods.mln_map_set_custom_vector_source_tile_data(
@@ -3695,7 +3133,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             string message
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_custom_vector_source_tile_error(
@@ -3710,19 +3148,9 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             scope.Accept();
         }
 
-        public void SetDebugFlags(MapDebugFlag flags)
-        {
-            var receiverHandle = owner.Handle;
-            using var scope = new NativeCallScope(owner);
-            Check(
-                NativeMethods.mln_map_set_debug_flags(receiverHandle, (uint)flags, null, Diagnostic)
-            );
-            scope.Accept();
-        }
-
         public void SetEventMask(RuntimeEventFlag mask)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_event_mask(receiverHandle, (ulong)mask, null, Diagnostic)
@@ -3732,7 +3160,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetFeatureState(FeatureStateSelector selector, string state)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeSelector = NativeFeatureStateSelector(selector, scope);
             Check(
@@ -3749,7 +3177,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetFreeCameraOptions(FreeCameraOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeFreeCameraOptions(options);
             Check(
@@ -3765,7 +3193,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetGeoJsonSourceData(string sourceId, string data)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_geo_json_source_data(
@@ -3781,7 +3209,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetGeoJsonSourceSynchronousTiling(string sourceId, bool enabled)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_geo_json_source_synchronous_tiling(
@@ -3797,7 +3225,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetGeoJsonSourceUrl(string sourceId, string url)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_geo_json_source_url(
@@ -3813,7 +3241,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetGlobalStateProperty(string propertyName, string value)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_global_state_property(
@@ -3829,7 +3257,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetImageSourceCoordinates(string sourceId, LatLng[] coordinates)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_image_source_coordinates(
@@ -3849,7 +3277,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetImageSourceImage(string sourceId, PremultipliedRgba8Image image)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeImage = NativePremultipliedRgba8Image(image, scope);
             Check(
@@ -3866,7 +3294,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetImageSourceUrl(string sourceId, string url)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_image_source_url(
@@ -3882,7 +3310,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetProjectionMode(ProjectionModeOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeProjectionModeOptions(options);
             Check(
@@ -3896,28 +3324,13 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             scope.Accept();
         }
 
-        public void SetRenderingStatsViewEnabled(bool enabled)
-        {
-            var receiverHandle = owner.Handle;
-            using var scope = new NativeCallScope(owner);
-            Check(
-                NativeMethods.mln_map_set_rendering_stats_view_enabled(
-                    receiverHandle,
-                    (byte)(enabled ? 1 : 0),
-                    null,
-                    Diagnostic
-                )
-            );
-            scope.Accept();
-        }
-
         public void SetStyleImage(
             string imageId,
             PremultipliedRgba8Image image,
             StyleImageOptions? options = null
         )
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeImage = NativePremultipliedRgba8Image(image, scope);
             var nativeOptions = options is null
@@ -3938,7 +3351,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetStyleJson(string json)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_style_json(
@@ -3953,7 +3366,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetStyleLayerProperty(string layerId, string propertyName, string value)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_style_layer_property(
@@ -3968,27 +3381,12 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
             scope.Accept();
         }
 
-        public void SetStyleLightJson(string lightJson)
+        public void SetStyleRootProperty(string propertyName, string value)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
-                NativeMethods.mln_map_set_style_light_json(
-                    receiverHandle,
-                    scope.Utf8(lightJson),
-                    null,
-                    Diagnostic
-                )
-            );
-            scope.Accept();
-        }
-
-        public void SetStyleLightProperty(string propertyName, string value)
-        {
-            var receiverHandle = owner.Handle;
-            using var scope = new NativeCallScope(owner);
-            Check(
-                NativeMethods.mln_map_set_style_light_property(
+                NativeMethods.mln_map_set_style_root_property(
                     receiverHandle,
                     scope.Utf8(propertyName),
                     scope.Utf8(value),
@@ -4001,7 +3399,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetStyleSourceVolatile(string sourceId, bool isVolatile)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_style_source_volatile(
@@ -4017,7 +3415,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetStyleTransitionOptions(StyleTransitionOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeStyleTransitionOptions(options);
             Check(
@@ -4033,7 +3431,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetStyleUrl(string url)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             Check(
                 NativeMethods.mln_map_set_style_url(
@@ -4048,7 +3446,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetTileOptions(MapTileOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeMapTileOptions(options);
             Check(
@@ -4064,7 +3462,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void SetViewportOptions(MapViewportOptions options)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeOptions = NativeMapViewportOptions(options);
             Check(
@@ -4080,7 +3478,7 @@ public sealed unsafe partial class MapHandle : IDisposable, IAsyncDisposable, IN
 
         public void UpdateCamera(CameraUpdate update)
         {
-            var receiverHandle = owner.Handle;
+            var receiverHandle = owner.NativeHandle;
             using var scope = new NativeCallScope(owner);
             var nativeUpdate = NativeCameraUpdate(update, scope);
             Check(

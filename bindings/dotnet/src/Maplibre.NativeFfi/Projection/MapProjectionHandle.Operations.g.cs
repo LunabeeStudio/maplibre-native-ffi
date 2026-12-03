@@ -35,7 +35,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     }
 
     NativeHandleState<MlnMapProjection> INativeOwner<MlnMapProjection>.State => state;
-    internal MlnMapProjection Handle => state.Handle;
+    internal MlnMapProjection NativeHandle => state.Handle;
 
     /// <summary>
     /// The native handle value. It stays readable after release.
@@ -58,25 +58,6 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     }
 
     /// <summary>
-    /// Creates a projection that converts coordinates for one view of a map.
-    /// </summary>
-    /// <remarks>
-    /// <para>Create it from the <c>view</c> of an <c>MapSnapshot</c> or an
-    /// <c>RenderFrameResult</c>. The projection doesn't follow the map, so
-    /// create a new one after the map's camera or size changes.</para>
-    /// <para>See <c>mln_map_projection_create</c> in the <see
-    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
-    /// </remarks>
-    public static MapProjectionHandle Create(MapView view)
-    {
-        using var call = Enter(null);
-        var nativeView = NativeMapView(view);
-        MlnMapProjection outProjection = default;
-        Check(NativeMethods.mln_map_projection_create(&nativeView, &outProjection, Diagnostic));
-        return MapProjectionHandle.Adopt(outProjection);
-    }
-
-    /// <summary>
     /// Reads the projection's camera.
     /// </summary>
     /// <remarks>
@@ -90,8 +71,57 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         {
             size = (uint)sizeof(mln_map_projection_camera_result),
         };
-        Check(NativeMethods.mln_map_projection_get_camera(Handle, &outResult, Diagnostic));
+        Check(NativeMethods.mln_map_projection_get_camera(NativeHandle, &outResult, Diagnostic));
         return CopyMapProjectionCameraResult(outResult);
+    }
+
+    /// <summary>
+    /// Reads the height of the terrain that the map drew at a coordinate.
+    /// </summary>
+    /// <remarks>
+    /// See <c>mln_map_projection_get_terrain_elevation</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.
+    /// </remarks>
+    public MapProjectionTerrainElevationResult GetTerrainElevation(LatLng coordinate)
+    {
+        using var call = Enter(this);
+        var outResult = new mln_map_projection_terrain_elevation_result
+        {
+            size = (uint)sizeof(mln_map_projection_terrain_elevation_result),
+        };
+        Check(
+            NativeMethods.mln_map_projection_get_terrain_elevation(
+                NativeHandle,
+                NativeLatLng(coordinate),
+                &outResult,
+                Diagnostic
+            )
+        );
+        return CopyMapProjectionTerrainElevationResult(outResult);
+    }
+
+    /// <summary>
+    /// Reports whether the globe hides a coordinate from the camera.
+    /// </summary>
+    /// <remarks>
+    /// <para>Mercator hides nothing, so this reports false unless the view's
+    /// style projection draws a globe.</para>
+    /// <para>See <c>mln_map_projection_is_location_occluded</c> in the <see
+    /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
+    /// </remarks>
+    public bool IsLocationOccluded(LatLng coordinate)
+    {
+        using var call = Enter(this);
+        bool outOccluded = default;
+        Check(
+            NativeMethods.mln_map_projection_is_location_occluded(
+                NativeHandle,
+                NativeLatLng(coordinate),
+                &outOccluded,
+                Diagnostic
+            )
+        );
+        return outOccluded;
     }
 
     /// <summary>
@@ -108,7 +138,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outCoordinate = default(mln_lat_lng);
         Check(
             NativeMethods.mln_map_projection_lat_lng_for_pixel(
-                Handle,
+                NativeHandle,
                 NativeScreenPoint(point),
                 &outCoordinate,
                 Diagnostic
@@ -133,7 +163,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outCoordinate = default(mln_lat_lng);
         Check(
             NativeMethods.mln_map_projection_lat_lng_for_pixel_unwrapped(
-                Handle,
+                NativeHandle,
                 NativeScreenPoint(point),
                 &outCoordinate,
                 Diagnostic
@@ -156,7 +186,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outCoordinates = scope.OutputArray<mln_lat_lng>(points.Length);
         Check(
             NativeMethods.mln_map_projection_lat_lngs_for_pixels(
-                Handle,
+                NativeHandle,
                 scope.Array<mln_screen_point, ScreenPoint>(
                     points,
                     static (item, scope) => NativeScreenPoint(item)
@@ -188,7 +218,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outCoordinates = scope.OutputArray<mln_lat_lng>(points.Length);
         Check(
             NativeMethods.mln_map_projection_lat_lngs_for_pixels_unwrapped(
-                Handle,
+                NativeHandle,
                 scope.Array<mln_screen_point, ScreenPoint>(
                     points,
                     static (item, scope) => NativeScreenPoint(item)
@@ -212,6 +242,12 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     /// </summary>
     /// <remarks>
     /// <para>The result ignores the camera's pitch.</para>
+    /// <para>When the map's style projection is a registered one, such as
+    /// <c>identity</c>, a pixel can cover more meters in one direction than in
+    /// another. The result is then the meters that a pixel covers from left to
+    /// right on the screen, at <c>latitude</c> on the longitude of the camera's
+    /// center, which a scale bar or an accuracy circle there measures
+    /// with.</para>
     /// <para>See <c>mln_map_projection_meters_per_pixel_at_latitude</c> in the
     /// <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
@@ -222,7 +258,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         double outMetersPerPixel = default;
         Check(
             NativeMethods.mln_map_projection_meters_per_pixel_at_latitude(
-                Handle,
+                NativeHandle,
                 latitude,
                 &outMetersPerPixel,
                 Diagnostic
@@ -235,8 +271,10 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     /// Finds the screen point of a coordinate.
     /// </summary>
     /// <remarks>
-    /// <para>The point is in the copy of the world nearest the camera's
-    /// center.</para>
+    /// <para>The point is in the copy of the world nearest the camera's center.
+    /// On a globe, a coordinate on the far side also gets a point;
+    /// <c>MapProjectionHandle.IsLocationOccluded()</c> says whether the globe
+    /// hides it.</para>
     /// <para>See <c>mln_map_projection_pixel_for_lat_lng</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
     /// </remarks>
@@ -246,7 +284,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outPoint = default(mln_screen_point);
         Check(
             NativeMethods.mln_map_projection_pixel_for_lat_lng(
-                Handle,
+                NativeHandle,
                 NativeLatLng(coordinate),
                 &outPoint,
                 Diagnostic
@@ -269,7 +307,7 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
         var outPoints = scope.OutputArray<mln_screen_point>(coordinates.Length);
         Check(
             NativeMethods.mln_map_projection_pixels_for_lat_lngs(
-                Handle,
+                NativeHandle,
                 scope.Array<mln_lat_lng, LatLng>(
                     coordinates,
                     static (item, scope) => NativeLatLng(item)
@@ -303,8 +341,9 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     /// Moves the projection's camera, without changing the map.
     /// </summary>
     /// <remarks>
-    /// <para>Camera fields that <c>camera</c> doesn't set keep their
-    /// values.</para>
+    /// <para>Camera fields that <c>camera</c> doesn't set keep their values.
+    /// The style projection stays as the view had it, even at another
+    /// zoom.</para>
     /// <para>See <c>mln_map_projection_set_camera</c> in the <see
     /// href="https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html">C API reference</see>.</para>
     /// </remarks>
@@ -312,6 +351,6 @@ public sealed unsafe partial class MapProjectionHandle : IDisposable, INativeOwn
     {
         using var call = Enter(this);
         var nativeCamera = NativeCameraOptions(camera);
-        Check(NativeMethods.mln_map_projection_set_camera(Handle, &nativeCamera, Diagnostic));
+        Check(NativeMethods.mln_map_projection_set_camera(NativeHandle, &nativeCamera, Diagnostic));
     }
 }

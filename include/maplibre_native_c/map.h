@@ -44,6 +44,7 @@ typedef enum MLN_BINDING("kind=bitmask") mln_animation_option_field : uint32_t {
   MLN_ANIMATION_OPTION_MIN_ZOOM = 1U << 2U,
   MLN_ANIMATION_OPTION_EASING = 1U << 3U,
   MLN_ANIMATION_OPTION_TRANSITION_ID = 1U << 4U,
+  MLN_ANIMATION_OPTION_MAX_DURATION = 1U << 5U,
 } mln_animation_option_field;
 
 /** A set of mln_animation_option_field bits. */
@@ -53,9 +54,11 @@ typedef uint32_t mln_animation_option_fields;
 typedef enum MLN_BINDING(
   "kind=bitmask"
 ) mln_camera_fit_option_field : uint32_t {
-  MLN_CAMERA_FIT_OPTION_PADDING = 1U << 0U,
-  MLN_CAMERA_FIT_OPTION_BEARING = 1U << 1U,
-  MLN_CAMERA_FIT_OPTION_PITCH = 1U << 2U,
+  MLN_CAMERA_FIT_OPTION_MARGIN = 1U << 0U,
+  MLN_CAMERA_FIT_OPTION_PADDING = 1U << 1U,
+  MLN_CAMERA_FIT_OPTION_BEARING = 1U << 2U,
+  MLN_CAMERA_FIT_OPTION_PITCH = 1U << 3U,
+  MLN_CAMERA_FIT_OPTION_MAX_ZOOM = 1U << 4U,
 } mln_camera_fit_option_field;
 
 /** A set of mln_camera_fit_option_field bits. */
@@ -101,20 +104,6 @@ typedef enum MLN_BINDING(
 /** A set of mln_projection_mode_option_field bits. */
 typedef uint32_t mln_projection_mode_option_fields;
 
-/** A debug overlay that the map draws. */
-typedef enum MLN_BINDING("kind=bitmask") mln_map_debug_flag : uint32_t {
-  MLN_MAP_DEBUG_TILE_BORDERS = 1U << 1U,
-  MLN_MAP_DEBUG_PARSE_STATUS = 1U << 2U,
-  MLN_MAP_DEBUG_TIMESTAMPS = 1U << 3U,
-  MLN_MAP_DEBUG_COLLISION = 1U << 4U,
-  MLN_MAP_DEBUG_OVERDRAW = 1U << 5U,
-  MLN_MAP_DEBUG_STENCIL_CLIP = 1U << 6U,
-  MLN_MAP_DEBUG_DEPTH_BUFFER = 1U << 7U,
-} mln_map_debug_flag;
-
-/** A set of mln_map_debug_flag bits. */
-typedef uint32_t mln_map_debug_flags;
-
 /** The screen direction that north points to when the bearing is 0. */
 typedef enum mln_north_orientation : uint32_t {
   MLN_NORTH_ORIENTATION_UP = 0,
@@ -134,21 +123,15 @@ typedef enum mln_constrain_mode : uint32_t {
   MLN_CONSTRAIN_MODE_SCREEN = 3,
 } mln_constrain_mode;
 
-/** The vertical direction of the image that the map renders. */
-typedef enum mln_viewport_mode : uint32_t {
-  MLN_VIEWPORT_MODE_DEFAULT = 0,
-  /** Renders the image upside down. */
-  MLN_VIEWPORT_MODE_FLIPPED_Y = 1,
-} mln_viewport_mode;
-
 /** The fields that mln_map_viewport_options sets. */
 typedef enum MLN_BINDING(
   "kind=bitmask"
 ) mln_map_viewport_option_field : uint32_t {
   MLN_MAP_VIEWPORT_OPTION_NORTH_ORIENTATION = 1U << 0U,
   MLN_MAP_VIEWPORT_OPTION_CONSTRAIN_MODE = 1U << 1U,
-  MLN_MAP_VIEWPORT_OPTION_VIEWPORT_MODE = 1U << 2U,
-  MLN_MAP_VIEWPORT_OPTION_FRUSTUM_OFFSET = 1U << 3U,
+  MLN_MAP_VIEWPORT_OPTION_FRUSTUM_OFFSET = 1U << 2U,
+  MLN_MAP_VIEWPORT_OPTION_CENTER_CLAMPED_TO_GROUND = 1U << 3U,
+  MLN_MAP_VIEWPORT_OPTION_GLOBE_FREE_BEARING = 1U << 4U,
 } mln_map_viewport_option_field;
 
 /** A set of mln_map_viewport_option_field bits. */
@@ -185,6 +168,19 @@ typedef enum mln_map_mode : uint32_t {
   MLN_MAP_MODE_TILE = 2,
 } mln_map_mode;
 
+/**
+ * How far the skirts that hide the cracks between terrain tiles reach down.
+ */
+typedef enum mln_terrain_skirt_length : uint32_t {
+  /** Far enough to hide the cracks. */
+  MLN_TERRAIN_SKIRT_LENGTH_AUTO = 0,
+  /**
+   * No skirts, so they don't show through translucent layers over the
+   * terrain.
+   */
+  MLN_TERRAIN_SKIRT_LENGTH_NONE = 1,
+} mln_terrain_skirt_length;
+
 /** A size in logical pixels, and the physical pixels in each logical pixel. */
 typedef struct mln_logical_extent {
   uint32_t width;
@@ -202,6 +198,10 @@ typedef struct mln_logical_size {
 typedef enum MLN_BINDING("kind=bitmask") mln_map_option_field : uint32_t {
   MLN_MAP_OPTION_EVENT_MASK = 1U << 0U,
   MLN_MAP_OPTION_TILE_CACHE_ENABLED = 1U << 1U,
+  MLN_MAP_OPTION_SYSTEM_FONTS_ENABLED = 1U << 2U,
+  MLN_MAP_OPTION_LOCAL_IDEOGRAPHS_ENABLED = 1U << 3U,
+  MLN_MAP_OPTION_TERRAIN_SKIRT_LENGTH = 1U << 4U,
+  MLN_MAP_OPTION_TERRAIN_DRAPE_MEMORY_LIMIT = 1U << 5U,
 } mln_map_option_field;
 
 /** A set of mln_map_option_field bits. */
@@ -212,8 +212,9 @@ typedef struct mln_map_options {
   uint32_t size;
   mln_map_option_fields fields;
   /**
-   * The map's first size, and its scale factor. The scale factor stays fixed
-   * for the map's life, and every render session of the map renders at it.
+   * The map's first size, and its scale factor. Render sessions of the map
+   * render at its scale factor. mln_map_resize() changes both, or
+   * mln_render_session_resize() while a render session is attached.
    */
   mln_logical_extent initial_extent MLN_BINDING("required=true");
   mln_map_mode map_mode;
@@ -231,6 +232,46 @@ typedef struct mln_map_options {
    */
   bool tile_cache_enabled
     MLN_BINDING("mask=fields;bit=MLN_MAP_OPTION_TILE_CACHE_ENABLED");
+  /**
+   * Fonts for the text that a style's own fonts don't draw. A JSON array of
+   * font files, each an object with a `url` and an optional `unicode-range`,
+   * as in a font face of a style's `font-faces`. They shape, in order, the
+   * text that glyph PBFs can't shape, such as Myanmar or Devanagari, or all
+   * the text of a style without glyph PBFs, and draw the glyphs that come
+   * from local fonts: those a style's PBFs lack, and CJK with
+   * `local_ideographs_enabled`. Empty for the system's fonts alone.
+   */
+  mln_buffer_view fallback_font_faces;
+  /**
+   * Whether the map draws from the system's fonts what the style's fonts and
+   * `fallback_font_faces` don't: fonts that the platform's font matcher picks
+   * for the font stack's names, or for the character and the user's preferred
+   * languages. It shapes with them the text that glyph PBFs can't shape, and
+   * all the text of a style without glyph PBFs. Without it, the map does. The
+   * first map that uses them waits for the matcher to load. In the browser,
+   * the browser draws those glyphs in the font stack's families, then its
+   * sans-serif font, one at a time.
+   */
+  bool system_fonts_enabled
+    MLN_BINDING("mask=fields;bit=MLN_MAP_OPTION_SYSTEM_FONTS_ENABLED");
+  /**
+   * Whether CJK ideographs, kana and hangul come from local fonts
+   * (`fallback_font_faces`, then the system's) before glyph PBFs, rather than
+   * from a glyph PBF downloaded for every few characters. Without it, they
+   * do.
+   */
+  bool local_ideographs_enabled
+    MLN_BINDING("mask=fields;bit=MLN_MAP_OPTION_LOCAL_IDEOGRAPHS_ENABLED");
+  /** The terrain's skirts. Without it, MLN_TERRAIN_SKIRT_LENGTH_AUTO. */
+  mln_terrain_skirt_length terrain_skirt_length
+    MLN_BINDING("mask=fields;bit=MLN_MAP_OPTION_TERRAIN_SKIRT_LENGTH");
+  /**
+   * The most GPU memory, in bytes, for the layers drawn over the terrain. Past
+   * it, the terrain farthest from the center of the view looks blurrier.
+   * Without it, there's no limit.
+   */
+  uint64_t terrain_drape_memory_limit
+    MLN_BINDING("mask=fields;bit=MLN_MAP_OPTION_TERRAIN_DRAPE_MEMORY_LIMIT");
 } mln_map_options;
 
 /** A point on the screen, in logical pixels from the map's top-left corner. */
@@ -356,11 +397,10 @@ typedef enum mln_camera_transition_outcome : uint32_t {
   MLN_CAMERA_TRANSITION_OUTCOME_COMPLETED = 0,
   /**
    * mln_map_cancel_camera_transitions(),
-   * mln_map_cancel_camera_transitions_with_id(), a gesture's
-   * MLN_GESTURE_PHASE_BEGIN or MLN_GESTURE_PHASE_CANCEL,
-   * mln_map_set_free_camera_options(), or a resize that moved the camera back
-   * inside its bounds stopped the change. A command that fails before it moves
-   * the camera also reports this.
+   * mln_map_cancel_camera_transitions_with_id(), a gesture that a gesture
+   * recognizer begins or cancels, mln_map_set_free_camera_options(), or a
+   * resize that moved the camera back inside its bounds stopped the change. A
+   * command that fails before it moves the camera also reports this.
    */
   MLN_CAMERA_TRANSITION_OUTCOME_CANCELLED = 1,
   /** The map closed before the change ended. */
@@ -377,21 +417,6 @@ typedef enum mln_camera_transition_outcome : uint32_t {
   MLN_CAMERA_TRANSITION_OUTCOME_REPLACED = 3,
 } mln_camera_transition_outcome;
 
-/** How fast each part of a camera change moves. */
-typedef struct mln_camera_velocity {
-  /**
-   * How fast the map's content moves on the screen, in logical pixels per
-   * second.
-   */
-  mln_screen_point pan;
-  /** In zoom levels per second. */
-  double zoom;
-  /** In degrees per second. */
-  double bearing;
-  /** In degrees per second. */
-  double pitch;
-} mln_camera_velocity;
-
 /** The end of a camera change. */
 typedef struct mln_camera_transition_end {
   uint32_t size;
@@ -401,12 +426,6 @@ typedef struct mln_camera_transition_end {
    * the camera, or 0 when the map closed first.
    */
   uint64_t generation;
-  /**
-   * How fast a gesture's momentum still moved when it was cancelled, which the
-   * next gesture can add to its own release velocities. Zero for every other
-   * end.
-   */
-  mln_camera_velocity velocity;
 } mln_camera_transition_end;
 
 /**
@@ -446,6 +465,14 @@ typedef struct mln_animation_options {
   double velocity MLN_BINDING("mask=fields;bit=MLN_ANIMATION_OPTION_VELOCITY");
   /** The zoom level at the peak of a fly animation. */
   double min_zoom MLN_BINDING("mask=fields;bit=MLN_ANIMATION_OPTION_MIN_ZOOM");
+  /**
+   * The longest a fly animation may take. A fly animation whose duration, set
+   * or derived from `velocity`, is longer moves the camera at once instead,
+   * and so does one too slow for the library to time, without this field.
+   * Other animations ignore it.
+   */
+  double max_duration_ms
+    MLN_BINDING("mask=fields;bit=MLN_ANIMATION_OPTION_MAX_DURATION");
   mln_unit_bezier easing
     MLN_BINDING("mask=fields;bit=MLN_ANIMATION_OPTION_EASING");
   /**
@@ -467,228 +494,6 @@ typedef enum mln_camera_update_mode : uint32_t {
   MLN_CAMERA_UPDATE_MODE_FLY = 2,
 } mln_camera_update_mode;
 
-/**
- * Where a camera change falls in a gesture that the user makes.
- *
- * MLN_GESTURE_PHASE_BEGIN and MLN_GESTURE_PHASE_UPDATE mark a gesture in
- * progress, and MLN_GESTURE_PHASE_END and MLN_GESTURE_PHASE_CANCEL end it.
- */
-typedef enum mln_gesture_phase : uint32_t {
-  /** The change isn't part of a gesture. */
-  MLN_GESTURE_PHASE_NONE = 0,
-  /**
-   * The gesture starts. This cancels every running camera animation before
-   * the change applies.
-   */
-  MLN_GESTURE_PHASE_BEGIN = 1,
-  /**
-   * The gesture continues. To start a gesture that keeps the running camera
-   * animations, start it with this phase instead of MLN_GESTURE_PHASE_BEGIN.
-   */
-  MLN_GESTURE_PHASE_UPDATE = 2,
-  MLN_GESTURE_PHASE_END = 3,
-  /**
-   * The platform cancelled the gesture. This also cancels every running camera
-   * animation after the change applies.
-   */
-  MLN_GESTURE_PHASE_CANCEL = 4,
-} mln_gesture_phase;
-
-/** How a part of a gesture's momentum slows from its release speed. */
-typedef enum mln_momentum_decay_model : uint32_t {
-  /**
-   * The speed halves every `half_life_ms`, until it drops to `stop_speed`.
-   * UIScrollView's normal deceleration is a half-life of 346 ms, and its fast
-   * deceleration 69 ms.
-   */
-  MLN_MOMENTUM_DECAY_MODEL_FRICTION = 0,
-  /**
-   * The part eases `distance` over `duration_ms`, along `easing`, as a camera
-   * animation does. The caller plans the glide, for example from the
-   * platform's own fling physics, such as Android's OverScroller.
-   */
-  MLN_MOMENTUM_DECAY_MODEL_EASE = 1,
-} mln_momentum_decay_model;
-
-/** The fields that mln_momentum_decay sets. */
-typedef enum MLN_BINDING("kind=bitmask") mln_momentum_decay_field : uint32_t {
-  MLN_MOMENTUM_DECAY_MODEL = 1U << 0U,
-  MLN_MOMENTUM_DECAY_HALF_LIFE_MS = 1U << 1U,
-  MLN_MOMENTUM_DECAY_STOP_SPEED = 1U << 2U,
-  MLN_MOMENTUM_DECAY_DISTANCE = 1U << 3U,
-  MLN_MOMENTUM_DECAY_DURATION_MS = 1U << 4U,
-  MLN_MOMENTUM_DECAY_EASING = 1U << 5U,
-  MLN_MOMENTUM_DECAY_MIN_SPEED = 1U << 6U,
-  MLN_MOMENTUM_DECAY_MAX_SPEED = 1U << 7U,
-  MLN_MOMENTUM_DECAY_MAX_DISTANCE = 1U << 8U,
-} mln_momentum_decay_field;
-
-/** A set of mln_momentum_decay_field bits. */
-typedef uint32_t mln_momentum_decay_fields;
-
-/**
- * How one part of a gesture's momentum slows from its release speed.
- *
- * Speeds and distances are in the part's unit: logical pixels for pan, zoom
- * levels for zoom, and degrees for bearing and pitch. A setting whose bit
- * isn't set takes the part's default, which mln_gesture_momentum lists.
- * `min_speed` is finite and not negative, and every other number is finite
- * and positive. A friction decay can serve every release, as a preset that
- * matches a platform's scrolling. An eased glide takes its direction from the
- * part's velocity, and its distance and duration from the caller's plan.
- */
-typedef struct mln_momentum_decay {
-  mln_momentum_decay_fields fields;
-  mln_momentum_decay_model model
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_MODEL");
-  /** For MLN_MOMENTUM_DECAY_MODEL_FRICTION, how long the speed takes to halve.
-   */
-  double half_life_ms
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_HALF_LIFE_MS");
-  /** For MLN_MOMENTUM_DECAY_MODEL_FRICTION, the speed at which it ends. */
-  double stop_speed
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_STOP_SPEED");
-  /** Required for MLN_MOMENTUM_DECAY_MODEL_EASE. */
-  double distance MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_DISTANCE");
-  /** Required for MLN_MOMENTUM_DECAY_MODEL_EASE. */
-  double duration_ms
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_DURATION_MS");
-  /**
-   * For MLN_MOMENTUM_DECAY_MODEL_EASE, the share of `distance` covered over
-   * the share of `duration_ms`. Its control points are between 0 and 1, so the
-   * glide never passes its distance. Defaults to (0, 0, 0.25, 1), the curve
-   * that camera animations ease along by default. Android's scroll fling
-   * follows (0.175, 0.5, 0.35, 1).
-   */
-  mln_unit_bezier easing
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_EASING");
-  /** A slower release starts no momentum. */
-  double min_speed MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_MIN_SPEED");
-  /** For MLN_MOMENTUM_DECAY_MODEL_FRICTION, a faster release counts as this. */
-  double max_speed MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_MAX_SPEED");
-  /**
-   * The farthest the part moves. A friction release that would move farther
-   * starts slower, so it ends sooner, and a planned glide moves at most this
-   * far over its duration.
-   */
-  double max_distance
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_DECAY_MAX_DISTANCE");
-} mln_momentum_decay;
-
-/** The fields that mln_pan_momentum sets. */
-typedef enum MLN_BINDING("kind=bitmask") mln_pan_momentum_field : uint32_t {
-  MLN_PAN_MOMENTUM_VELOCITY = 1U << 0U,
-} mln_pan_momentum_field;
-
-/** A set of mln_pan_momentum_field bits. */
-typedef uint32_t mln_pan_momentum_fields;
-
-/** How a gesture's pan keeps moving the map's content after release. */
-typedef struct mln_pan_momentum {
-  mln_pan_momentum_fields fields;
-  /**
-   * How fast the map's content moved on the screen at release, in logical
-   * pixels per second. The pan moves only when this is set.
-   */
-  mln_screen_point velocity
-    MLN_BINDING("mask=fields;bit=MLN_PAN_MOMENTUM_VELOCITY");
-  mln_momentum_decay decay;
-} mln_pan_momentum;
-
-/** The fields that mln_momentum_snap sets. */
-typedef enum MLN_BINDING("kind=bitmask") mln_momentum_snap_field : uint32_t {
-  MLN_MOMENTUM_SNAP_SPACING = 1U << 0U,
-  MLN_MOMENTUM_SNAP_OFFSET = 1U << 1U,
-  MLN_MOMENTUM_SNAP_TOLERANCE = 1U << 2U,
-  MLN_MOMENTUM_SNAP_DURATION_MS = 1U << 3U,
-} mln_momentum_snap_field;
-
-/** A set of mln_momentum_snap_field bits. */
-typedef uint32_t mln_momentum_snap_fields;
-
-/**
- * Where a part settles after a gesture that changed it.
- *
- * The targets are every `spacing` from `offset`, in the part's unit. Bearing
- * targets wrap around the circle. Once the part's glide ends, or right away
- * when it doesn't move, the part eases to the nearest target if it is within
- * `tolerance` of it, and otherwise stays where it is. A setting whose bit
- * isn't set takes the part's default, which mln_gesture_momentum lists.
- */
-typedef struct mln_momentum_snap {
-  mln_momentum_snap_fields fields;
-  /** Positive. */
-  double spacing MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_SNAP_SPACING");
-  /** Defaults to 0. */
-  double offset MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_SNAP_OFFSET");
-  /** Not negative. */
-  double tolerance MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_SNAP_TOLERANCE");
-  /** Zero settles without easing. Defaults to 300. */
-  double duration_ms
-    MLN_BINDING("mask=fields;bit=MLN_MOMENTUM_SNAP_DURATION_MS");
-} mln_momentum_snap;
-
-/** The fields that mln_anchored_momentum sets. */
-typedef enum MLN_BINDING(
-  "kind=bitmask"
-) mln_anchored_momentum_field : uint32_t {
-  MLN_ANCHORED_MOMENTUM_VELOCITY = 1U << 0U,
-  MLN_ANCHORED_MOMENTUM_ANCHOR = 1U << 1U,
-  MLN_ANCHORED_MOMENTUM_SNAP = 1U << 2U,
-} mln_anchored_momentum_field;
-
-/** A set of mln_anchored_momentum_field bits. */
-typedef uint32_t mln_anchored_momentum_fields;
-
-/**
- * How a gesture's zoom, bearing, or pitch keeps changing after release.
- */
-typedef struct mln_anchored_momentum {
-  mln_anchored_momentum_fields fields;
-  /**
-   * How fast the value changed at release: zoom levels per second for zoom,
-   * and degrees per second for bearing and pitch. The part moves only when
-   * this is set.
-   */
-  double velocity MLN_BINDING("mask=fields;bit=MLN_ANCHORED_MOMENTUM_VELOCITY");
-  /**
-   * The screen point that the change keeps in place. Without one, the change
-   * keeps the center of the view in place.
-   */
-  mln_screen_point anchor
-    MLN_BINDING("mask=fields;bit=MLN_ANCHORED_MOMENTUM_ANCHOR");
-  mln_momentum_decay decay;
-  /**
-   * Where the part settles. Without this, it stays where the gesture and its
-   * glide leave it.
-   */
-  mln_momentum_snap snap
-    MLN_BINDING("mask=fields;bit=MLN_ANCHORED_MOMENTUM_SNAP");
-} mln_anchored_momentum;
-
-/**
- * How a gesture keeps moving the camera after the user lets go.
- *
- * A part moves only when its velocity is set, and each part slows on its own.
- * Every part defaults to MLN_MOMENTUM_DECAY_MODEL_FRICTION with a half-life of
- * 140 ms, and these other defaults:
- *
- * - Pan stops at 10 logical pixels per second, needs a release of at least
- *   200, and counts a release faster than 10000 as 10000.
- * - Zoom stops at 0.01 levels per second and moves at most 2.5 levels. Its
- *   snap settles on the nearest whole level.
- * - Bearing stops at 1 degree per second and needs a release of at least 60.
- *   Its snap settles on north within 7 degrees.
- * - Pitch stops at 1 degree per second and needs a release of at least 5. Its
- *   snap settles flat within 7 degrees.
- */
-typedef struct mln_gesture_momentum {
-  mln_pan_momentum pan;
-  mln_anchored_momentum zoom;
-  mln_anchored_momentum bearing;
-  mln_anchored_momentum pitch;
-} mln_gesture_momentum;
-
 /** The fields that mln_camera_delta sets. */
 typedef enum MLN_BINDING("kind=bitmask") mln_camera_delta_field : uint32_t {
   MLN_CAMERA_DELTA_OFFSET = 1U << 0U,
@@ -696,13 +501,12 @@ typedef enum MLN_BINDING("kind=bitmask") mln_camera_delta_field : uint32_t {
   MLN_CAMERA_DELTA_BEARING = 1U << 2U,
   MLN_CAMERA_DELTA_PITCH = 1U << 3U,
   MLN_CAMERA_DELTA_ANCHOR = 1U << 4U,
-  MLN_CAMERA_DELTA_MOMENTUM = 1U << 5U,
 } mln_camera_delta_field;
 
 /** A set of mln_camera_delta_field bits. */
 typedef uint32_t mln_camera_delta_fields;
 
-/** A change to the camera from where it is now, for gestures. */
+/** A change to the camera from where it is now. */
 typedef struct mln_camera_delta {
   uint32_t size;
   mln_camera_delta_fields fields;
@@ -722,15 +526,7 @@ typedef struct mln_camera_delta {
    */
   mln_screen_point anchor
     MLN_BINDING("mask=fields;bit=MLN_CAMERA_DELTA_ANCHOR");
-  /**
-   * How the gesture keeps moving after this delta. Only a delta in the
-   * MLN_GESTURE_PHASE_END phase carries it.
-   */
-  mln_gesture_momentum momentum
-    MLN_BINDING("mask=fields;bit=MLN_CAMERA_DELTA_MOMENTUM");
   mln_animation_options animation;
-  mln_gesture_phase gesture_phase;
-  uint32_t reserved MLN_BINDING("kind=reserved");
 } mln_camera_delta;
 
 /**
@@ -744,32 +540,49 @@ typedef struct mln_camera_update {
   mln_camera_update_mode mode;
   mln_camera_options camera;
   mln_animation_options animation;
-  mln_gesture_phase gesture_phase;
-  uint32_t reserved MLN_BINDING("kind=reserved");
 } mln_camera_update;
 
-/** Options for finding the camera that fits an area. */
+/**
+ * Options for finding the camera that fits an area.
+ *
+ * The area fits inside the view inset by the camera's padding and by
+ * `margin`. Together, the left and right insets must add up to less than the
+ * map's width, and the top and bottom to less than its height.
+ */
 typedef struct mln_camera_fit_options {
   uint32_t size;
   mln_camera_fit_option_fields fields;
   /**
-   * Space to leave between the area and each edge of the map. The left and
-   * right insets must add up to less than the map's width, and the top and
-   * bottom to less than its height.
+   * Space to leave between the area and each edge of the padded view, 0 by
+   * default. An uneven margin moves the area off the camera's center.
+   */
+  mln_edge_insets margin
+    MLN_BINDING("mask=fields;bit=MLN_CAMERA_FIT_OPTION_MARGIN");
+  /**
+   * The camera's padding. Without it, the camera keeps the padding that the
+   * map's camera animations head for, or else the map's padding.
    */
   mln_edge_insets padding
     MLN_BINDING("mask=fields;bit=MLN_CAMERA_FIT_OPTION_PADDING");
-  /** The rotation from north, in degrees. */
+  /** The rotation from north, in degrees. Without it, the map's. */
   double bearing MLN_BINDING("mask=fields;bit=MLN_CAMERA_FIT_OPTION_BEARING");
-  /** The tilt toward the horizon, in degrees. */
+  /** The tilt toward the horizon, in degrees. Without it, the map's. */
   double pitch MLN_BINDING("mask=fields;bit=MLN_CAMERA_FIT_OPTION_PITCH");
+  /**
+   * The highest zoom that the fit may choose, as for an area too small to
+   * fill the view. Without it, the map's maximum zoom.
+   */
+  double max_zoom MLN_BINDING("mask=fields;bit=MLN_CAMERA_FIT_OPTION_MAX_ZOOM");
 } mln_camera_fit_options;
 
 /**
  * A camera change that fits an area, for mln_map_fit_camera_to_lat_lng_bounds()
  * and the other fit commands.
  *
- * A jump uses only the end handler of `animation`, as in mln_camera_update.
+ * Animations of the padding, bearing, and pitch that `fit` doesn't set keep
+ * running, unless the change's center stops them, as
+ * MLN_CAMERA_TRANSITION_OUTCOME_REPLACED describes. A jump uses only the end
+ * handler of `animation`, as in mln_camera_update.
  */
 typedef struct mln_camera_fit_update {
   uint32_t size;
@@ -798,9 +611,15 @@ typedef struct mln_free_camera_options {
   uint32_t size;
   mln_free_camera_option_fields fields;
   /**
-   * The camera's position in Web Mercator units, where the world is 1 wide,
-   * (0, 0) is its northwest corner, and (1, 1) is its southeast corner. `z` is
-   * the altitude in the same units.
+   * The camera's position in the map's world, which is 1 wide: (0, 0) is its
+   * northwest corner and (1, 1) its southeast corner. `z` is the altitude in
+   * the same units.
+   *
+   * On a Mercator map these are Web Mercator units. When the map's style
+   * projection is a registered one, such as `identity`, they are that
+   * projection's, as a frame's world coordinates are: (0, 0) is the top-left
+   * corner of its tile 0/0/0, (1, 1) is its bottom-right corner, and `z`
+   * counts the projection's units as meters.
    */
   mln_vec3 position
     MLN_BINDING("mask=fields;bit=MLN_FREE_CAMERA_OPTION_POSITION");
@@ -980,6 +799,43 @@ typedef struct mln_offline_region_info {
   size_t metadata_size;
 } mln_offline_region_info;
 
+/** The fields that mln_offline_region_expiry sets. */
+typedef enum MLN_BINDING(
+  "kind=bitmask"
+) mln_offline_region_expiry_field : uint32_t {
+  MLN_OFFLINE_REGION_EXPIRY_STALE_AFTER = 1U << 0U,
+  MLN_OFFLINE_REGION_EXPIRY_USABLE_OFFLINE_UNTIL = 1U << 1U,
+} mln_offline_region_expiry_field;
+
+/** A set of mln_offline_region_expiry_field bits. */
+typedef uint32_t mln_offline_region_expiry_fields;
+
+/** How long the resources that an offline region holds stay usable. */
+typedef struct mln_offline_region_expiry {
+  mln_offline_region_expiry_fields fields;
+  /**
+   * When the first of the region's resources goes stale, which may have
+   * passed. Maps show a stale resource while they check it with the server,
+   * unless it must be checked first, and the region's download refreshes it.
+   * Without it, no resource ever goes stale.
+   */
+  int64_t stale_after_unix_ms
+    MLN_BINDING("mask=fields;bit=MLN_OFFLINE_REGION_EXPIRY_STALE_AFTER");
+  /**
+   * When the first of the region's resources that the server requires
+   * checking once stale stops being usable without the server, which may have
+   * passed. Refresh the region before then to keep all of it usable offline.
+   * Without it, every resource stays usable offline.
+   */
+  int64_t usable_offline_until_unix_ms MLN_BINDING(
+    "mask=fields;bit=MLN_OFFLINE_REGION_EXPIRY_USABLE_OFFLINE_UNTIL"
+  );
+  /** The resources that are stale now, tiles included. */
+  uint64_t stale_resource_count;
+  /** The stale resources that maps can't use now without the server. */
+  uint64_t unusable_resource_count;
+} mln_offline_region_expiry;
+
 /**
  * Creates an offline region in the runtime's cache file.
  *
@@ -1024,10 +880,6 @@ MLN_API mln_status mln_runtime_list_offline_regions(
  * Returns:
  * - MLN_STATUS_INVALID_ARGUMENT when `side_database_path` isn't a readable
  *   database file.
- *
- * Completes with:
- * - MLN_STATUS_NATIVE_ERROR when the merge would exceed the tile limit that
- *   MLN_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED describes.
  */
 MLN_BINDING("execution=operation;result=mln_offline_region_info;shape=array")
 MLN_API mln_status mln_runtime_merge_offline_regions(
@@ -1067,6 +919,18 @@ MLN_API mln_status mln_runtime_get_offline_region_status(
 ) MLN_NOEXCEPT;
 
 /**
+ * Reads how long the resources of the offline region `region_id` stay usable.
+ *
+ * Completes with:
+ * - MLN_STATUS_NOT_FOUND when the cache file has no region `region_id`.
+ */
+MLN_BINDING("execution=query;result=mln_offline_region_expiry")
+MLN_API mln_status mln_runtime_get_offline_region_expiry(
+  mln_runtime runtime, mln_offline_region_id region_id,
+  const mln_completion* completion, mln_diagnostic* out_diagnostic
+) MLN_NOEXCEPT;
+
+/**
  * Selects the events that the runtime reports about the download of the
  * offline region `region_id`.
  *
@@ -1087,8 +951,10 @@ MLN_API mln_status mln_runtime_set_offline_region_observed(
 /**
  * Starts or pauses the download of the offline region `region_id`.
  *
- * Setting the state that the download already has does nothing. A download
- * stops when the runtime closes.
+ * A download fetches the resources that the region lacks, and checks those
+ * that are stale with the server, keeping each stored copy until its refresh
+ * arrives. Setting the state that the download already has does nothing. A
+ * download stops when the runtime closes.
  *
  * Completes with:
  * - MLN_STATUS_NOT_FOUND when the cache file has no region `region_id`.
@@ -1101,14 +967,16 @@ MLN_API mln_status mln_runtime_set_offline_region_download_state(
 ) MLN_NOEXCEPT;
 
 /**
- * Makes maps check each resource of the offline region `region_id` with the
- * server before they use it.
+ * Makes each resource of the offline region `region_id` stale, so maps check
+ * it with the server when they next use it.
  *
- * The region keeps its resources. Starting its download again fetches the
- * invalidated resources for offline use. If the style or a TileJSON document
- * is then missing or invalid, the download reports an offline region response
- * error and goes on from the stored copy. Resources that the current style no
- * longer lists stay in the region until it's deleted.
+ * The region keeps its resources, and maps show them while they check them,
+ * except those that the server requires checking first. Starting the region's
+ * download again checks every resource with the server. If the style or a
+ * TileJSON document is then missing or invalid, the download reports an
+ * offline region response error and goes on from the stored copy. Resources
+ * that the current style no longer lists stay in the region until it's
+ * deleted.
  *
  * Completes with:
  * - MLN_STATUS_NOT_FOUND when the cache file has no region `region_id`.
@@ -1169,10 +1037,22 @@ typedef struct mln_map_viewport_options {
     MLN_BINDING("mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_NORTH_ORIENTATION");
   mln_constrain_mode constrain_mode
     MLN_BINDING("mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_CONSTRAIN_MODE");
-  mln_viewport_mode viewport_mode
-    MLN_BINDING("mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_VIEWPORT_MODE");
   mln_edge_insets frustum_offset
     MLN_BINDING("mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_FRUSTUM_OFFSET");
+  /**
+   * Whether the camera's center stands on the terrain, in place of the center
+   * altitude it's given, the style's included. On by default.
+   */
+  bool center_clamped_to_ground MLN_BINDING(
+    "mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_CENTER_CLAMPED_TO_GROUND"
+  );
+  /**
+   * Whether drags and zooms on a globe turn the bearing to keep the planet's
+   * orientation, which lets a drag carry the camera over a pole. Off by
+   * default.
+   */
+  bool globe_free_bearing
+    MLN_BINDING("mask=fields;bit=MLN_MAP_VIEWPORT_OPTION_GLOBE_FREE_BEARING");
 } mln_map_viewport_options;
 
 /**
@@ -1183,9 +1063,40 @@ typedef struct mln_map_viewport_options {
 typedef struct mln_map_viewport {
   mln_north_orientation north_orientation;
   mln_constrain_mode constrain_mode;
-  mln_viewport_mode viewport_mode;
   mln_edge_insets frustum_offset;
+  bool center_clamped_to_ground;
+  bool globe_free_bearing;
 } mln_map_viewport;
+
+/**
+ * A projection that a style's
+ * [projection](https://maplibre.org/maplibre-style-spec/projection/) names.
+ */
+typedef enum mln_projection_type : uint32_t {
+  MLN_PROJECTION_TYPE_MERCATOR = 0,
+  /** Draws the map as a globe. */
+  MLN_PROJECTION_TYPE_VERTICAL_PERSPECTIVE = 1,
+  /**
+   * Draws the map as a globe at low zooms, and hands over to Mercator between
+   * zoom 11 and 12.
+   */
+  MLN_PROJECTION_TYPE_GLOBE = 2,
+} mln_projection_type;
+
+/**
+ * A style's projection at one zoom: `from` turning into `to`.
+ *
+ * A zeroed definition is Mercator.
+ */
+typedef struct mln_projection_definition {
+  mln_projection_type from;
+  mln_projection_type to;
+  /**
+   * How far `from` has turned into `to`, from 0 to 1. Ignored when `from`
+   * equals `to`. A value outside that range holds at the nearer end.
+   */
+  double transition;
+} mln_projection_definition;
 
 /** One view of a map: its camera, size, and projection. */
 typedef struct mln_map_view {
@@ -1194,7 +1105,106 @@ typedef struct mln_map_view {
   mln_logical_extent extent;
   mln_projection_mode projection_mode;
   mln_map_viewport viewport;
+  /** The style's projection at the camera's zoom. */
+  mln_projection_definition projection;
 } mln_map_view;
+
+/** A vector in four dimensions, such as a point in homogeneous coordinates. */
+typedef struct mln_vec4 {
+  double x;
+  double y;
+  double z;
+  double w;
+} mln_vec4;
+
+/**
+ * A 4×4 matrix, by its columns: it takes a vector to `x` times the vector's x,
+ * plus `y` times its y, `z` times its z, and `w` times its w. In memory it is
+ * 16 doubles in column-major order, as OpenGL, Metal, Vulkan, and WebGPU
+ * shaders take a matrix.
+ */
+typedef struct mln_mat4 {
+  mln_vec4 x;
+  mln_vec4 y;
+  mln_vec4 z;
+  mln_vec4 w;
+} mln_mat4;
+
+/** How a graphics API's clip space holds depth. */
+typedef enum mln_clip_depth_range : uint32_t {
+  /**
+   * Clip z runs from 0 to w, as in Metal, Vulkan, WebGPU, Direct3D, and
+   * OpenGL with `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)`.
+   */
+  MLN_CLIP_DEPTH_RANGE_ZERO_TO_ONE = 1U,
+  /** Clip z runs from -w to w, as in OpenGL by default. */
+  MLN_CLIP_DEPTH_RANGE_NEGATIVE_ONE_TO_ONE = 2U,
+} mln_clip_depth_range;
+
+/**
+ * Where a frame drew the map, and the depth that it wrote there.
+ *
+ * World coordinates are Web Mercator's. x runs from 0 at 180° west to 1 at
+ * 180° east, and on past both into the copies of the world beside the first.
+ * y runs from 0 at the north edge of the Mercator world, about 85.05° north, to
+ * 1 at its south edge. z is the altitude in meters above sea level, at the
+ * scale of the heights of the map's 3D layers, and the map draws its ground at
+ * 0.
+ *
+ * When the frame drew the map in a registered projection, such as `identity`,
+ * x and y are that projection's instead, and the world has no copies: (0, 0)
+ * is the top-left corner of the projection's tile 0/0/0, and (1, 1) its
+ * bottom-right corner. For `identity`, the tile spans -90° to 90° of longitude
+ * and of latitude.
+ *
+ * `matrix` takes a world point to the clip coordinates where the frame drew
+ * it, with the camera's padding, roll, field of view, and center altitude, and
+ * the map's viewport and projection mode. Clip y points up, as the map draws
+ * with OpenGL, Metal, and WebGPU. The map negates clip y with Vulkan, so negate
+ * it there too. At high zooms, single precision can't tell nearby world points
+ * apart: subtract an origin near your geometry from its coordinates in double
+ * precision, and fold the origin into the matrix, before you convert to float.
+ *
+ * Clip z follows `clip_depth_range`, the convention of the device's graphics
+ * API. With the API's default depth range of 0 to 1, a fragment that you draw
+ * through `matrix` gets the depth that the map's 3D layers, such as fill
+ * extrusions, wrote at the same place: 0 at `near_distance` from the camera,
+ * up to `far_depth` at `far_distance`. Depth-tested against the frame's depth,
+ * your fragments hide behind the map's 3D layers where those stand in front of
+ * them.
+ *
+ * The frame's depth starts at 1. The map's 3D layers write the depth of each of
+ * their fragments. A 2D layer below every 3D layer of the style that draws
+ * opaque fragments, such as an opaque fill, writes one depth over all of them,
+ * wherever they are: the higher the layer, the lower its depth, and every one
+ * between `far_depth` and 1. Backgrounds, translucent fragments, and the 2D
+ * layers above a 3D layer, such as labels, write no depth. So what you draw
+ * through `matrix`, even on the ground, lies in front of every 2D layer.
+ *
+ * While `globe` is true, the frame drew the map onto a globe, and its 2D layers
+ * wrote no depth. `matrix` then is the map's Mercator one, which doesn't place
+ * points on the globe.
+ */
+typedef struct mln_frame_projection {
+  mln_mat4 matrix;
+  mln_clip_depth_range clip_depth_range;
+  /**
+   * The distance from the camera to the plane where the depth that you get
+   * through `matrix` is 0, along the camera's view. Like `far_distance`, it is
+   * in pixels of the map at the camera's zoom, where the world is
+   * 512 × 2^zoom pixels wide.
+   */
+  double near_distance;
+  /** The distance to the plane where the depth is `far_depth`. */
+  double far_distance;
+  /** The depth at `far_distance`, below 1. */
+  double far_depth;
+  /**
+   * Whether the frame drew the map as a globe, alone or blending into
+   * Mercator.
+   */
+  bool globe;
+} mln_frame_projection;
 
 /**
  * How the map picks the tiles to load.
@@ -1245,12 +1255,14 @@ typedef struct mln_map_tile_settings {
 /** A map's state, as mln_map_get_snapshot() reads it. */
 typedef struct mln_map_snapshot {
   uint32_t size;
-  mln_map_debug_flags debug_flags;
   /** Grows with each change to the map's state. */
   uint64_t generation;
   /** Whether the style and every resource that the view needs have loaded. */
   bool fully_loaded;
-  bool rendering_stats_view_enabled;
+  /**
+   * Whether a gesture recognizer's gesture, or the glide and snap after it,
+   * moves the camera.
+   */
   bool gesture_in_progress;
   bool transition_in_progress;
   mln_runtime_event_flags event_mask;
@@ -1260,6 +1272,8 @@ typedef struct mln_map_snapshot {
   mln_camera_bounds bounds;
   mln_free_camera free_camera;
   mln_map_view view;
+  /** Whether the map draws as a globe, alone or blending into Mercator. */
+  bool globe_rendering;
 } mln_map_snapshot;
 
 /** A map's camera, with the snapshot generation that it matches. */
@@ -1273,6 +1287,10 @@ typedef struct mln_camera_query_result {
  *
  * Asynchronous calls on the map before the completion runs wait for it, and
  * complete with MLN_STATUS_INVALID_STATE when creation fails.
+ *
+ * Returns:
+ * - MLN_STATUS_INVALID_ARGUMENT when the `fallback_font_faces` of `options`
+ *   isn't an array of font files.
  *
  * Lifetimes:
  * `out_map` receives the handle before the call returns, while the map is
@@ -1302,10 +1320,11 @@ MLN_API mln_status mln_map_get_snapshot(
 ) MLN_NOEXCEPT;
 
 /**
- * Sets the map's size.
+ * Sets the map's size and scale factor.
  *
- * A map with a render session takes its size from the session, so resize the
- * session with mln_render_session_resize() instead.
+ * The map keeps its loaded tiles. A map with a render session takes its size
+ * and scale factor from the session, so resize the session with
+ * mln_render_session_resize() instead.
  *
  * Returns:
  * - MLN_STATUS_INVALID_STATE when the map has a render session.
@@ -1316,7 +1335,7 @@ MLN_API mln_status mln_map_get_snapshot(
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_resize(
-  mln_map map, mln_logical_size logical_size, const mln_completion* completion,
+  mln_map map, mln_logical_extent extent, const mln_completion* completion,
   mln_diagnostic* out_diagnostic
 ) MLN_NOEXCEPT;
 
@@ -1348,6 +1367,14 @@ MLN_API mln_status mln_map_end_command_group(
  *
  * `state` is a JSON object. Its keys replace the same keys in the feature's
  * state, and the other keys stay.
+ *
+ * The map keeps the state until it is removed, its source leaves the style, or
+ * a style loads. mln_map_remove_style_source() removes the state of the
+ * source's features, and a style that loads removes the state of every source,
+ * so a later source with the same ID starts with no state. To set state for a
+ * new style's sources, wait until mln_map_set_style_url() or
+ * mln_map_set_style_json() completes. The style load removes state set before
+ * then.
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_set_feature_state(
@@ -1359,7 +1386,9 @@ MLN_API mln_status mln_map_set_feature_state(
 /**
  * Reads the state of a feature, as a JSON object.
  *
- * The object is empty when the feature has no state.
+ * The object is empty when the feature has no state, including after its
+ * source leaves the style or a style loads, as mln_map_set_feature_state()
+ * describes.
  */
 MLN_BINDING("execution=query;result=mln_buffer_view;encoding=json")
 MLN_API mln_status mln_map_get_feature_state(
@@ -1378,12 +1407,25 @@ MLN_API mln_status mln_map_remove_feature_state(
  * Renders a still image of a static or tile map.
  *
  * The map's render session draws the image once every resource that the image
- * needs has loaded.
+ * needs has loaded. While the image waits, the session holds a demand of its
+ * own for it, whose frame result carries MLN_FRAME_DEMAND_TOKEN_STILL_IMAGE:
+ *
+ * - It waits for the map to load what the image needs, and while every
+ *   texture of a borrowed ring holds a frame.
+ * - It finishes with the image's frame, and the image completes once that
+ *   frame's result is queued. Frames of your own demands complete no image.
+ * - Your demands never replace it, nor it them.
+ * - mln_render_session_barrier() ends it with MLN_RENDER_RESULT_NO_UPDATE, and
+ *   a detach or mln_render_session_release_target() ends it with
+ *   MLN_RENDER_RESULT_TARGET_NOT_READY. The image gets a new demand once the
+ *   barrier runs, the session has a target again, or the next session
+ *   attaches.
+ * - An image that fails ends its demand with MLN_RENDER_RESULT_NO_UPDATE.
  *
  * Completes with:
  * - MLN_STATUS_CANCELLED when the map is released before the image is done.
  * - MLN_STATUS_NATIVE_ERROR when the style or a resource that the image needs
- *   fails to load.
+ *   fails to load, or rendering the image fails on the GPU.
  */
 MLN_BINDING("execution=operation")
 MLN_API mln_status mln_map_request_still_image(
@@ -1441,8 +1483,8 @@ MLN_API mln_status mln_map_set_style_url(
  * and glyphs load in the background.
  *
  * Completes with:
- * - MLN_STATUS_NATIVE_ERROR when `json` isn't a valid style. The map keeps its
- *   current style.
+ * - MLN_STATUS_INVALID_ARGUMENT when `json` isn't a valid style. The map keeps
+ *   its current style.
  */
 MLN_BINDING("execution=command")
 MLN_API mln_status mln_map_set_style_json(

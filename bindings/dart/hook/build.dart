@@ -28,16 +28,10 @@ Future<void> main(List<String> arguments) async {
 
     final code = input.config.code;
     final platform = _targetPlatform(code);
-    final backend = _selectedBackend(input, code.targetOS);
     final localBuild = input.userDefines.path('local_build');
     final prefix = localBuild == null
-        ? await _download(input, output, platform, backend, _releaseUrl(input))
-        : _localPrefix(
-            Uri.directory(localBuild.toFilePath()),
-            platform,
-            backend,
-            code.targetOS,
-          );
+        ? await _download(input, output, platform, _releaseUrl(input))
+        : _localPrefix(Uri.directory(localBuild.toFilePath()), platform);
 
     // A download is unpacked under its pinned digest, so the pin file, which
     // is already a dependency, covers it. Declaring the files unpacked during
@@ -77,7 +71,7 @@ Future<void> main(List<String> arguments) async {
   });
 }
 
-/// Names the platform half of the preset serving [code].
+/// Names the platform that [code] targets, as a native descriptor does.
 String _targetPlatform(CodeConfig code) {
   final architecture = switch (code.targetArchitecture) {
     Architecture.x64 => 'x64',
@@ -91,26 +85,6 @@ String _targetPlatform(CodeConfig code) {
     final os => '$os-$architecture',
   };
 }
-
-String? _selectedBackend(BuildInput input, OS os) =>
-    switch (input.userDefines['backend']) {
-      null => null,
-      final Map<Object?, Object?> backends => switch (backends[os.name]) {
-        null => null,
-        final String backend
-            when backend == 'opengl' ||
-                backend == 'metal' ||
-                backend == 'vulkan' =>
-          backend,
-        final other => throw FormatException(
-          '$_defines.backend.${os.name} must be opengl, metal, or vulkan; '
-          'found $other',
-        ),
-      },
-      final other => throw FormatException(
-        '$_defines.backend must map an OS to a backend; found $other',
-      ),
-    };
 
 /// The base URL of the release downloads: the GitHub releases, or else a mirror
 /// that the application names, which serves each release tag as a directory.
@@ -126,69 +100,45 @@ String _releaseUrl(BuildInput input) =>
 
 /// Resolves a local build: an install prefix, or a directory holding installs
 /// one level down, such as a CMake build root.
-Uri _localPrefix(Uri directory, String platform, String? backend, OS os) {
-  final request = _request(platform, backend);
+Uri _localPrefix(Uri directory, String platform) {
   if (_descriptor(directory).existsSync()) {
     // A prefix serves one platform, so a build for several targets names a
-    // directory of installs instead. Only a selected backend can conflict;
-    // without one, the prefix's own backend serves.
-    final descriptor = _readDescriptor(directory);
-    final built = _platform(descriptor);
-    if (!_matchesLocalPlatform(built['id'], platform) ||
-        (backend != null && descriptor['backend'] != backend)) {
+    // directory of installs instead.
+    final built = _platform(_readDescriptor(directory))['id'];
+    if (!_matchesLocalPlatform(built, platform)) {
       throw StateError(
-        '$_defines.local_build names an install prefix built for '
-        '${built['id']} ${descriptor['backend']}, '
-        'which cannot serve $request.',
+        '$_defines.local_build names an install prefix built for $built, '
+        'which cannot serve $platform.',
       );
     }
     return directory;
   }
 
-  // Without a selected backend, only the target's default backend serves, so
-  // that building another backend under the same directory never changes
-  // which install an unchanged request gets.
   final root = Directory.fromUri(directory);
   final matches = [
     if (root.existsSync())
       for (final child in root.listSync().whereType<Directory>())
         for (final prefix in [child.uri.resolve('install/'), child.uri])
           if (_descriptor(prefix).existsSync() &&
-              _serves(_readDescriptor(prefix), platform, backend))
+              _matchesLocalPlatform(
+                _platform(_readDescriptor(prefix))['id'],
+                platform,
+              ))
             prefix,
   ]..sort((a, b) => a.path.compareTo(b.path));
   final named =
       '$_defines.local_build names ${directory.toFilePath()}, which holds';
   if (matches.length > 1) {
     throw StateError(
-      '$named several installs for $request:'
+      '$named several installs for $platform:'
       '${matches.map((prefix) => '\n  ${prefix.toFilePath()}').join()}\n'
       'Remove all but one, or name one of them as the install prefix.',
     );
   }
   if (matches.isEmpty) {
-    throw StateError(
-      '$named no install for $request. Build it, or select another backend '
-      'in $_defines.backend.${os.name}.',
-    );
+    throw StateError('$named no install for $platform. Build it first.');
   }
   return matches.single;
-}
-
-String _request(String platform, String? backend) => backend == null
-    ? '$platform with its default backend'
-    : '$platform $backend';
-
-/// Whether [descriptor] serves [platform] with the [backend] selected for it,
-/// or without one, with the platform's default backend.
-bool _serves(
-  Map<String, Object?> descriptor,
-  String platform,
-  String? backend,
-) {
-  final built = _platform(descriptor);
-  return _matchesLocalPlatform(built['id'], platform) &&
-      descriptor['backend'] == (backend ?? built['defaultBackend']);
 }
 
 // A local Windows DLL uses the same C ABI whether MSVC or MinGW built it.
@@ -206,13 +156,13 @@ Map<String, Object?> _readDescriptor(Uri prefix) =>
 File _descriptor(Uri prefix) =>
     File.fromUri(prefix.resolve('share/maplibre-native-c/artifact.json'));
 
-/// Downloads and unpacks the pinned release's archive for [platform] with the
-/// [backend] selected for it, unless an earlier build already did.
+/// Downloads and unpacks the pinned release's archive for [platform], which
+/// carries each of the platform's backends, unless an earlier build already
+/// did.
 Future<Uri> _download(
   BuildInput input,
   BuildOutputBuilder output,
   String platform,
-  String? backend,
   String releaseUrl,
 ) async {
   final pinFile = File.fromUri(input.packageRoot.resolve(_pinPath));
@@ -225,21 +175,15 @@ Future<Uri> _download(
   output.dependencies.add(pinFile.absolute.uri);
   final pin = jsonDecode(pinFile.readAsStringSync()) as Map<String, Object?>;
   final tag = pin['tag']! as String;
-  final published = (pin['platforms']! as List<Object?>)
-      .cast<Map<String, Object?>>()
-      .where((entry) => entry['id'] == platform)
-      .firstOrNull;
-  final wanted = backend ?? published?['defaultBackend'];
   final entries = [
-    if (published != null)
-      for (final entry
-          in (pin['artifacts']! as List<Object?>).cast<Map<String, Object?>>())
-        if (entry['platform'] == platform && entry['backend'] == wanted) entry,
+    for (final entry
+        in (pin['artifacts']! as List<Object?>).cast<Map<String, Object?>>())
+      if (entry['platform'] == platform) entry,
   ];
   if (entries.length != 1) {
     throw UnsupportedError(
       '$tag publishes ${entries.isEmpty ? 'no' : entries.length} archives '
-      'for ${_request(platform, backend)}; expected one.',
+      'for $platform; expected one.',
     );
   }
   final archiveName = entries.single['archive']! as String;

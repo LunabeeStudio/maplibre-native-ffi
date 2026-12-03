@@ -15,6 +15,7 @@ from ..semantic import (
     FieldPlan,
     ValuePlan,
     conversion_doc,
+    empty_variant_name,
     enum_member_prefix,
     required_callbacks,
     required_member,
@@ -331,6 +332,12 @@ class Values:
                 raise Unsupported(f"{plan.native}: array needs a count expression")
             native = self.raw_type(plan.element)
             public = self.public_type(plan.element)
+            if plan.extent is not None:
+                # An inline array's elements start at the field itself.
+                expression = f"({native}*)&{expression}"
+            if plan.counted_inline:
+                # The count selects the elements in use, never past the extent.
+                length = f'(nuint)({length}) <= {plan.extent} ? {length} : throw new InvalidOperationException("Native count exceeds its array.")'
             if plan.element.kind == "scalar" and native == public:
                 return f"NativeCallScope.CopyArray<{native}>({expression}, (nuint)({length}))"
             element = self.copy(plan.element, "item")
@@ -564,9 +571,9 @@ class Values:
                     f"{self.typed_constant(self.native_type(tag.value), variant_constant(variant))} => new {self.member_type(plan, name, field)}.{pascal(variant.name)}({self.copy(variant.value, f'value.{member(field.name)}.{member(variant.name)}')})"
                     for variant in union.fields
                 ]
-                if union.empty_variant:
+                if union.empty_variant and (empty := empty_variant_name(union)):
                     arms.append(
-                        f"{self.typed_constant(self.native_type(tag.value), union.empty_variant[0])} => new {self.member_type(plan, name, field)}.None()"
+                        f"{self.typed_constant(self.native_type(tag.value), union.empty_variant[0])} => new {self.member_type(plan, name, field)}.{pascal(empty)}()"
                     )
                 raw_bytes = (
                     f"NativeCallScope.CopyValueBytes(value.{member(field.name)})"
@@ -896,6 +903,14 @@ class Values:
                         f"{indent}        break;",
                     ]
                 )
+            if field.value.empty_variant and (empty := empty_variant_name(field.value)):
+                encoded.extend(
+                    [
+                        f"{indent}    case {self.member_type(plan, name, field)}.{pascal(empty)}:",
+                        f"{indent}        native.{member(field.value.tag)} = {self.typed_constant(self.native_type(tag.value), field.value.empty_variant[0])};",
+                        f"{indent}        break;",
+                    ]
+                )
             encoded.append(
                 f'{indent}    default: throw new ArgumentException("A union variant is required.", nameof(value));'
             )
@@ -935,12 +950,13 @@ class Values:
     def put(self, plan: ValuePlan, presence, field, expression: str) -> str | None:
         """One line that stores a present member and marks its bit.
 
-        A union or a counted buffer keeps its explicit branch.
+        A union, a counted buffer, or a native pointer, which no generic
+        argument can be, keeps its explicit branch.
         """
         value = field.value
         if (
             not self.mask_enum(plan, presence.mask)
-            or value.kind in {"union", "array", "callback"}
+            or value.kind in {"union", "array", "callback", "native_pointer"}
             or (value.kind == "buffer" and value.ctype.pointee)
         ):
             return None
@@ -1212,8 +1228,8 @@ class Values:
                     for field in union.fields
                 )
                 + (
-                    f"    public sealed record None : {name};\n"
-                    if union.empty_variant
+                    f"    public sealed record {pascal(empty)} : {name};\n"
+                    if (empty := empty_variant_name(union)) is not None
                     else ""
                 )
                 + self.unknown_variant(
@@ -1248,8 +1264,8 @@ class Values:
                     for variant in union.fields
                 )
                 + (
-                    f"        public sealed record None : {name}Value;\n"
-                    if union.empty_variant
+                    f"        public sealed record {pascal(empty)} : {name}Value;\n"
+                    if (empty := empty_variant_name(union)) is not None
                     else ""
                 )
                 + self.unknown_variant(

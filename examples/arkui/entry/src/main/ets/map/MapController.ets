@@ -1,23 +1,25 @@
 // A continuous map on an XComponent's surface. The component reports its
 // surface when the platform creates one, and the controller attaches a session
-// to it, or gives an attached session the new surface. Everything else matches
-// the browser example in examples/browser.
+// to the surface's window, or gives an attached session the new window. The
+// session paces its frames to the display. Everything else matches the React
+// Native example in examples/react-native.
 
 import {
   CameraUpdateMode,
-  FramePacerHandle,
+  GestureRecognizerHandle,
   LogicalSize,
   MapHandle,
   MapMode,
-  ohosFramePacerCreate,
   RenderDriverKind,
   RenderResult,
   RenderSessionHandle,
+  RenderTarget,
   RuntimeEvent,
   RuntimeEventFlag,
   RuntimeEventType,
   RuntimeHandle,
 } from '@maplibre/native-ffi';
+import { releaseWindow, windowFromSurfaceId } from 'libohos_window.so';
 
 const styleUrl = 'https://tiles.openfreemap.org/styles/liberty';
 
@@ -34,7 +36,7 @@ export class MapController {
 
   private runtime: RuntimeHandle | undefined = undefined;
   private map: MapHandle | undefined = undefined;
-  private pacer: FramePacerHandle | undefined = undefined;
+  private recognizer: GestureRecognizerHandle | undefined = undefined;
   private session: RenderSessionHandle | undefined = undefined;
 
   // The component's latest size, its latest surface, and the surface that the
@@ -50,8 +52,8 @@ export class MapController {
     this.onStatus = onStatus;
   }
 
-  get currentMap(): MapHandle | undefined {
-    return this.map;
+  get currentRecognizer(): GestureRecognizerHandle | undefined {
+    return this.recognizer;
   }
 
   start(): void {
@@ -61,11 +63,11 @@ export class MapController {
   dispose(): void {
     this.disposed = true;
     const session = this.session;
-    const pacer = this.pacer;
+    const recognizer = this.recognizer;
     const map = this.map;
     const runtime = this.runtime;
     this.session = undefined;
-    this.pacer = undefined;
+    this.recognizer = undefined;
     this.map = undefined;
     this.runtime = undefined;
     this.target = undefined;
@@ -73,7 +75,7 @@ export class MapController {
     // the objects it used.
     this.targets = this.targets.then(async () => {
       await session?.release();
-      pacer?.release();
+      recognizer?.release();
       map?.dispose();
       runtime?.dispose();
     }).catch((error: Error) => console.error(`MapLibre: ${error.message}`));
@@ -82,7 +84,7 @@ export class MapController {
   setSize(size: LogicalSize): void {
     this.size = size;
     if (this.session !== undefined && this.target !== undefined) {
-      this.session.discarding.resize(size);
+      this.session.discarding.resize({ width: size.width, height: size.height, scaleFactor: this.scaleFactor });
     } else {
       this.retarget();
     }
@@ -109,7 +111,7 @@ export class MapController {
 
   private async startMap(): Promise<void> {
     this.showStatus('Loading the library…');
-    const runtime = await RuntimeHandle.create();
+    const runtime = RuntimeHandle.create();
     if (this.disposed) {
       runtime.dispose();
       return;
@@ -143,9 +145,6 @@ export class MapController {
         }
       },
     });
-    // The pacer demands each frame at the display's next refresh after the map
-    // changes, so the session needs no redraw wake.
-    this.pacer = ohosFramePacerCreate();
     await map.ready;
     if (this.disposed) {
       return;
@@ -160,6 +159,7 @@ export class MapController {
       },
     });
     map.discarding.setStyleUrl(styleUrl);
+    this.recognizer = map.gestureRecognizerCreate();
     this.showStatus('Loading the style…');
     this.retarget();
   }
@@ -179,19 +179,32 @@ export class MapController {
         return;
       }
       this.target = surface;
-      if (this.session === undefined) {
-        // The session renders on a library thread, in a graphics context that
-        // the library makes for the window.
-        const session = map.attachOhosSurface({ logicalSize: size, surfaceId: surface }, undefined, {
-          driver: RenderDriverKind.coreWorker,
-          frameWake: { callback: () => this.drainFrameResults() },
-        });
-        this.session = session;
-        session.setFramePacer(this.pacer);
-        await session.ready;
-      } else {
-        await this.session.setOhosSurfaceTarget({ logicalSize: size, surfaceId: surface });
+      // The session takes its own reference to the window before the call
+      // returns, so the controller releases its reference right after.
+      const window = windowFromSurfaceId(surface);
+      const target: RenderTarget = { kind: 'ohosWindow', value: { logicalSize: size, window: window } };
+      let done: Promise<void>;
+      try {
+        if (this.session === undefined) {
+          // The session renders on a library thread, in a graphics context
+          // that the library makes for the window.
+          const session = map.attach(target, undefined, {
+            driver: RenderDriverKind.coreWorker,
+            frameWake: { callback: () => this.drainFrameResults() },
+          });
+          this.session = session;
+          // The session demands each frame at the display's next refresh after
+          // the map changes.
+          session.setFramePacing({});
+          done = session.ready;
+        } else {
+          // A window's replacement completes without a value.
+          done = this.session.setTarget(target).then((): void => {});
+        }
+      } finally {
+        releaseWindow(window);
       }
+      await done;
     });
   }
 
@@ -201,7 +214,7 @@ export class MapController {
       .catch((error: Error) => this.fail(error));
   }
 
-  // The pacer demands the frames, and the frame wake reports how they went.
+  // The session demands the frames, and the frame wake reports how they went.
   private drainFrameResults(): void {
     const session = this.session;
     if (session === undefined) {

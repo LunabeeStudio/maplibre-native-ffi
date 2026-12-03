@@ -4,6 +4,9 @@ issue = 936
 # the support matrix share these selectors; omitting an axis matches all its
 # values. `operations` can narrow a gap to build, test, package production,
 # or the combined Apple XCFramework (separate from per-target native archives).
+# A platform's package carries all of its backends, so it builds and packages
+# where any backend has no gap; `backends` narrows a test gap to the backends
+# whose suites a runner can't run.
 # A C gap applies to every binding on that target, including targets
 # that do not yet have a CMake preset. `simulators` distinguishes Apple
 # devices from simulators; omitting it matches both.
@@ -16,27 +19,6 @@ platforms = ["ohos"]
 status = "blocked"
 reason = "The .NET port to OpenHarmony is still landing on the runtime's main branch, so no release supports it, including the binding's `net10.0`."
 link = "https://github.com/dotnet/runtime/issues/132866"
-
-[[entry]]
-bindings = ["python"]
-platforms = ["emscripten"]
-status = "blocked"
-reason = "PyEmscripten wheels forbid the pthreads that the C library needs."
-link = "https://peps.python.org/pep-0783/#the-pyemscripten-platform"
-
-[[entry]]
-bindings = ["zig"]
-platforms = ["emscripten"]
-status = "blocked"
-reason = "Zig 0.17.1 has no `std.heap.page_allocator` for multithreaded WebAssembly, and every safe build reaches it through the panic handler. Each thread that `std.Thread` spawns also panics, because Emscripten lacks `sigaltstack`. A program can override both from its root module, but every consumer would have to."
-link = "https://github.com/ziglang/zig/issues/22807"
-
-[[entry]]
-bindings = ["zig"]
-platforms = ["ios", "tvos", "visionos"]
-status = "blocked"
-reason = "Zig 0.17.1 compiles these targets but cannot link them: the SDK's `libSystem` stub is tagged `arm64e-ios`, which Zig does not accept for `arm64-ios`, so even a hello world leaves every libc symbol undefined. Simulator targets link."
-link = "https://codeberg.org/ziglang/zig/issues/37298"
 
 [[entry]]
 bindings = ["zig"]
@@ -146,9 +128,21 @@ status = "not-investigated"
 
 [[entry]]
 bindings = ["dotnet"]
-platforms = ["emscripten"]
+platforms = ["web"]
 status = "not-investigated"
-reason = "A browser WebAssembly host needs native archives linked through `NativeFileReference` with matching Emscripten flags, and browser tests."
+reason = "The browser package is a module that JavaScript loads, not an archive that `NativeFileReference` links, so a browser .NET host would call it through JavaScript interop (`JSImport`)."
+
+[[entry]]
+bindings = ["python"]
+platforms = ["web"]
+status = "not-investigated"
+reason = "The browser package is a module that JavaScript loads, which the binding's native extension can't link. A browser Python host, such as Pyodide, would call it through JavaScript."
+
+[[entry]]
+bindings = ["zig"]
+platforms = ["web"]
+status = "not-investigated"
+reason = "The browser package is a wasm-bindgen module that JavaScript loads. A Zig program in the browser would need Zig's linker to link mln-rs-c as a Rust library that wasm-bindgen then processes."
 
 [[entry]]
 bindings = ["python"]
@@ -164,6 +158,20 @@ reason = "Kotlin/Native's older MinGW sysroot and C++ runtime need a compatible 
 link = "https://github.com/maplibre/maplibre-native-ffi/issues/1322"
 
 # Medium integration work with an established toolchain and approach.
+
+[[entry]]
+bindings = ["zig"]
+platforms = ["ios", "tvos", "visionos"]
+status = "path-known"
+reason = "The binding rejects these targets. Zig 0.17.1 links them when `-Dtarget-libc` names the SDK's libc file, which `zig libc -target <target>` prints; without one, it links its bundled macOS `libSystem` stub and leaves every libc symbol undefined. The simulators also need a runner for the binding's suite."
+
+[[entry]]
+bindings = ["c"]
+platforms = ["windows", "windows-mingw"]
+backends = ["d3d12"]
+operations = ["test"]
+status = "path-known"
+reason = "The test graphics fixtures that every binding's suite draws with create no D3D12 device or textures yet, and the runners need DXC and a WARP device to render without a GPU."
 
 [[entry]]
 bindings = ["gobject"]
@@ -185,6 +193,15 @@ platforms = ["macos"]
 archs = ["x64"]
 status = "path-known"
 reason = "The macOS x64 suites run under Rosetta on ARM64 runners, whose Homebrew GLib and GJS are ARM64 only."
+
+[[entry]]
+bindings = ["c"]
+platforms = ["macos"]
+archs = ["x64"]
+backends = ["vulkan", "opengl"]
+operations = ["test"]
+status = "path-known"
+reason = "The macOS x64 suites run under Rosetta on ARM64 runners, so only Metal runs there. Vulkan would need a Vulkan loader built for x64 in front of a universal MoltenVK, since MoltenVK alone races when threads create instances at once, and ANGLE's Metal backend can crash in its sampler cache under Rosetta."
 
 [[entry]]
 bindings = ["gobject"]
@@ -220,7 +237,7 @@ platforms = [
   "tvos",
   "visionos",
   "ohos",
-  "emscripten",
+  "web",
 ]
 status = "not-investigated"
 
@@ -306,7 +323,7 @@ link = "https://github.com/dart-lang/native/blob/code_assets-v2.1.0/pkgs/code_as
 
 [[entry]]
 bindings = ["dart"]
-platforms = ["emscripten"]
+platforms = ["web"]
 status = "blocked"
 reason = "`dart:ffi` serves the Dart Native platform alone, and dart2wasm forbids user imports of it."
 link = "https://dart.dev/interop/c-interop"
@@ -320,7 +337,7 @@ link = "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os
 
 [[entry]]
 bindings = ["go"]
-platforms = ["emscripten"]
+platforms = ["web"]
 status = "blocked"
 reason = "Go's WebAssembly ports, `js/wasm` and `wasip1/wasm`, have no cgo ABI."
 link = "https://github.com/golang/go/issues/55351"
@@ -334,7 +351,7 @@ link = "https://github.com/golang/go/issues/65251"
 
 [[entry]]
 bindings = ["kotlin-jvm"]
-platforms = ["ios", "ios-maccatalyst", "tvos", "visionos", "ohos", "emscripten"]
+platforms = ["ios", "ios-maccatalyst", "tvos", "visionos", "ohos", "web"]
 status = "blocked"
 reason = "No JVM runs on these platforms."
 
@@ -371,9 +388,9 @@ link = "https://github.com/swiftlang/swift/blob/main/utils/swift_build_support/s
 
 [[entry]]
 bindings = ["swift"]
-platforms = ["emscripten"]
+platforms = ["web"]
 status = "blocked"
-reason = "The Swift WebAssembly SDK targets WASI, not Emscripten."
+reason = "The Swift WebAssembly SDK targets WASI, not a JavaScript host."
 link = "https://www.swift.org/documentation/articles/wasm-getting-started.html"
 
 # Missing runner integration must be explicit, even when a toolchain exists.
@@ -412,13 +429,6 @@ archs = ["arm64"]
 status = "blocked"
 reason = "Kotlin/Native ships no Windows ARM64 target."
 link = "https://youtrack.jetbrains.com/issue/KT-73917"
-
-[[entry]]
-bindings = ["zig"]
-platforms = ["windows", "windows-mingw"]
-archs = ["arm64"]
-status = "blocked"
-reason = "Zig's native ARM64 compiler fails to load build.zig, and its x64 compiler hangs under emulation."
 
 [[entry]]
 bindings = ["python"]

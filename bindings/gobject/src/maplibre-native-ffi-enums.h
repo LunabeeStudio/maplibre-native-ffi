@@ -64,8 +64,10 @@ GType maplibre_native_ffi_error_get_type(void) G_GNUC_CONST;
  *   cache's resources and frees the space they used. Offline regions keep their
  *   resources.
  * @MAPLIBRE_NATIVE_FFI_CACHE_DATABASE_OPERATION_INVALIDATE: Keeps the ambient
- *   cache's resources, but makes maps check each one with the server before
- *   they use it again. Offline regions keep their resources as they are.
+ *   cache's resources, but makes them stale: maps check each one with the
+ *   server when they next use it, and show it meanwhile unless the server
+ *   requires checking it first. Offline regions keep their resources as they
+ *   are.
  * @MAPLIBRE_NATIVE_FFI_CACHE_DATABASE_OPERATION_PACK: Compacts the whole
  *   database file to free the disk space that it no longer uses.
  * @MAPLIBRE_NATIVE_FFI_CACHE_DATABASE_OPERATION_RESET: Deletes the whole
@@ -111,14 +113,44 @@ GType maplibre_native_ffi_camera_change_mode_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_camera_change_mode_get_type())
 
 /**
+ * MaplibreNativeFfiCameraChangePartFlag:
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_PAN: The center moves with the map's
+ *   content, as a drag moves it.
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_ZOOM:
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_BEARING:
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_PITCH:
+ *
+ * A part of the camera that a gesture moves, as
+ * `MaplibreNativeFfiGestureOptions` names it.
+ *
+ * A part that a limit holds, such as the zoom at its maximum, still reports
+ * that the gesture moves it. A zoom, a rotation, or a tilt about a screen point
+ * also moves the center to keep the point in place, but reports only its own
+ * part.
+ *
+ * See `mln_camera_change_part_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_PAN = 1,
+  MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_ZOOM = 2,
+  MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_BEARING = 4,
+  MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_PART_PITCH = 8,
+} MaplibreNativeFfiCameraChangePartFlag;
+
+GType maplibre_native_ffi_camera_change_part_flag_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_CAMERA_CHANGE_PART_FLAG \
+  (maplibre_native_ffi_camera_change_part_flag_get_type())
+
+/**
  * MaplibreNativeFfiCameraChangeSource:
  * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_SOURCE_COMMAND: A camera command outside a
  *   gesture, or the map itself, as when a resize keeps the camera within its
  *   bounds.
- * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_SOURCE_GESTURE: A camera command with a
- *   gesture phase.
- * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_SOURCE_MOMENTUM: The momentum and bearing
- *   snap that a gesture's end started.
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_SOURCE_GESTURE: A gesture that a gesture
+ *   recognizer recognized.
+ * @MAPLIBRE_NATIVE_FFI_CAMERA_CHANGE_SOURCE_MOMENTUM: The glide and snap after
+ *   a gesture recognizer's gesture.
  *
  * What moved the camera.
  *
@@ -142,8 +174,7 @@ GType maplibre_native_ffi_camera_change_source_get_type(void) G_GNUC_CONST;
  * @MAPLIBRE_NATIVE_FFI_CAMERA_TRANSITION_OUTCOME_CANCELLED:
  *   `maplibre_native_ffi_map_cancel_camera_transitions_async()`,
  *   `maplibre_native_ffi_map_cancel_camera_transitions_with_id_async()`, a
- *   gesture's `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_BEGIN` or
- *   `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_CANCEL`,
+ *   gesture that a gesture recognizer begins or cancels,
  *   `maplibre_native_ffi_map_set_free_camera_options_async()`, or a resize that
  *   moved the camera back inside its bounds stopped the change. A command that
  *   fails before it moves the camera also reports this.
@@ -200,6 +231,28 @@ GType maplibre_native_ffi_camera_update_mode_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_camera_update_mode_get_type())
 
 /**
+ * MaplibreNativeFfiClipDepthRange:
+ * @MAPLIBRE_NATIVE_FFI_CLIP_DEPTH_RANGE_ZERO_TO_ONE: Clip z runs from 0 to w,
+ *   as in Metal, Vulkan, WebGPU, Direct3D, and OpenGL with
+ *   `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)`.
+ * @MAPLIBRE_NATIVE_FFI_CLIP_DEPTH_RANGE_NEGATIVE_ONE_TO_ONE: Clip z runs from
+ *   -w to w, as in OpenGL by default.
+ *
+ * How a graphics API's clip space holds depth.
+ *
+ * See `mln_clip_depth_range` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_CLIP_DEPTH_RANGE_ZERO_TO_ONE = 1,
+  MAPLIBRE_NATIVE_FFI_CLIP_DEPTH_RANGE_NEGATIVE_ONE_TO_ONE = 2,
+} MaplibreNativeFfiClipDepthRange;
+
+GType maplibre_native_ffi_clip_depth_range_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_CLIP_DEPTH_RANGE \
+  (maplibre_native_ffi_clip_depth_range_get_type())
+
+/**
  * MaplibreNativeFfiConstrainMode:
  * @MAPLIBRE_NATIVE_FFI_CONSTRAIN_MODE_NONE:
  * @MAPLIBRE_NATIVE_FFI_CONSTRAIN_MODE_HEIGHT_ONLY: Keeps the world filling the
@@ -224,6 +277,53 @@ typedef enum {
 GType maplibre_native_ffi_constrain_mode_get_type(void) G_GNUC_CONST;
 #define MAPLIBRE_NATIVE_FFI_TYPE_CONSTRAIN_MODE \
   (maplibre_native_ffi_constrain_mode_get_type())
+
+/**
+ * MaplibreNativeFfiD3d12CompositionKind:
+ * @MAPLIBRE_NATIVE_FFI_D3D12_COMPOSITION_KIND_VISUAL: An `IDCompositionVisual`,
+ *   whose content the session sets to its swap chain.
+ * @MAPLIBRE_NATIVE_FFI_D3D12_COMPOSITION_KIND_SWAP_CHAIN_PANEL: A XAML
+ *   `SwapChainPanel`'s `ISwapChainPanelNative`, of WinUI or UWP, whose swap
+ *   chain the session sets.
+ *
+ * What shows a D3D12 composition swap chain.
+ *
+ * See `mln_d3d12_composition_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_D3D12_COMPOSITION_KIND_VISUAL = 1,
+  MAPLIBRE_NATIVE_FFI_D3D12_COMPOSITION_KIND_SWAP_CHAIN_PANEL = 2,
+} MaplibreNativeFfiD3d12CompositionKind;
+
+GType maplibre_native_ffi_d3d12_composition_kind_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_D3D12_COMPOSITION_KIND \
+  (maplibre_native_ffi_d3d12_composition_kind_get_type())
+
+/**
+ * MaplibreNativeFfiDepthStencilFormatFlag:
+ * @MAPLIBRE_NATIVE_FFI_DEPTH_STENCIL_FORMAT_FLAG_DEPTH24_STENCIL8: 24-bit
+ *   normalized depth and 8-bit stencil: VK_FORMAT_D24_UNORM_S8_UINT,
+ *   MTLPixelFormatDepth24Unorm_Stencil8, GL_DEPTH24_STENCIL8, or
+ *   WGPUTextureFormat_Depth24PlusStencil8 (`depth24plus-stencil8`).
+ * @MAPLIBRE_NATIVE_FFI_DEPTH_STENCIL_FORMAT_FLAG_DEPTH32_FLOAT_STENCIL8: 32-bit
+ *   float depth and 8-bit stencil: VK_FORMAT_D32_SFLOAT_S8_UINT,
+ *   MTLPixelFormatDepth32Float_Stencil8, GL_DEPTH32F_STENCIL8, or
+ *   WGPUTextureFormat_Depth32FloatStencil8 (`depth32float-stencil8`).
+ *
+ * A format of depth and stencil textures, as a bit in a set.
+ *
+ * See `mln_depth_stencil_format_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_DEPTH_STENCIL_FORMAT_FLAG_DEPTH24_STENCIL8 = 1,
+  MAPLIBRE_NATIVE_FFI_DEPTH_STENCIL_FORMAT_FLAG_DEPTH32_FLOAT_STENCIL8 = 2,
+} MaplibreNativeFfiDepthStencilFormatFlag;
+
+GType maplibre_native_ffi_depth_stencil_format_flag_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_DEPTH_STENCIL_FORMAT_FLAG \
+  (maplibre_native_ffi_depth_stencil_format_flag_get_type())
 
 /**
  * MaplibreNativeFfiFrameDemandFlag:
@@ -254,39 +354,207 @@ GType maplibre_native_ffi_frame_demand_flag_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_frame_demand_flag_get_type())
 
 /**
- * MaplibreNativeFfiGesturePhase:
- * @MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_NONE: The change isn't part of a gesture.
- * @MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_BEGIN: The gesture starts. This cancels
- *   every running camera animation before the change applies.
- * @MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_UPDATE: The gesture continues. To start a
- *   gesture that keeps the running camera animations, start it with this phase
- *   instead of `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_BEGIN`.
- * @MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_END:
- * @MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_CANCEL: The platform cancelled the
- *   gesture. This also cancels every running camera animation after the change
- *   applies.
+ * MaplibreNativeFfiGestureAnchor:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_ANCHOR_FOCAL_POINT: The gesture's focal point:
+ *   pointer position, pinch midpoint, or press.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_ANCHOR_CAMERA_CENTER: The camera's center, which
+ *   the viewport's padding offsets.
  *
- * Where a camera change falls in a gesture that the user makes.
+ * The point that a gesture's zoom or rotation holds in place.
  *
- * `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_BEGIN` and
- * `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_UPDATE` mark a gesture in progress, and
- * `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_END` and
- * `MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_CANCEL` end it.
- *
- * See `mln_gesture_phase` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * See `mln_gesture_anchor` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 typedef enum {
-  MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_NONE = 0,
-  MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_BEGIN = 1,
-  MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_UPDATE = 2,
-  MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_END = 3,
-  MAPLIBRE_NATIVE_FFI_GESTURE_PHASE_CANCEL = 4,
-} MaplibreNativeFfiGesturePhase;
+  MAPLIBRE_NATIVE_FFI_GESTURE_ANCHOR_FOCAL_POINT = 0,
+  MAPLIBRE_NATIVE_FFI_GESTURE_ANCHOR_CAMERA_CENTER = 1,
+} MaplibreNativeFfiGestureAnchor;
 
-GType maplibre_native_ffi_gesture_phase_get_type(void) G_GNUC_CONST;
-#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_PHASE \
-  (maplibre_native_ffi_gesture_phase_get_type())
+GType maplibre_native_ffi_gesture_anchor_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_ANCHOR \
+  (maplibre_native_ffi_gesture_anchor_get_type())
+
+/**
+ * MaplibreNativeFfiGestureAxis:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_ZOOM:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_BEARING:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_PITCH:
+ *
+ * The part of the camera that a notch is on.
+ *
+ * See `mln_gesture_axis` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_ZOOM = 0,
+  MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_BEARING = 1,
+  MAPLIBRE_NATIVE_FFI_GESTURE_AXIS_PITCH = 2,
+} MaplibreNativeFfiGestureAxis;
+
+GType maplibre_native_ffi_gesture_axis_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_AXIS \
+  (maplibre_native_ffi_gesture_axis_get_type())
+
+/**
+ * MaplibreNativeFfiGestureDragAction:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_PAN: Pans the map, unless held modes
+ *   override it.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_NONE: Never starts a single-pointer drag;
+ *   taps, long presses, and any gestures opted into via
+ *   `MaplibreNativeFfiGesturePointerFlag` (pinch, double-tap drag) still run.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_ROTATE: Sideways turns the map and up and
+ *   down tilts it.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_BOX_ZOOM: Draws a box that the map zooms to
+ *   when the pointer lifts.
+ *
+ * What a single-pointer drag does once the pointer crosses its slop.
+ *
+ * See `mln_gesture_drag_action` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_PAN = 0,
+  MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_NONE = 1,
+  MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_ROTATE = 2,
+  MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_BOX_ZOOM = 3,
+} MaplibreNativeFfiGestureDragAction;
+
+GType maplibre_native_ffi_gesture_drag_action_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_DRAG_ACTION \
+  (maplibre_native_ffi_gesture_drag_action_get_type())
+
+/**
+ * MaplibreNativeFfiGestureMode:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_MODE_ROTATE: Sideways turns the map and up and
+ *   down tilts it.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_MODE_BOX_ZOOM: Draws a box that the map zooms to
+ *   when the pointer lifts.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_MODE_ZOOM_OUT: A double tap zooms out instead of
+ *   in.
+ *
+ * What held keys select for `MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_PAN` drags and
+ * double taps (`maplibre_native_ffi_gesture_input_get_modes`). A drag reads the
+ * modes when it crosses slop and keeps them until it ends, and a double tap
+ * when it lifts; rotating wins over a box zoom.
+ *
+ * See `mln_gesture_mode` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GESTURE_MODE_ROTATE = 1,
+  MAPLIBRE_NATIVE_FFI_GESTURE_MODE_BOX_ZOOM = 2,
+  MAPLIBRE_NATIVE_FFI_GESTURE_MODE_ZOOM_OUT = 4,
+} MaplibreNativeFfiGestureMode;
+
+GType maplibre_native_ffi_gesture_mode_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_MODE \
+  (maplibre_native_ffi_gesture_mode_get_type())
+
+/**
+ * MaplibreNativeFfiGestureNextTick:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_NONE: Not until the next input.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_FRAME: Every display frame, while a
+ *   delta eases or a gesture, its glide, or its snap may reach a notch.
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_AT: At `next_tick_ms`, on the inputs'
+ *   clock: when a press becomes a long press, or idle deltas end.
+ *
+ * When a gesture recognizer next needs
+ * `maplibre_native_ffi_gesture_recognizer_tick()`.
+ *
+ * See `mln_gesture_next_tick` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_NONE = 0,
+  MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_FRAME = 1,
+  MAPLIBRE_NATIVE_FFI_GESTURE_NEXT_TICK_AT = 2,
+} MaplibreNativeFfiGestureNextTick;
+
+GType maplibre_native_ffi_gesture_next_tick_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_NEXT_TICK \
+  (maplibre_native_ffi_gesture_next_tick_get_type())
+
+/**
+ * MaplibreNativeFfiGesturePointerFlag:
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ALLOW_PINCH: May join a two-pointer
+ *   pinch, twist, or tilt (independent of drag_action).
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ALLOW_TAP_DRAG: May start a double-tap
+ *   drag (quick zoom) when pressed right after a tap (takes precedence over
+ *   drag_action, including `MAPLIBRE_NATIVE_FFI_GESTURE_DRAG_NONE`).
+ * @MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ZOOM_OUT: A double tap by this pointer
+ *   zooms out instead of in.
+ *
+ * Per-pointer gesture capabilities on
+ * `maplibre_native_ffi_gesture_input_get_pointer_down`.
+ *
+ * See `mln_gesture_pointer_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ALLOW_PINCH = 1,
+  MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ALLOW_TAP_DRAG = 2,
+  MAPLIBRE_NATIVE_FFI_GESTURE_POINTER_ZOOM_OUT = 4,
+} MaplibreNativeFfiGesturePointerFlag;
+
+GType maplibre_native_ffi_gesture_pointer_flag_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GESTURE_POINTER_FLAG \
+  (maplibre_native_ffi_gesture_pointer_flag_get_type())
+
+/**
+ * MaplibreNativeFfiGpuExportKind:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_NONE: The texture isn't shared.
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_IO_SURFACE: An `IOSurfaceRef`.
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_DMA_BUF: A Linux dmabuf, as file
+ *   descriptors with a DRM format and modifier.
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_ANDROID_HARDWARE_BUFFER: An
+ *   `AHardwareBuffer*`.
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_DXGI_SHARED_HANDLE: A DXGI shared
+ *   texture's NT handle.
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_OPAQUE_FD: A Vulkan or OpenGL opaque
+ *   memory file descriptor.
+ *
+ * A way to share a texture's memory with another API or process.
+ *
+ * See `mln_gpu_export_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_NONE = 0,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_IO_SURFACE = 1,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_DMA_BUF = 2,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_ANDROID_HARDWARE_BUFFER = 3,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_DXGI_SHARED_HANDLE = 4,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_OPAQUE_FD = 5,
+} MaplibreNativeFfiGpuExportKind;
+
+GType maplibre_native_ffi_gpu_export_kind_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GPU_EXPORT_KIND \
+  (maplibre_native_ffi_gpu_export_kind_get_type())
+
+/**
+ * MaplibreNativeFfiGpuExportKindFlag:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_IO_SURFACE:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_DMA_BUF:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_ANDROID_HARDWARE_BUFFER:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_DXGI_SHARED_HANDLE:
+ * @MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_OPAQUE_FD:
+ *
+ * A way to share a texture's memory, as a bit in a set.
+ *
+ * See `mln_gpu_export_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_IO_SURFACE = 1,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_DMA_BUF = 2,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_ANDROID_HARDWARE_BUFFER = 4,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_DXGI_SHARED_HANDLE = 8,
+  MAPLIBRE_NATIVE_FFI_GPU_EXPORT_KIND_FLAG_OPAQUE_FD = 16,
+} MaplibreNativeFfiGpuExportKindFlag;
+
+GType maplibre_native_ffi_gpu_export_kind_flag_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_GPU_EXPORT_KIND_FLAG \
+  (maplibre_native_ffi_gpu_export_kind_flag_get_type())
 
 /**
  * MaplibreNativeFfiGpuSyncKind:
@@ -299,7 +567,9 @@ GType maplibre_native_ffi_gesture_phase_get_type(void) G_GNUC_CONST;
  *   after it.
  * @MAPLIBRE_NATIVE_FFI_GPU_SYNC_VULKAN_TIMELINE_SEMAPHORE: `handle` is a
  *   `VkSemaphore`. Wait until it reaches `value`.
- * @MAPLIBRE_NATIVE_FFI_GPU_SYNC_SYNC_FD: `handle` is a sync file descriptor.
+ * @MAPLIBRE_NATIVE_FFI_GPU_SYNC_SYNC_FD: `handle` is a sync file descriptor. A
+ *   descriptor of -1, as Vulkan exports for a semaphore that has already
+ *   signaled, counts as `MAPLIBRE_NATIVE_FFI_GPU_SYNC_CPU_COMPLETE`.
  * @MAPLIBRE_NATIVE_FFI_GPU_SYNC_METAL_SHARED_EVENT: `handle` is an
  *   `MTLSharedEvent`. Wait until it reaches `value`.
  * @MAPLIBRE_NATIVE_FFI_GPU_SYNC_D3D12_FENCE: `handle` is a shared Windows
@@ -457,35 +727,6 @@ GType maplibre_native_ffi_log_severity_flag_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_log_severity_flag_get_type())
 
 /**
- * MaplibreNativeFfiMapDebugFlag:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_TILE_BORDERS:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_PARSE_STATUS:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_TIMESTAMPS:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_COLLISION:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_OVERDRAW:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_STENCIL_CLIP:
- * @MAPLIBRE_NATIVE_FFI_MAP_DEBUG_DEPTH_BUFFER:
- *
- * A debug overlay that the map draws.
- *
- * See `mln_map_debug_flag` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-typedef enum {
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_TILE_BORDERS = 2,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_PARSE_STATUS = 4,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_TIMESTAMPS = 8,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_COLLISION = 16,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_OVERDRAW = 32,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_STENCIL_CLIP = 64,
-  MAPLIBRE_NATIVE_FFI_MAP_DEBUG_DEPTH_BUFFER = 128,
-} MaplibreNativeFfiMapDebugFlag;
-
-GType maplibre_native_ffi_map_debug_flag_get_type(void) G_GNUC_CONST;
-#define MAPLIBRE_NATIVE_FFI_TYPE_MAP_DEBUG_FLAG \
-  (maplibre_native_ffi_map_debug_flag_get_type())
-
-/**
  * MaplibreNativeFfiMapLoadError:
  * @MAPLIBRE_NATIVE_FFI_MAP_LOAD_ERROR_UNKNOWN:
  * @MAPLIBRE_NATIVE_FFI_MAP_LOAD_ERROR_STYLE_PARSE: The style document isn't a
@@ -536,19 +777,22 @@ GType maplibre_native_ffi_map_mode_get_type(void) G_GNUC_CONST;
  * @MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_FRICTION: The speed halves every
  *   `half_life_ms`, until it drops to `stop_speed`. UIScrollView's normal
  *   deceleration is a half-life of 346 ms, and its fast deceleration 69 ms.
- * @MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_EASE: The part eases `distance`
- *   over `duration_ms`, along `easing`, as a camera animation does. The caller
- *   plans the glide, for example from the platform's own fling physics, such as
- *   Android's OverScroller.
+ * @MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_CURVE: The glide lasts
+ *   `duration_ms` × (speed / `reference_speed`) to the power of
+ *   `duration_exponent`, and follows `easing`, starting at the release speed.
+ *   Its defaults are Android's OverScroller fling, in its density-independent
+ *   pixels: a reference speed of 1000, 555.182 ms, an exponent of 0.7362676,
+ *   the curve (0.175, 0.5, 0.35, 1), a minimum speed of 50 and a maximum of
+ *   8000.
  *
- * How a part of a gesture's momentum slows from its release speed.
+ * How a part's glide unfolds from its release speed.
  *
  * See `mln_momentum_decay_model` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 typedef enum {
   MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_FRICTION = 0,
-  MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_EASE = 1,
+  MAPLIBRE_NATIVE_FFI_MOMENTUM_DECAY_MODEL_CURVE = 1,
 } MaplibreNativeFfiMomentumDecayModel;
 
 GType maplibre_native_ffi_momentum_decay_model_get_type(void) G_GNUC_CONST;
@@ -640,27 +884,6 @@ GType maplibre_native_ffi_open_gl_client_api_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_open_gl_client_api_get_type())
 
 /**
- * MaplibreNativeFfiOpenGlContextOwnership:
- * @MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_OWNERSHIP_SHARED: The session's context
- *   shares objects with your `share_context`.
- * @MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_OWNERSHIP_DEDICATED: The session's
- *   context shares objects with no other context.
- *
- * Whether a render session's OpenGL context shares objects with yours.
- *
- * See `mln_open_gl_context_ownership` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-typedef enum {
-  MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_OWNERSHIP_SHARED = 0,
-  MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_OWNERSHIP_DEDICATED = 1,
-} MaplibreNativeFfiOpenGlContextOwnership;
-
-GType maplibre_native_ffi_open_gl_context_ownership_get_type(void) G_GNUC_CONST;
-#define MAPLIBRE_NATIVE_FFI_TYPE_OPEN_GL_CONTEXT_OWNERSHIP \
-  (maplibre_native_ffi_open_gl_context_ownership_get_type())
-
-/**
  * MaplibreNativeFfiOpenGlContextProviderFlag:
  * @MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_PROVIDER_FLAG_WGL:
  * @MAPLIBRE_NATIVE_FFI_OPEN_GL_CONTEXT_PROVIDER_FLAG_EGL:
@@ -682,6 +905,52 @@ GType maplibre_native_ffi_open_gl_context_provider_flag_get_type(
 ) G_GNUC_CONST;
 #define MAPLIBRE_NATIVE_FFI_TYPE_OPEN_GL_CONTEXT_PROVIDER_FLAG \
   (maplibre_native_ffi_open_gl_context_provider_flag_get_type())
+
+/**
+ * MaplibreNativeFfiPointerKind:
+ * @MAPLIBRE_NATIVE_FFI_POINTER_KIND_MOUSE:
+ * @MAPLIBRE_NATIVE_FFI_POINTER_KIND_TOUCH: Touches use `touch_slop` and may
+ *   track multiple simultaneous pointers.
+ * @MAPLIBRE_NATIVE_FFI_POINTER_KIND_PEN:
+ *
+ * What kind of device a pointer is.
+ *
+ * See `mln_pointer_kind` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_POINTER_KIND_MOUSE = 0,
+  MAPLIBRE_NATIVE_FFI_POINTER_KIND_TOUCH = 1,
+  MAPLIBRE_NATIVE_FFI_POINTER_KIND_PEN = 2,
+} MaplibreNativeFfiPointerKind;
+
+GType maplibre_native_ffi_pointer_kind_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_POINTER_KIND \
+  (maplibre_native_ffi_pointer_kind_get_type())
+
+/**
+ * MaplibreNativeFfiProjectionType:
+ * @MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_MERCATOR:
+ * @MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_VERTICAL_PERSPECTIVE: Draws the map as a
+ *   globe.
+ * @MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_GLOBE: Draws the map as a globe at low
+ *   zooms, and hands over to Mercator between zoom 11 and 12.
+ *
+ * A projection that a style's
+ * \[projection\](https://maplibre.org/maplibre-style-spec/projection/) names.
+ *
+ * See `mln_projection_type` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_MERCATOR = 0,
+  MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_VERTICAL_PERSPECTIVE = 1,
+  MAPLIBRE_NATIVE_FFI_PROJECTION_TYPE_GLOBE = 2,
+} MaplibreNativeFfiProjectionType;
+
+GType maplibre_native_ffi_projection_type_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_PROJECTION_TYPE \
+  (maplibre_native_ffi_projection_type_get_type())
 
 /**
  * MaplibreNativeFfiRenderAbandonDisposition:
@@ -708,11 +977,41 @@ GType maplibre_native_ffi_render_abandon_disposition_get_type(
   (maplibre_native_ffi_render_abandon_disposition_get_type())
 
 /**
+ * MaplibreNativeFfiRenderBackend:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_METAL:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_VULKAN:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_OPEN_GL:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_WEB_GPU:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_D3D12: D3D12, on Windows. It compiles its
+ *   shaders at run time with DXC, which your app ships: `dxcompiler.dll`,
+ *   1.8.2502 or later, beside your app's executable or in another directory of
+ *   the DLL search path, which doesn't take the library's own directory.
+ *   Without it, the library renders on another backend.
+ *
+ * A render backend.
+ *
+ * See `mln_render_backend` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_METAL = 1,
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_VULKAN = 2,
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_OPEN_GL = 3,
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_WEB_GPU = 4,
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_D3D12 = 5,
+} MaplibreNativeFfiRenderBackend;
+
+GType maplibre_native_ffi_render_backend_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_RENDER_BACKEND \
+  (maplibre_native_ffi_render_backend_get_type())
+
+/**
  * MaplibreNativeFfiRenderBackendFlag:
  * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_METAL:
  * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_VULKAN:
  * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_OPEN_GL:
  * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_WEB_GPU:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_D3D12:
  *
  * A render backend, as a bit in a set.
  *
@@ -724,6 +1023,7 @@ typedef enum {
   MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_VULKAN = 2,
   MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_OPEN_GL = 4,
   MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_WEB_GPU = 8,
+  MAPLIBRE_NATIVE_FFI_RENDER_BACKEND_FLAG_D3D12 = 16,
 } MaplibreNativeFfiRenderBackendFlag;
 
 GType maplibre_native_ffi_render_backend_flag_get_type(void) G_GNUC_CONST;
@@ -857,6 +1157,57 @@ typedef enum {
 GType maplibre_native_ffi_render_session_state_get_type(void) G_GNUC_CONST;
 #define MAPLIBRE_NATIVE_FFI_TYPE_RENDER_SESSION_STATE \
   (maplibre_native_ffi_render_session_state_get_type())
+
+/**
+ * MaplibreNativeFfiRenderTargetKindFlag:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OFFSCREEN:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_METAL_LAYER:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WIN32_WINDOW:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_XLIB_WINDOW:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WAYLAND_SURFACE:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_ANDROID_WINDOW:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OHOS_WINDOW:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_VULKAN_SURFACE:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OPEN_GL_SURFACE:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_METAL_BORROWED_TEXTURES:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_VULKAN_BORROWED_TEXTURES:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OPEN_GL_BORROWED_TEXTURES:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_GPU_BORROWED_TEXTURES:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_EXPORTED_RING:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_CANVAS:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_D3D12_BORROWED_TEXTURES:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_D3D12_COMPOSITION:
+ * @MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_GL_BORROWED_TEXTURES:
+ *
+ * A render target kind, as a bit in a set.
+ *
+ * See `mln_render_target_kind_flag` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OFFSCREEN = 1,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_METAL_LAYER = 2,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WIN32_WINDOW = 4,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_XLIB_WINDOW = 8,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WAYLAND_SURFACE = 16,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_ANDROID_WINDOW = 32,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OHOS_WINDOW = 64,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_VULKAN_SURFACE = 512,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OPEN_GL_SURFACE = 1024,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_METAL_BORROWED_TEXTURES = 2048,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_VULKAN_BORROWED_TEXTURES = 4096,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_OPEN_GL_BORROWED_TEXTURES = 8192,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_GPU_BORROWED_TEXTURES = 16384,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_EXPORTED_RING = 32768,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_CANVAS = 65536,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_D3D12_BORROWED_TEXTURES = 131072,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_D3D12_COMPOSITION = 262144,
+  MAPLIBRE_NATIVE_FFI_RENDER_TARGET_KIND_FLAG_WEB_GL_BORROWED_TEXTURES = 524288,
+} MaplibreNativeFfiRenderTargetKindFlag;
+
+GType maplibre_native_ffi_render_target_kind_flag_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_RENDER_TARGET_KIND_FLAG \
+  (maplibre_native_ffi_render_target_kind_flag_get_type())
 
 /**
  * MaplibreNativeFfiResourceErrorReason:
@@ -1074,7 +1425,6 @@ GType maplibre_native_ffi_resource_usage_get_type(void) G_GNUC_CONST;
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SOURCE_CHANGED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_STATUS_CHANGED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_RESPONSE_ERROR:
- * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_REQUESTED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_LOADED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_ERROR:
@@ -1110,17 +1460,15 @@ typedef enum {
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SOURCE_CHANGED = 65536,
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_STATUS_CHANGED = 131072,
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_RESPONSE_ERROR = 262144,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED =
-    524288,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_REQUESTED = 1048576,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_LOADED = 2097152,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_ERROR = 4194304,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_REQUESTED = 8388608,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_LOADED = 16777216,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_ERROR = 33554432,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL_MAP_EVENTS = 66191358,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL_RUNTIME_EVENTS = 917504,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL = 67108862,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_REQUESTED = 524288,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_LOADED = 1048576,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_GLYPHS_ERROR = 2097152,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_REQUESTED = 4194304,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_LOADED = 8388608,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_MAP_SPRITE_ERROR = 16777216,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL_MAP_EVENTS = 33161214,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL_RUNTIME_EVENTS = 393216,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_FLAG_ALL = 33554430,
 } MaplibreNativeFfiRuntimeEventFlag;
 
 GType maplibre_native_ffi_runtime_event_flag_get_type(void) G_GNUC_CONST;
@@ -1160,7 +1508,11 @@ GType maplibre_native_ffi_runtime_event_source_type_get_type(void) G_GNUC_CONST;
  *   a style.
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_IDLE: The map rendered a complete
  *   frame and has nothing left to load, animate, or redraw.
- * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_RENDER_ERROR:
+ * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_RENDER_ERROR: Rendering a frame failed
+ *   on the GPU, as when the device runs out of memory or the driver rejects a
+ *   shader. The frame shows what did render. A map in
+ *   `MAPLIBRE_NATIVE_FFI_MAP_MODE_CONTINUOUS` raises it once for a run of
+ *   failed frames, and renders again shortly in case the failure passes.
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_RENDER_FRAME_STARTED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_RENDER_FRAME_FINISHED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_RENDER_MAP_STARTED:
@@ -1174,11 +1526,6 @@ GType maplibre_native_ffi_runtime_event_source_type_get_type(void) G_GNUC_CONST;
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_STATUS_CHANGED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_RESPONSE_ERROR: A resource
  *   that the region needs failed to download.
- * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED:
- *   The region's download became inactive because the cache file's offline
- *   regions hold as many tiles from MapLibre's demo tile server as the limit
- *   allows. Only tiles of sources with a `maplibre://` URL count toward the
- *   limit.
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_LOADED:
  * @MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_ERROR:
@@ -1216,14 +1563,12 @@ typedef enum {
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SOURCE_CHANGED = 16,
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_STATUS_CHANGED = 17,
   MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_RESPONSE_ERROR = 18,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_OFFLINE_REGION_TILE_COUNT_LIMIT_EXCEEDED =
-    19,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED = 20,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_LOADED = 21,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_ERROR = 22,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_REQUESTED = 23,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_LOADED = 24,
-  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_ERROR = 25,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_REQUESTED = 19,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_LOADED = 20,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_GLYPHS_ERROR = 21,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_REQUESTED = 22,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_LOADED = 23,
+  MAPLIBRE_NATIVE_FFI_RUNTIME_EVENT_MAP_SPRITE_ERROR = 24,
 } MaplibreNativeFfiRuntimeEventType;
 
 GType maplibre_native_ffi_runtime_event_type_get_type(void) G_GNUC_CONST;
@@ -1338,7 +1683,6 @@ GType maplibre_native_ffi_style_raster_dem_encoding_get_type(void) G_GNUC_CONST;
  * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_GEO_JSON:
  * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_IMAGE:
  * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_VIDEO:
- * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_ANNOTATIONS:
  * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_GEOMETRY:
  * @MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_VECTOR:
  *
@@ -1355,9 +1699,8 @@ typedef enum {
   MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_GEO_JSON = 4,
   MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_IMAGE = 5,
   MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_VIDEO = 6,
-  MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_ANNOTATIONS = 7,
-  MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_GEOMETRY = 8,
-  MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_VECTOR = 9,
+  MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_GEOMETRY = 7,
+  MAPLIBRE_NATIVE_FFI_STYLE_SOURCE_TYPE_CUSTOM_VECTOR = 8,
 } MaplibreNativeFfiStyleSourceType;
 
 GType maplibre_native_ffi_style_source_type_get_type(void) G_GNUC_CONST;
@@ -1403,6 +1746,27 @@ GType maplibre_native_ffi_style_vector_tile_encoding_get_type(
 ) G_GNUC_CONST;
 #define MAPLIBRE_NATIVE_FFI_TYPE_STYLE_VECTOR_TILE_ENCODING \
   (maplibre_native_ffi_style_vector_tile_encoding_get_type())
+
+/**
+ * MaplibreNativeFfiTerrainSkirtLength:
+ * @MAPLIBRE_NATIVE_FFI_TERRAIN_SKIRT_LENGTH_AUTO: Far enough to hide the
+ *   cracks.
+ * @MAPLIBRE_NATIVE_FFI_TERRAIN_SKIRT_LENGTH_NONE: No skirts, so they don't show
+ *   through translucent layers over the terrain.
+ *
+ * How far the skirts that hide the cracks between terrain tiles reach down.
+ *
+ * See `mln_terrain_skirt_length` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
+ */
+typedef enum {
+  MAPLIBRE_NATIVE_FFI_TERRAIN_SKIRT_LENGTH_AUTO = 0,
+  MAPLIBRE_NATIVE_FFI_TERRAIN_SKIRT_LENGTH_NONE = 1,
+} MaplibreNativeFfiTerrainSkirtLength;
+
+GType maplibre_native_ffi_terrain_skirt_length_get_type(void) G_GNUC_CONST;
+#define MAPLIBRE_NATIVE_FFI_TYPE_TERRAIN_SKIRT_LENGTH \
+  (maplibre_native_ffi_terrain_skirt_length_get_type())
 
 /**
  * MaplibreNativeFfiTileLodMode:
@@ -1483,28 +1847,9 @@ GType maplibre_native_ffi_url_match_flag_get_type(void) G_GNUC_CONST;
   (maplibre_native_ffi_url_match_flag_get_type())
 
 /**
- * MaplibreNativeFfiViewportMode:
- * @MAPLIBRE_NATIVE_FFI_VIEWPORT_MODE_DEFAULT:
- * @MAPLIBRE_NATIVE_FFI_VIEWPORT_MODE_FLIPPED_Y: Renders the image upside down.
- *
- * The vertical direction of the image that the map renders.
- *
- * See `mln_viewport_mode` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/map_8h.html).
- */
-typedef enum {
-  MAPLIBRE_NATIVE_FFI_VIEWPORT_MODE_DEFAULT = 0,
-  MAPLIBRE_NATIVE_FFI_VIEWPORT_MODE_FLIPPED_Y = 1,
-} MaplibreNativeFfiViewportMode;
-
-GType maplibre_native_ffi_viewport_mode_get_type(void) G_GNUC_CONST;
-#define MAPLIBRE_NATIVE_FFI_TYPE_VIEWPORT_MODE \
-  (maplibre_native_ffi_viewport_mode_get_type())
-
-/**
  * MaplibreNativeFfiVulkanImageOwner:
  * @MAPLIBRE_NATIVE_FFI_VULKAN_IMAGE_OWNER_GRAPHICS_QUEUE: The image stays with
- *   the queue family of `graphics_queue_family_index`.
+ *   the queue family of the device's queue.
  * @MAPLIBRE_NATIVE_FFI_VULKAN_IMAGE_OWNER_EXTERNAL: Each frame releases the
  *   image to VK_QUEUE_FAMILY_EXTERNAL.
  * @MAPLIBRE_NATIVE_FFI_VULKAN_IMAGE_OWNER_FOREIGN: Each frame releases the
@@ -1517,7 +1862,7 @@ GType maplibre_native_ffi_viewport_mode_get_type(void) G_GNUC_CONST;
  * side before you read it. You don't need to release it back.
  *
  * See `mln_vulkan_image_owner` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/texture_8h.html).
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
  */
 typedef enum {
   MAPLIBRE_NATIVE_FFI_VULKAN_IMAGE_OWNER_GRAPHICS_QUEUE = 0,
@@ -1528,28 +1873,6 @@ typedef enum {
 GType maplibre_native_ffi_vulkan_image_owner_get_type(void) G_GNUC_CONST;
 #define MAPLIBRE_NATIVE_FFI_TYPE_VULKAN_IMAGE_OWNER \
   (maplibre_native_ffi_vulkan_image_owner_get_type())
-
-/**
- * MaplibreNativeFfiWebGlContextKind:
- * @MAPLIBRE_NATIVE_FFI_WEB_GL_CONTEXT_EXISTING: The session uses a context that
- *   you created with `emscripten_webgl_create_context()`.
- * @MAPLIBRE_NATIVE_FFI_WEB_GL_CONTEXT_TRANSFERRED_CANVAS: The library transfers
- *   the canvas that `canvas_selector` names to a worker and creates the context
- *   there.
- *
- * How a render session gets its WebGL context.
- *
- * See `mln_web_gl_context_kind` in the
- * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/render__target_8h.html).
- */
-typedef enum {
-  MAPLIBRE_NATIVE_FFI_WEB_GL_CONTEXT_EXISTING = 0,
-  MAPLIBRE_NATIVE_FFI_WEB_GL_CONTEXT_TRANSFERRED_CANVAS = 1,
-} MaplibreNativeFfiWebGlContextKind;
-
-GType maplibre_native_ffi_web_gl_context_kind_get_type(void) G_GNUC_CONST;
-#define MAPLIBRE_NATIVE_FFI_TYPE_WEB_GL_CONTEXT_KIND \
-  (maplibre_native_ffi_web_gl_context_kind_get_type())
 
 G_END_DECLS
 

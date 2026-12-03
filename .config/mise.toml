@@ -16,7 +16,6 @@ lockfile_mode = "merge"
 # machine that cannot install one of them cannot run any task at all.
 auto_install_disable_tools = [
   "android-sdk",
-  "emsdk",
   "github:Jake-Shadle/xwin",
   "ohos-sdk",
   "http:oniro-emulator",
@@ -69,7 +68,7 @@ android_ndk_version = "30.0.16248370"
 android_system_image_api = "36"
 dart_version = "3.13.7"
 dotnet_version = "10.0.403"
-go_version = "1.27.3"
+go_version = "1.27.4"
 java_version = "zulu-25.38.109.0"
 ohos_sdk_version = "7.0"
 python_version = "3.15.2"
@@ -116,25 +115,23 @@ sccache = "0.19.0"
 # Swift compiler.
 "github:nicklockwood/SwiftFormat" = { version = "0.64.4", no_app = true, rename_exe = "swiftformat" }
 
-# The native CMake build compiles the Rust platform support library, so Rust is
-# part of the repository-wide native toolchain. `rust-src` is for the Emscripten
-# target alone: rustup ships no `std` for `wasm32-unknown-emscripten` built with
-# atomics, so that target rebuilds `std` from source. See cmake/mln_ffi_rust.cmake.
+# The native build compiles mln-rs, which implements the C library, with Cargo
+# for each preset's Rust target, so Rust is part of the repository-wide native
+# toolchain. See cmake/mln_ffi_mln_rs.cmake.
 # `llvm-tools` and the toolchain's lld package the Linux and FreeBSD archives for
 # any architecture. See cmake/toolchains/zig.cmake.
-"core:rust" = { version = "1.99.1", profile = "minimal", components = "rustfmt,clippy,rust-src,llvm-tools", targets = "x86_64-apple-darwin,aarch64-apple-tvos,aarch64-apple-tvos-sim,aarch64-apple-visionos,aarch64-apple-visionos-sim,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-ios-macabi,armv7-linux-androideabi,aarch64-linux-android,i686-linux-android,x86_64-linux-android,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl,riscv64gc-unknown-linux-gnu,riscv64gc-unknown-linux-musl,loongarch64-unknown-linux-gnu,loongarch64-unknown-linux-musl,x86_64-unknown-freebsd,aarch64-unknown-linux-ohos,x86_64-unknown-linux-ohos,x86_64-pc-windows-msvc,x86_64-pc-windows-gnu,aarch64-pc-windows-msvc,aarch64-pc-windows-gnullvm,wasm32-unknown-emscripten" }
+"core:rust" = { version = "1.99.1", profile = "minimal", components = "rustfmt,clippy,llvm-tools", targets = "x86_64-apple-darwin,aarch64-apple-tvos,aarch64-apple-tvos-sim,aarch64-apple-visionos,aarch64-apple-visionos-sim,aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-ios-macabi,armv7-linux-androideabi,aarch64-linux-android,i686-linux-android,x86_64-linux-android,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl,riscv64gc-unknown-linux-gnu,riscv64gc-unknown-linux-musl,loongarch64-unknown-linux-gnu,loongarch64-unknown-linux-musl,x86_64-unknown-freebsd,aarch64-unknown-linux-ohos,x86_64-unknown-linux-ohos,x86_64-pc-windows-msvc,x86_64-pc-windows-gnu,aarch64-pc-windows-msvc,aarch64-pc-windows-gnullvm,wasm32-unknown-unknown" }
 
 # The native CMake build compiles the Linux and FreeBSD targets with `zig cc`,
 # so Zig joins the native toolchain there. See cmake/toolchains/zig.cmake. The
-# Zig binding and the docs use this same install. Zig is unusable on Windows
-# ARM64: the native aarch64 build exits non-zero with no diagnostic while
-# loading build.zig, and the x64 build under emulation hangs until the job
-# timeout.
-"core:zig" = { version = "0.17.1", os = ["linux", "macos", "windows/x64"] }
+# Zig binding and the docs use this same install.
+"core:zig" = { version = "0.17.1", os = ["linux", "macos", "windows"] }
 
 # The cross-compilation SDKs are multi-gigabyte downloads, and a build reads one out
 # of the environment, so each is opt-in through a configuration environment of its
-# own under .config/: mise.android.toml, mise.emscripten.toml, and mise.ohos.toml.
+# own under .config/: mise.android.toml and mise.ohos.toml. The web presets' tools
+# are small, but only those presets and their bindings' browser suites use them, so
+# they come with `MISE_ENV=web` from mise.web.toml.
 
 [env]
 # The Android SDK packages the CMake presets and the Gradle builds resolve. They are
@@ -183,6 +180,16 @@ postinstall = ["hk install --mise --quiet"]
 usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
 depends = [{ task = "//:build", args = ["{{usage.preset}}"] }]
 
+# A binding's tests for one of a preset's render backends. The task sources
+# tools/env/test-backend.sh, which exports the backend as MLN_FFI_TEST_BACKEND
+# for the suites to draw with.
+[task_templates."ffi:test"]
+usage = '''
+arg "[preset]" default="{{vars.host_native_preset}}"
+arg "[backend]" default="" help="Render backend under test, such as vulkan or opengl; empty takes the preset's default backend"
+'''
+depends = [{ task = "//:build", args = ["{{usage.preset}}"] }]
+
 [tasks.build]
 description = "Configure, build, and install a native CMake preset."
 usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
@@ -202,19 +209,14 @@ run = [
 [tasks.build-preset]
 hide = true
 usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
-# The loader component holds the graphics implementation a host supplies for
-# itself, which the package deliberately leaves out. Installing it here is what
-# lets the fixtures drive the API the way a host does; presets
-# whose loader comes from the platform or an SDK install nothing. The
-# test-graphics component, also left out of the package, holds the GPU fixtures
-# that binding suites load.
+# The test-graphics component, which the package leaves out, holds the GPU
+# fixtures that binding suites load.
 run = [
   { task = "//:check-cross-sdk", args = [
     "{{usage.preset}}",
   ] },
   '.mise/bin/with-sccache-basedirs cmake --preset "$usage_preset"',
   '.mise/bin/with-sccache-basedirs cmake --build "$MISE_MONOREPO_ROOT/build/$usage_preset" --target install --config Release --parallel',
-  'cmake --install "$MISE_MONOREPO_ROOT/build/$usage_preset" --component loader',
   'cmake --install "$MISE_MONOREPO_ROOT/build/$usage_preset" --component test-graphics',
 ]
 
@@ -222,6 +224,8 @@ run = [
 hide = true
 usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
 run = '''
+# A web preset compiles no C.
+case "$usage_preset" in web-*) exit 0 ;; esac
 compile_commands_dir="$MISE_MONOREPO_ROOT/build/clangd"
 compile_commands="$compile_commands_dir/compile_commands.json"
 cmake -E make_directory "$compile_commands_dir"
@@ -240,7 +244,6 @@ usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
 run = '''
 case "$usage_preset" in
   android-*) variable=ANDROID_HOME environment=android ;;
-  emscripten-*) variable=EMSDK environment=emscripten ;;
   ohos-*) variable=OHOS_SDK_NATIVE environment=ohos ;;
   windows-*)
     # A Windows host builds against Visual Studio instead.
@@ -292,53 +295,10 @@ run = [
   ] },
 ]
 
-[tasks.test]
-description = "Build and run the native C tests for a CMake preset."
-usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
-depends = [{ task = "//:build", args = ["{{usage.preset}}"] }]
-# ctest runs the suites: on the host, one entry per test file and one per
-# program in tests/native/exit; off the host, one entry per suite and exit
-# program through tools/devices/run. The Emscripten suites run as pages in
-# headless Chromium; see scripts/run-browser-test.mjs for how a browser is
-# located.
-run = '''
-build_dir="$MISE_MONOREPO_ROOT/build/$usage_preset"
-# A device build that no emulator or simulator runs registers no tests, so it
-# fails before a device boots for nothing.
-if ctest --test-dir "$build_dir" -C Release --show-only | grep -q '^Total Tests: 0[[:space:]]*$'; then
-  echo "error: $usage_preset registers no native tests to run" >&2
-  exit 2
-fi
-# The device boots here rather than inside the first test's timeout.
-MLN_FFI_DEVICE_INSTALL="$build_dir/install" "$MISE_MONOREPO_ROOT/tools/devices/run" --boot
-# The Rust platform crate's pure helpers, such as redirect resolution, have
-# unit tests that run on the host.
-cargo test --locked -p maplibre-native-ffi-platform --lib
-ctest --test-dir "$build_dir" -C Release --output-on-failure --no-tests=error --timeout 300 --parallel
-'''
-
-# The C API benchmarks, in benchmarks/. `mise run bench -- --help` and
-# `mise run bench:compare -- --help` list the options.
-[tasks.bench]
-description = "Build and run the C API benchmarks for a preset, writing a report under build/bench/runs."
-run = 'MLN_BENCH_HOST_PRESET="{{vars.host_native_preset}}" python3 benchmarks/bench.py run "$@"'
-
-[tasks."bench:compare"]
-description = "Compare the C API benchmarks of two sides, such as a base ref and the working tree, run interleaved."
-run = 'MLN_BENCH_HOST_PRESET="{{vars.host_native_preset}}" python3 benchmarks/bench.py compare "$@"'
-
-[tasks."bench:fixtures"]
-description = "Download the benchmarks' pinned fixtures into build/bench/fixtures."
-run = "python3 benchmarks/bench.py fixtures"
-
 [tasks.check-exports]
 description = "Check that an installed native library exports exactly the public C API."
 usage = 'arg "[preset]" default="{{vars.host_native_preset}}"'
 run = 'python3 tools/lint/check-exports.py "$usage_preset"'
-
-[tasks.check-export-calls]
-description = "Check that the C tests call every exported function by name."
-run = 'python3 tools/lint/check-export-calls.py "$@"'
 
 [tasks."android-sdk-packages"]
 description = "Install the pinned packages into the selected Android SDK."
@@ -377,6 +337,29 @@ run = "pnpm dlx actions-up"
 [tasks."ci:prepare-native-package"]
 description = "Prepare native package assets for a tagged release."
 run = 'python3 tools/release/native_package_release.py "$@"'
+
+[tasks."go-native:release"]
+description = "Write a release's Go preset modules beside its native archives, as release assets."
+usage = '''
+arg "<release_dir>" help="The release's assets, with SHA256SUMS"
+arg "<tag>" help="The release tag"
+arg "<sha>" help="The tagged commit, whose time the modules carry"
+'''
+run = 'python3 tools/release/go_native_modules.py release "$usage_release_dir" "$usage_tag" "$usage_sha"'
+
+[tasks."go-native:proxy"]
+description = "Write the Go preset modules' proxy site from the release tags."
+usage = 'arg "[out]" default="build/go-native-proxy"'
+run = 'python3 tools/release/go_native_modules.py site "$usage_out"'
+
+[tasks."go-native:deploy-proxy"]
+description = "Deploy the Go preset modules' proxy site to its Cloudflare Pages branch."
+tools = { "npm:wrangler" = "{{vars.wrangler_version}}" }
+usage = 'arg "[out]" default="build/go-native-proxy"'
+run = '''
+test -f "$usage_out/_redirects"
+wrangler pages deploy "$usage_out" --project-name=maplibre-native-ffi --branch=go
+'''
 
 [tasks."ci:release-version"]
 description = "Validate a release tag, or print the next release version."
