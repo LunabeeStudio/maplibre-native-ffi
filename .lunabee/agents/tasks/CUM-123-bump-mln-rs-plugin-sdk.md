@@ -1,6 +1,6 @@
 ---
 issue: CUM-123
-phase:
+phase: in-progress
 type: refactor
 wiki:
 note:

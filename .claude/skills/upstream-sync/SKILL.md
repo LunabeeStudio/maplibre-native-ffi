@@ -6,7 +6,7 @@ description:
   cumbly through a PR, resolving merge conflicts and reporting them in the PR.
   Use when asked to check upstream news, sync or update the fork, pull upstream,
   bring main up to date, move cumbly to a newer upstream release or engine
-  (mln-rs), or run the upstream-sync script.
+  (mln-rs), bump the mln-rs pin alone, or run the upstream-sync script.
 ---
 
 # Upstream sync for the cumbly fork
@@ -24,6 +24,11 @@ Remotes: `origin` = `LunabeeStudio/maplibre-native-ffi` (the fork), `upstream` =
 [mln-rs](https://github.com/maplibre/mln-rs), MapLibre Native's Rust port
 (`third_party/mln-rs`), at the commit the merged tag pins.
 
+`cumbly` may also run a newer mln-rs than the merged tag pins, when a ticket
+needs an engine change that upstream has not taken yet. It moves the pin alone
+with the engine mode below, and keeps it at the next sync (conflict rule, step
+3).
+
 The script is `sync.sh` next to this file. It re-runs itself from a temp copy,
 because it switches branches in the repo that holds it. This skill exists only
 on `cumbly` and branches made from it.
@@ -35,6 +40,18 @@ on `cumbly` and branches made from it.
    Print what it reports as upstream news: the commits brought in, and those
    that touch the library, the C headers or the submodules. Upstream marks
    breaking changes with `!` in the subject (`feat!:`).
+
+   Print the mln-rs report too. It comes from GitHub's compare API, so it needs
+   `gh`, and it flags commits from their subjects and paths, so read it as a
+   guide, not a verdict. With a pin change, it lists the mln-rs commits between
+   the old and the new pin, and flags the breaking ones (`!:` in the subject,
+   `BREAKING` in the message) and those that touch the C headers, the web build
+   or the WebGPU backend. Without one, it says how many commits mln-rs `main`
+   has beyond the pin, lists the flagged ones, and ends with whether following
+   `main` makes sense. To read it alone, with no fetch, branch or push, run
+   `sync.sh --report [<mln-rs ref>]` (the pin on `HEAD` against the ref, or
+   against `main`).
+
 2. Act on its exit code:
    - **0**: done. Either nothing new, a branch already pushed (it prints the
      PR), or a clean merge with its PR opened. Go to step 5.
@@ -49,8 +66,21 @@ on `cumbly` and branches made from it.
      `git log --oneline $mb..$base -- <file>`.
    - Default: take upstream's version and reapply the Cumbly change on top. List
      the Cumbly changes with `git log --oneline --no-merges $mb..origin/cumbly`.
-   - Submodules and `.gitmodules`: take upstream's (`git checkout --theirs`,
-     `git rm` for a submodule upstream deleted). Then `mise deps`.
+   - `.gitmodules` and the submodules but mln-rs: take upstream's
+     (`git checkout --theirs`, `git rm` for a submodule upstream deleted). Then
+     `mise deps`.
+   - `third_party/mln-rs`: keep the pin that descends from the other one, never
+     upstream's by default: it can be older than the pin `cumbly` took ahead of
+     upstream. Read both pins with `git ls-files -u third_party/mln-rs` (stage 2
+     is `cumbly`'s, stage 3 upstream's), then
+     `gh api repos/maplibre/mln-rs/compare/<cumbly pin>...<upstream pin> --jq .status`:
+     `ahead` means upstream's pin descends from `cumbly`'s, take it; `behind`
+     means `cumbly`'s descends from upstream's, keep it; `identical` has no
+     conflict. For `diverged`, or a compare that fails, stop and ask the user.
+     Set the winner with
+     `git update-index --cacheinfo 160000,<sha>,third_party/mln-rs`, then
+     `mise deps`. When it is not upstream's pin, `include/` and the generated
+     files must follow it (next rule).
    - Generated files (listed in `bindings/generated-files.json`) and `include/`:
      never merge by hand. Take upstream's, reapply the Cumbly change in its
      source (the C header, the generator), then regenerate:
@@ -109,6 +139,8 @@ on `cumbly` and branches made from it.
    submodule checkout staged by `git add -A` shows up there as a pin change.
 7. Report to the user:
    - the number of upstream commits brought in, and the breaking ones;
+   - the mln-rs report: the pin change with its flagged commits, or how far
+     `main` is beyond the pin and whether to follow it;
    - the conflicts and how each was resolved;
    - the Cumbly changes not carried;
    - the PR link;
@@ -117,11 +149,42 @@ on `cumbly` and branches made from it.
 
    The repo is left on the sync branch. Say so.
 
+## Engine-only bump
+
+Moves the mln-rs pin and nothing else, ahead of upstream's own bump, e.g. for a
+ticket that needs a commit of mln-rs `main`. It is a PR into `cumbly` on a
+branch of its own, so squash-merge it like any other PR. The `sync/<tag>` merge
+rule does not apply.
+
+1. From the repo root, with no tracked changes, run
+   `.claude/skills/upstream-sync/sync.sh --engine <mln-rs ref> [--branch <name>]`.
+   The ref is a sha, a tag or a branch of `maplibre/mln-rs`; for `main`,
+   `gh api repos/maplibre/mln-rs/commits/main --jq .sha` names the commit. When
+   the bump must contain a given PR, check
+   `gh api repos/maplibre/mln-rs/compare/<its merge commit>...<ref> --jq .status`
+   says `ahead` or `identical`.
+   - It creates `sync/mln-rs-<short sha>` off `origin/cumbly`, or `<name>` with
+     `--branch`. When `<name>` is the branch already checked out, e.g. the
+     ticket branch, it commits there and creates nothing.
+   - It prints the mln-rs report for the two pins, moves `third_party/mln-rs` to
+     the ref in one commit (`build: bump mln-rs to <short sha>`), and checks the
+     submodule out (`tools/deps/sync-submodules`).
+   - It does not run the generators, push or open a PR. Exit codes are 0 and 1,
+     as above.
+2. Run `mise run sync-c-headers`, then `mise run bindings:generate`, and commit
+   what they change. Run both again: the second run must leave no diff. Then fix
+   what the new mln-rs breaks in the build files and hand-written code, as the
+   ticket says.
+3. Open the PR into `cumbly`, name the pin
+   (`git ls-tree HEAD third_party/mln-rs`) in it, summarize the flagged commits
+   of the report, list what was not built or tested, and end with the AI
+   disclosure line. Do not merge it, and do not publish.
+
 ## Rules
 
-- Do not merge the PR. The user reviews it, and merges it with a merge commit,
-  never squash or rebase, so that `cumbly` keeps the tag as a parent. Say so in
-  the report.
+- Do not merge the PR. The user reviews it, and merges a `sync/<tag>` PR with a
+  merge commit, never squash or rebase, so that `cumbly` keeps the tag as a
+  parent. Say so in the report.
 - Do not push to `cumbly` directly, and do not force-push any branch.
 - Do not publish (`scripts/publish-cumbly.sh artifactory`) from a sync branch.
 - If any merged upstream commit touches a Cumbly area (the web build, the WebGPU
