@@ -33,9 +33,23 @@ rules: `CLAUDE.md`.
   swift, zig regenerated; dart, dotnet, go, gobject, python stale until
   upstream's own bump.
 - History: up to `v0.202611.0` engine was MapLibre Native C++
-  (`LunabeeStudio/maplibre-native`, branch `cumbly-ffi`). Sync to `v0.202612.1`
-  dropped it. `mln_map_set_center_clamped_to_ground` became mln-rs viewport
-  option `center_clamped_to_ground`.
+  (`LunabeeStudio/maplibre-native`, branch `cumbly-ffi`: FFI patches rebased on
+  the apps' commit of the fork's `cumbly`). Sync to `v0.202612.1` dropped it.
+  `mln_map_set_center_clamped_to_ground` became mln-rs viewport option
+  `center_clamped_to_ground`.
+
+## Engine choice
+
+- Decided 2026-12-03 by product owner: Cumbly web bets on mln-rs. Upstream
+  maintains it, it is MapLibre Native's future, and Cumbly's track layer is a
+  Rust plugin (CUM-124) instead of C++ custom layer.
+- Rejected: back to C++ through frozen `v0.202611.0` (fork alone to maintain),
+  MapLibre GL JS.
+- Android and iOS stay on C++: MapLibre's own SDKs, built from
+  `LunabeeStudio/maplibre-native` branch `cumbly`, never this FFI. So web and
+  phones run two engines; fork-only C++ features (track layer, sky, labels
+  behind relief) get rewritten for web.
+- Cumbly side, reasons and costs: Cumbly wiki `compose-multiplatform-web.md`.
 
 ## Release
 

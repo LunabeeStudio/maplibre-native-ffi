@@ -33,13 +33,19 @@ WebGPU, built by the `web-wasm32-webgpu` preset with the tools of `mise -E web`.
 It runs on the thread that loads it and needs no cross-origin isolation. Make an
 engine change in mln-rs, upstream or in a Lunabee fork, and update the pin.
 
-Up to `v0.202611.0`, the branch ran MapLibre Native (C++): its submodule
+Cumbly's web map bets on mln-rs (product owner, 2026-12-03). Going back to the
+C++ engine through the frozen `v0.202611.0` and MapLibre GL JS were both
+rejected. Cumbly's Android and iOS apps stay on MapLibre Native (C++): they use
+MapLibre's own Android and iOS SDKs, built from `LunabeeStudio/maplibre-native`,
+branch `cumbly`, not this FFI.
+
+Up to `v0.202611.0`, this branch ran MapLibre Native (C++) too: its submodule
 `third_party/maplibre-native` pinned `LunabeeStudio/maplibre-native`, branch
-`cumbly-ffi`, the engine of Cumbly's Android and iOS apps. The sync to
-`v0.202612.1` dropped it. Its C API additions are covered by mln-rs:
-`mln_map_set_center_clamped_to_ground` is the viewport option
-`center_clamped_to_ground`, and mln-rs keeps the camera above the terrain in its
-engine.
+`cumbly-ffi`, the FFI patches rebased on the commit of that fork's `cumbly`
+branch that the apps used. The sync to `v0.202612.1` dropped it. Its C API
+additions are covered by mln-rs: `mln_map_set_center_clamped_to_ground` is the
+viewport option `center_clamped_to_ground`, and mln-rs keeps the camera above
+the terrain in its engine.
 
 ### Publishing the browser package
 
