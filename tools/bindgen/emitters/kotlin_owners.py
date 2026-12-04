@@ -7,6 +7,11 @@ from .kotlin_values import doc, generated_owners, name, owner_name
 
 ASYNC_RELEASABLE = "AsyncReleasable"
 
+# The handles that something outside the binding can make: a registry that a
+# plugin package built, which the binding then owns. Other handles belong to
+# the call that created them.
+ADOPTABLE = frozenset({"mln_registry"})
+
 
 @dataclass(frozen=True)
 class Release:
@@ -140,6 +145,16 @@ def owner(bound, native, plans, factories, members, imports):
         f"@JvmSynthetic internal fun wrap({', '.join(factory)}): {owner_class} =\n"
         f"  {owner_class}({arguments})\n"
     )
+    adopt = ""
+    if native in ADOPTABLE:
+        adopt = (
+            "/**\n"
+            f" * Adopts `handle`, a {owner_class.removesuffix('Handle').lower()} that code outside this binding made.\n"
+            f" * The returned owner holds that one reference: releasing it, or letting it be\n"
+            f" * collected, ends the reference with `{handle.release}`.\n"
+            " */\n"
+            f"@JvmStatic public fun adopt(handle: Long): {owner_class} = wrap(handle)\n"
+        )
     dispose = family[0].lower() + family[1:]
     body = [
         f'  @get:JvmSynthetic internal val binding = {state_type(native, plans)}("{owner_class}", handle, GeneratedOwnerDisposal::{dispose}'
@@ -188,11 +203,16 @@ def owner(bound, native, plans, factories, members, imports):
     # A handle without public factories hides its companion from Kotlin. Java
     # can still read it, but can't call its members.
     companion = (
-        "public" if any(plan.factory == native for plan in plans) else "internal"
+        "public"
+        if adopt or any(plan.factory == native for plan in plans)
+        else "internal"
     )
     body.append(
         f"  {companion} companion object {{\n"
-        + "\n".join(indent(f, "  ") for f in [*factories, indent(wrap, "  ")])
+        + "\n".join(
+            indent(f, "  ")
+            for f in [*factories, *([adopt] if adopt else []), indent(wrap, "  ")]
+        )
         + "  }"
     )
     return (

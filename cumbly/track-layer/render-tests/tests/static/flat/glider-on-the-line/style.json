@@ -1,0 +1,34 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "The glider draws over the line where they overlap: the line does not show through the disc.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#eef2f7"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "eekmMQisjL/8qfHSTWJwvwAAAADmKCj/AAAAAAAAAAD8qfHSTWJwPwAAAAD6lhT/eekmMQisjD/8qfHSTWJgvwAAAAAoUOb/",
+        "track-width": 10,
+        "glider-visible": true,
+        "glider-position": [0.0, 0.004],
+        "glider-diameter": 24,
+        "glider-outline-width": 4
+      }
+    }
+  ]
+}

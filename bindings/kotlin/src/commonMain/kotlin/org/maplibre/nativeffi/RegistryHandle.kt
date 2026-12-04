@@ -2,6 +2,7 @@
 package org.maplibre.nativeffi
 
 import kotlin.jvm.JvmName
+import kotlin.jvm.JvmStatic
 import org.maplibre.nativeffi.internal.JvmSynthetic
 import org.maplibre.nativeffi.internal.c.C
 import org.maplibre.nativeffi.internal.call.*
@@ -49,7 +50,14 @@ private constructor(
   override fun toString(): String =
     "RegistryHandle(id=0x${binding.handle.toString(16)}, closed=$isClosed)"
 
-  internal companion object {
+  public companion object {
+    /**
+     * Adopts `handle`, a registry that code outside this binding made. The returned owner holds
+     * that one reference: releasing it, or letting it be collected, ends the reference with
+     * `mln_registry_release`.
+     */
+    @JvmStatic public fun adopt(handle: Long): RegistryHandle = wrap(handle)
+
     /** Creates the owner of `handle`. */
     @JvmSynthetic internal fun wrap(handle: Long): RegistryHandle = RegistryHandle(handle)
   }

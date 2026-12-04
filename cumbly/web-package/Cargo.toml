@@ -1,0 +1,37 @@
+# Cumbly's browser package: mln-rs's C library for wasm32-unknown-unknown, as
+# `ffi/c`'s own cdylib builds it, with the `studio.lunabee.track` layer in a
+# registry that the module exports (`mlnCumblyRegistry`). wasm-bindgen makes
+# the package of it (scripts/cumbly-web-build.sh), which gives it the file names
+# that mln-rs's package has.
+[package]
+name = "cumbly-web-package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Cumbly's browser package of mln-rs's C library, with the track layer registered"
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lib]
+# Not mln-rs-c's lib name, `maplibre_native_c`: two lib targets of that name
+# write the same deps/maplibre_native_c.wasm. scripts/cumbly-web-build.sh binds
+# a copy of this module under that name for the package's files.
+name = "cumbly_web"
+crate-type = ["cdylib"]
+doctest = false
+
+# One render backend, as mln-rs's package has per module.
+[features]
+webgpu = ["mln_c/webgpu"]
+
+[dependencies]
+cumbly_track_layer.workspace = true
+mln_c.workspace = true
+mln_plugin_c.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,50 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "A track climbing north at 1500 m is cut along the ridge, 2000 m high, that stands between it and the camera: its part in front shows, its part behind does not.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "pitch": 60,
+  "sources": {
+    "dem": {
+      "type": "raster-dem",
+      "tiles": ["local://tiles/ridge-north/{z}-{x}-{y}.terrain.png"],
+      "tileSize": 256,
+      "maxzoom": 14
+    }
+  },
+  "terrain": {
+    "source": "dem"
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "dem",
+      "paint": {
+        "hillshade-exaggeration": 0.3
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-width": 6,
+        "track-points": "/Knx0k1igL/6fmq8dJOIvwCAu0TmKCj/AAAAAAAAAAD6fmq8dJOIPwCAu0T6lhT//Knx0k1igD8K16NwPQqnPwCAu0QoUOb/"
+      }
+    }
+  ]
+}

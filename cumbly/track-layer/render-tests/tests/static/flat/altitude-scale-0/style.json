@@ -1,0 +1,35 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "With track-altitude-scale 0, the track and the glider lie at z = 0 whatever their altitudes.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "pitch": 60,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "+n5qvHSTiL/8qfHSTWKAvwCAu0TmKCj//Knx0k1iYL8AAAAAAAAAAAAAAAD6lhT//Knx0k1icD/8qfHSTWKAPwCAu0QoqlD/+n5qvHSTiD/8qfHSTWJwPwAASEQoUOb/",
+        "track-width": 6,
+        "track-altitude-scale": 0,
+        "glider-visible": true,
+        "glider-position": [0.004, 0.008],
+        "glider-altitude": 1500
+      }
+    }
+  ]
+}

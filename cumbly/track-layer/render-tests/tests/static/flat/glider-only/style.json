@@ -1,0 +1,33 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "With track-visible false and glider-visible true, only the glider draws: a white disc 12 px across with a 2 px outline of #13355E, in the defaults.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#c8d4e0"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "+n5qvHSTiL/8qfHSTWKAvwAAAADmKCj//Knx0k1iYL8AAAAAAAAAAAAAAAD6lhT//Knx0k1icD/8qfHSTWKAPwAAAAAoqlD/",
+        "track-visible": false,
+        "glider-visible": true,
+        "glider-position": [0.002, 0.002],
+        "glider-altitude": 300
+      }
+    }
+  ]
+}

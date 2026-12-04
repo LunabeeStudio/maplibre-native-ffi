@@ -1,0 +1,29 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "A track whose points lie further apart than a mesh reaches is cut into one mesh for each stretch of its length, each with its own origin, and the line stays whole: no gap and no step where the meshes meet, with mitre joins across the seams.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 7.3,
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "zczMzMzM3L8AAAAAAAAAAAAAAAD/GRn/7FG4HoXr2b8fOxJfVRC4PwAAAAD/SRn/CtejcD0K178Z7Bs/puq9PwAAAAD/eRn/KVyPwvUo1L/YtA6yGkKqPwAAAAD/qhn/SOF6FK5H0b/dgZ+nPjCrvwAAAAD/2hn/zczMzMzMzL/C4VgSnAe+vwAAAADz/xn/CtejcD0Kx784BTBoRL23vwAAAADD/xn/SOF6FK5Hwb/ftlxKW4dgPwAAAACT/xn/DNejcD0Kt79gUEt2qGG4PwAAAABi/xn/ENejcD0Kp7/JRjIahsu9PwAAAAAy/xn/AAAAAAAAAAAGveIzEFKpPwAAAAAZ/zD/CNejcD0Kpz92Zx/YahysvwAAAAAZ/2D/DNejcD0Ktz+HyE97ZSK+vwAAAAAZ/5D/SuF6FK5HwT9pNcOUe2i3vwAAAAAZ/8H/CtejcD0Kxz+eVFspwoZwPwAAAAAZ//H/zszMzMzMzD+oQALLN7G4PwAAAAAZ3P//R+F6FK5H0T+bMFTkPaq9PwAAAAAZrP//KVyPwvUo1D+5OsiMMGCoPwAAAAAZfP//CdejcD0K1z9t6o4rjgatvwAAAAAZS///7VG4HoXr2T9C96yJADu+vwAAAAAZG///zczMzMzM3D/ebsAHARK3vwAAAABHGf//"
+      }
+    }
+  ]
+}

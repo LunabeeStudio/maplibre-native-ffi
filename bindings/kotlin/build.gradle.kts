@@ -326,6 +326,11 @@ kotlin {
       implementation(libs.coroutines.test)
     }
 
+    // The tests of the fork's track layer, which only the WebGPU package has.
+    if (providers.gradleProperty("maplibre.wasm.renderBackend").orNull == "webgpu") {
+      named("webTest") { kotlin.srcDir("src/webgpuTest/kotlin") }
+    }
+
     // A JVM test compares each member's JVM access with the visibility its Kotlin metadata
     // declares.
     jvmTest.dependencies { implementation(libs.kotlin.metadata.jvm) }

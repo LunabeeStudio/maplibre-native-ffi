@@ -1,0 +1,62 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "On flat ground with relief on, a track standing at 0 m, 1500 m and 300 m floats above its footprint, drawn on the ground in grey.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "pitch": 60,
+  "sources": {
+    "dem": {
+      "type": "raster-dem",
+      "tiles": ["local://tiles/sea-level.terrain.png"],
+      "tileSize": 256,
+      "maxzoom": 14
+    },
+    "footprint": {
+      "type": "geojson",
+      "data": {
+        "type": "LineString",
+        "coordinates": [
+          [-0.012, -0.006],
+          [-0.004, 0.0],
+          [0.004, 0.006],
+          [0.012, 0.01]
+        ]
+      }
+    }
+  },
+  "terrain": {
+    "source": "dem"
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "white"
+      }
+    },
+    {
+      "id": "footprint-source-line",
+      "type": "line",
+      "source": "footprint",
+      "paint": {
+        "line-color": "#555555",
+        "line-width": 3
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "track-points": "+n5qvHSTiL/6fmq8dJN4vwAAAADmKCj//Knx0k1icL8AAAAAAAAAAACAu0T6lhT//Knx0k1icD/6fmq8dJN4PwCAu0QoqlD/+n5qvHSTiD97FK5H4XqEPwAAlkMoUOb/"
+      }
+    }
+  ]
+}

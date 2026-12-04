@@ -1,0 +1,51 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "A glider whose disc reaches below the crest of the ridge is cut along the crest, pixel by pixel.",
+      "width": 256,
+      "height": 256,
+      "pixelRatio": 2
+    }
+  },
+  "center": [0, 0],
+  "zoom": 12,
+  "pitch": 60,
+  "sources": {
+    "dem": {
+      "type": "raster-dem",
+      "tiles": ["local://tiles/ridge-north/{z}-{x}-{y}.terrain.png"],
+      "tileSize": 256,
+      "maxzoom": 14
+    }
+  },
+  "terrain": {
+    "source": "dem"
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#c8d4e0"
+      }
+    },
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "dem",
+      "paint": {
+        "hillshade-exaggeration": 0.3
+      }
+    },
+    {
+      "id": "track",
+      "type": "studio.lunabee.track",
+      "paint": {
+        "glider-visible": true,
+        "glider-position": [0.0, 0.03],
+        "glider-altitude": 1420
+      }
+    }
+  ]
+}

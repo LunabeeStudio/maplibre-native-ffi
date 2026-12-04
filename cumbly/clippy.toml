@@ -1,0 +1,7 @@
+# mln-rs's clippy.toml without what these crates have no use for: its
+# `disallowed-types` name `mln_style` and `parking_lot`, which they do not
+# depend on, and its `doc-valid-idents` proper names appear in none of their docs.
+avoid-breaking-exported-api = false
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

@@ -1,0 +1,29 @@
+# The `studio.lunabee.track` layer plugin, written on `mln_plugin` like
+# mln-rs's `org.maplibre.location-puck`. Its render tests (render-tests/) run
+# through mln-rs's tools/render-test runner (tests/render_tests.rs).
+[package]
+name = "cumbly-track-layer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "A layer plugin for mln-rs that draws a flight track at its altitude, with a glider on it"
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lib]
+name = "cumbly_track_layer"
+
+[dependencies]
+base64.workspace = true
+bytemuck.workspace = true
+mln_plugin.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+render_test.workspace = true
+
+[lints]
+workspace = true
