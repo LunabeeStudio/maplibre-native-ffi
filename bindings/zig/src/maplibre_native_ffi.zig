@@ -49,6 +49,12 @@ pub const frame_demand_token_still_image: u64 = 18446744073709551615;
 /// See `MLN_GESTURE_RESULT_EVENT_CAPACITY` in the
 /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
 pub const gesture_result_event_capacity: i32 = 4;
+/// Coordinate extent of one tile along each axis (`[0,
+/// MLN_PLUGIN_TILE_EXTENT]`).
+///
+/// See `MLN_PLUGIN_TILE_EXTENT` in the
+/// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__layer_8h.html).
+pub const plugin_tile_extent: i32 = 8192;
 /// The most textures that a render session's texture ring can have.
 ///
 /// See `MLN_TEXTURE_RING_MAX_DEPTH` in the
@@ -1121,6 +1127,21 @@ pub const Map = struct {
         return call.submit("mln_map_get_style_url", .handle, self, call.value(OwnedValue([]const u8), c.mln_buffer_view), allocator, diagnostic, .{});
     }
 
+    /// Invalidates host-dependent (`MLN_PLUGIN_EXPR_CAPABILITY_HOST`) expression
+    /// functions on `map` so affected style properties, color ramps, and tiled
+    /// layouts re-evaluate on the next frame.
+    ///
+    /// Pass `function_count == 0` (`function_names` may be NULL) to invalidate all
+    /// host-dependent expression functions on `map`. Otherwise, only properties,
+    /// color ramps, and tiled sources referencing at least one named function are
+    /// invalidated.
+    ///
+    /// See `mln_map_invalidate_expression_functions` in the
+    /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__expression_8h.html).
+    pub fn invalidateExpressionFunctions(self: Map, allocator: std.mem.Allocator, function_names: []const []const u8, diagnostic: ?*diagnostics.Diagnostic) status.Error!completion.Future(completion.CommandCompletion) {
+        return call.submit("mln_map_invalidate_expression_functions", .handle, self, call.command, allocator, diagnostic, .{ function_names, function_names.len });
+    }
+
     /// Makes a plugin source ask again for the tiles intersecting `bounds` that the
     /// map still needs.
     ///
@@ -1200,13 +1221,11 @@ pub const Map = struct {
     /// of it.
     ///
     /// `view` is the view to convert for, such as a frame result's, or null for the
-    /// map's current view. Over terrain, coordinates convert on the ground that the
-    /// map drew. The projection doesn't follow the map, so create a new one after
-    /// the map's view or terrain changes.
-    ///
-    /// When the map's style projection is a registered one, such as `identity`,
-    /// coordinates convert in it for any `view`, even one from before the style
-    /// projection changed: a view doesn't record a registered projection.
+    /// map's current view. A view doesn't record a registered projection, so a
+    /// non-null `view` converts on `view->projection` (Mercator or a globe); pass
+    /// null to convert in the map's current registered projection. Over terrain,
+    /// coordinates convert on the ground that the map drew. The projection doesn't
+    /// follow the map, so create a new one after the map's view or terrain changes.
     ///
     /// See `mln_map_projection_create` in the
     /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
@@ -1840,8 +1859,8 @@ pub const MapProjection = struct {
     }
 };
 
-/// An immutable registry of layer types, source types, and expression
-/// functions.
+/// An immutable registry of layer types, source types, expression functions,
+/// and projections.
 ///
 /// See `mln_registry` in the
 /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
@@ -2425,13 +2444,11 @@ pub const RenderSession = struct {
     /// a rate above 60 needs `CADisableMinimumFrameDurationOnPhone` in the app's
     /// `Info.plist`.
     ///
-    /// On Android, the library follows the display through the calling thread's
-    /// `AChoreographer`. Call it on a thread with an `ALooper`, such as the app's
-    /// main thread, and keep that thread running its looper while the session is
-    /// paced. `AChoreographer` can stop while the phone's display is off, even
+    /// On Android, the library uses `AChoreographer` on a thread of its own, from
+    /// any thread. `AChoreographer` can stop while the phone's display is off, even
     /// while a Surface on another display, such as an Android Auto projection,
     /// still shows the map. The library then keeps demanding frames from a timer on
-    /// the looper, within the frame rate limit, until vsyncs arrive again.
+    /// that thread, within the frame rate limit, until vsyncs arrive again.
     ///
     /// On OpenHarmony, the library uses `OH_NativeVSync`, from any thread.
     ///
@@ -2450,12 +2467,11 @@ pub const RenderSession = struct {
     ///   `RenderSessionSnapshot.failure_status` reports, when the session has
     ///   failed.
     /// - `error.InvalidState` when you attached the session with a redraw wake, or
-    ///   detached, abandoned, released, or disposed it, on Android when the calling
-    ///   thread has no `ALooper`, and when `options` sets `view` off the main
-    ///   thread or, on iOS and tvOS, to a view in no window.
+    ///   detached, abandoned, released, or disposed it, and when `options` sets
+    ///   `view` off the main thread or, on iOS and tvOS, to a view in no window.
     /// - `error.NativeError` on iOS, macOS, and tvOS when the system has no display
-    ///   to follow, and on OpenHarmony when the system can't report the display's
-    ///   refreshes to the process.
+    ///   to follow, and on Android and OpenHarmony when the system can't report the
+    ///   display's refreshes to the process.
     pub fn setFramePacing(self: RenderSession, options: ?FramePacingOptions, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
         return call.invoke("mln_render_session_set_frame_pacing", .handle, self, null, diagnostic, .{options});
     }
@@ -2726,7 +2742,8 @@ pub const Runtime = struct {
     /// Errors:
     ///
     /// - `error.InvalidArgument` when the cache database file that `options` names
-    ///   can't be opened or created.
+    ///   can't be opened or created, or when `options->user_agent` isn't a valid
+    ///   HTTP `User-Agent` header value.
     /// - `error.Unsupported` in a browser for a cache path: the browser caches the
     ///   runtime's requests.
     pub fn create(options: ?RuntimeOptions, diagnostic: ?*diagnostics.Diagnostic) status.Error!Runtime {
@@ -3097,6 +3114,9 @@ pub const TileRequest = struct {
     ///
     /// - `error.InvalidArgument` when `response` is null or malformed, when its
     ///   payload kind does not match the source's `kind` (for example,
+    ///   GeoJSON/MVT/MLT for a raster source or encoded image bytes for a geometry
+    ///   source), when GeoJSON fails to parse, or when encoded image bytes are
+    ///   empty.
     pub fn deliver(self: *TileRequest, response: PluginTileResponse, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
         errdefer self.deinit();
         try call.invoke("mln_tile_request_deliver", .handle, self.*, null, diagnostic, .{response});
@@ -3817,6 +3837,37 @@ pub const ConstrainMode = enum(u32) {
     _,
     pub const fromNative = marshal.EnumMethods(@This()).fromNative;
     pub const toNative = marshal.EnumMethods(@This()).toNative;
+};
+
+/// An axis-aligned rectangle in CRS coordinates (`min.x < max.x`, `min.y <
+/// max.y`, with `y` growing north/up).
+///
+/// See `mln_crs_bounds` in the
+/// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+pub const CrsBounds = struct {
+    min: CrsPoint = .{},
+    max: CrsPoint = .{},
+    pub fn fromNative(raw: c.mln_crs_bounds) CrsBounds {
+        return .{
+            .min = CrsPoint.fromNative(raw.min),
+            .max = CrsPoint.fromNative(raw.max),
+        };
+    }
+};
+
+/// A 2D point in a coordinate reference system's planar coordinates.
+///
+/// See `mln_crs_point` in the
+/// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+pub const CrsPoint = struct {
+    x: f64 = 0,
+    y: f64 = 0,
+    pub fn fromNative(raw: c.mln_crs_point) CrsPoint {
+        return .{
+            .x = raw.x,
+            .y = raw.y,
+        };
+    }
 };
 
 /// A D3D12 texture of a borrowed ring.
@@ -5212,10 +5263,10 @@ pub const GestureInput = union(enum) {
 /// See `mln_gesture_metrics` in the
 /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
 pub const GestureMetrics = struct {
-    /// How far a touch press may move before a drag starts. Not negative.
+    /// How far a touch or pen gesture may move before a drag, tap-drag, or
+    /// two-finger transform starts. Not negative.
     touch_slop: ?f64 = null,
-    /// How far a mouse or pen press may move before a drag starts. Not
-    /// negative.
+    /// How far a mouse press may move before a drag starts. Not negative.
     pointer_slop: ?f64 = null,
     /// Maximum distance between taps of a double tap or travel of a two-finger
     /// tap.
@@ -5566,6 +5617,12 @@ pub const GestureResult = struct {
     box_zoom_active: bool = false,
     box_zoom: ScreenBox = .{},
     events: []const GestureEvent = &.{},
+    /// Whether a pointer gesture has crossed its thresholds and is actively
+    /// driving the camera or a box zoom. False while pointers remain within
+    /// slop, wait on `GestureInput.drag_decision`, or have no enabled gesture,
+    /// so hosts can wait until the map claims the gesture before consuming
+    /// pointer moves or taking focus.
+    pointer_gesture_active: bool = false,
 
     pub fn fromNative(allocator: std.mem.Allocator, raw: c.mln_gesture_result) status.Error!GestureResult {
         return .{
@@ -5580,6 +5637,7 @@ pub const GestureResult = struct {
                 for (in_use, 0..) |item, index| copied[index] = try GestureEvent.fromNative(allocator, item);
                 break :blk copied;
             },
+            .pointer_gesture_active = raw.pointer_gesture_active,
         };
     }
 };
@@ -6064,11 +6122,12 @@ pub const HttpHeaderTransformResponse = struct {
     /// Sets a header on the request that an HTTP header transform callback handles.
     ///
     /// Header names ignore letter case, and setting a header again replaces its
-    /// value. `name` can't be a header that the library or the platform manages:
-    /// `Accept-Encoding`, `Connection`, `Content-Length`, `Host`,
+    /// value. `Accept` and `User-Agent` replace the defaults the library sends for
+    /// the request. `name` can't be a header that the library or the platform
+    /// manages: `Accept-Encoding`, `Connection`, `Content-Length`, `Host`,
     /// `If-Modified-Since`, `If-None-Match`, `Keep-Alive`, `Proxy-Authorization`,
-    /// `Proxy-Connection`, `Range`, `TE`, `Trailer`, `Transfer-Encoding`,
-    /// `Upgrade`, or `User-Agent`.
+    /// `Proxy-Connection`, `Range`, `TE`, `Trailer`, `Transfer-Encoding`, or
+    /// `Upgrade`.
     ///
     /// See `mln_http_header_transform_response_set_header` in the
     /// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/runtime_8h.html).
@@ -6395,9 +6454,6 @@ pub const MapOptions = struct {
     /// `RenderSession.resize()` while a render session is attached.
     initial_extent: LogicalExtent,
     map_mode: MapMode = .continuous,
-    /// Whether the map decodes MapLibre Tiles (MLT) that use FastPFOR integer
-    /// encoding. Without it, such tiles fail to load.
-    fast_pfor_enabled: bool = false,
     /// The events that the map reports. Without it, the map reports them all.
     event_mask: ?RuntimeEventFlag = null,
     /// Whether the map keeps tiles in memory after they leave the view, so they
@@ -6437,7 +6493,6 @@ pub const MapOptions = struct {
         raw.size = @sizeOf(c.mln_map_options);
         raw.initial_extent = self.initial_extent.toNative();
         raw.map_mode = self.map_mode.toNative();
-        raw.fast_pfor_enabled = self.fast_pfor_enabled;
         marshal.present(&raw.fields, c.MLN_MAP_OPTION_EVENT_MASK, &raw.event_mask, self.event_mask);
         marshal.present(&raw.fields, c.MLN_MAP_OPTION_TILE_CACHE_ENABLED, &raw.tile_cache_enabled, self.tile_cache_enabled);
         raw.fallback_font_faces = marshal.view(self.fallback_font_faces);
@@ -6452,7 +6507,6 @@ pub const MapOptions = struct {
         return .{
             .initial_extent = LogicalExtent.fromNative(raw.initial_extent),
             .map_mode = MapMode.fromNative(raw.map_mode),
-            .fast_pfor_enabled = raw.fast_pfor_enabled,
             .event_mask = if (raw.fields & c.MLN_MAP_OPTION_EVENT_MASK != 0) RuntimeEventFlag.fromNative(raw.event_mask) else null,
             .tile_cache_enabled = if (raw.fields & c.MLN_MAP_OPTION_TILE_CACHE_ENABLED != 0) raw.tile_cache_enabled else null,
             .fallback_font_faces = try marshal.copyView(allocator, raw.fallback_font_faces),
@@ -7898,6 +7952,10 @@ pub const PluginTileFetchInfo = struct {
     tile_id: CanonicalTileId = .{},
     /// How urgently the map needs the tile.
     necessity: PluginTileNecessity = .required,
+    /// Active map projection name (`"mercator"` or a registered CRS name).
+    projection_name: []const u8 = &.{},
+    /// Tile bounding box in the active projection's CRS coordinates.
+    tile_bounds: CrsBounds = .{},
 
     /// Borrows the record's text, which native lends until the callback returns.
     pub fn fromNative(raw: c.mln_plugin_tile_fetch_info) status.Error!PluginTileFetchInfo {
@@ -7906,6 +7964,8 @@ pub const PluginTileFetchInfo = struct {
             .options_json = try marshal.borrowView(raw.options_json),
             .tile_id = CanonicalTileId.fromNative(raw.tile_id),
             .necessity = PluginTileNecessity.fromNative(raw.necessity),
+            .projection_name = try marshal.borrowView(raw.projection_name),
+            .tile_bounds = CrsBounds.fromNative(raw.tile_bounds),
         };
     }
 };
@@ -8976,6 +9036,8 @@ pub const ResourceKind = enum(u32) {
     sprite_image = 5,
     sprite_json = 6,
     image = 7,
+    /// A file that a plugin layer type's resource property names.
+    plugin = 8,
     _,
     pub const fromNative = marshal.EnumMethods(@This()).fromNative;
     pub const toNative = marshal.EnumMethods(@This()).toNative;
@@ -8994,12 +9056,13 @@ pub const ResourceKindFlag = struct {
     sprite_image: bool = false,
     sprite_json: bool = false,
     image: bool = false,
+    plugin: bool = false,
     unknown_bits: u32 = 0,
-    pub const native_bits = [_]u32{ 1, 2, 4, 8, 16, 32, 64, 128 };
+    pub const native_bits = [_]u32{ 1, 2, 4, 8, 16, 32, 64, 128, 256 };
     const methods = marshal.FlagMethods(@This());
     pub const fromNative = methods.fromNative;
     pub const toNative = methods.toNative;
-    pub const all: ResourceKindFlag = .{ .unknown = true, .style = true, .source = true, .tile = true, .glyphs = true, .sprite_image = true, .sprite_json = true, .image = true };
+    pub const all: ResourceKindFlag = .{ .unknown = true, .style = true, .source = true, .tile = true, .glyphs = true, .sprite_image = true, .sprite_json = true, .image = true, .plugin = true };
 };
 
 /// Where a request may load its resource from.
@@ -9907,23 +9970,22 @@ pub const RuntimeOptions = struct {
     /// in memory.
     cache_path: []const u8 = &.{},
     /// An optional registry of layer types, source types, and expression
-    /// functions.
-    registry: Registry = std.mem.zeroes(Registry),
+    /// functions. Pass `null` to use the library's default registry (the
+    /// MapLibre Style Spec built-ins plus bundled layer plugins such as
+    /// `org.maplibre.location-puck`).
+    registry: ?Registry = null,
+    /// The `User-Agent` header of the runtime's HTTP requests outside the
+    /// browser, when a header transform doesn't set its own. Empty uses the
+    /// library's default.
+    user_agent: []const u8 = &.{},
     pub fn toNative(self: RuntimeOptions) status.Error!c.mln_runtime_options {
         var raw = std.mem.zeroes(c.mln_runtime_options);
         raw.size = @sizeOf(c.mln_runtime_options);
         raw.asset_path = marshal.view(self.asset_path);
         raw.cache_path = marshal.view(self.cache_path);
-        raw.registry = self.registry.toNative();
+        raw.registry = if (self.registry) |handle| handle.raw else 0;
+        raw.user_agent = marshal.view(self.user_agent);
         return raw;
-    }
-
-    pub fn fromNative(allocator: std.mem.Allocator, raw: c.mln_runtime_options) status.Error!RuntimeOptions {
-        return .{
-            .asset_path = try marshal.copyView(allocator, raw.asset_path),
-            .cache_path = try marshal.copyView(allocator, raw.cache_path),
-            .registry = Registry.fromNative(raw.registry),
-        };
     }
 };
 
@@ -10089,6 +10151,64 @@ pub const Status = enum(i32) {
     pub const toNative = marshal.EnumMethods(@This()).toNative;
 };
 
+/// Camera state supplied when evaluating a standalone style expression.
+///
+/// See `mln_style_expression_camera` in the
+/// [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style__expression_8h.html).
+pub const StyleExpressionCamera = struct {
+    zoom: f64 = 0,
+    /// Bearing in degrees clockwise from north.
+    bearing: f64 = 0,
+    /// Pitch in degrees from nadir.
+    pitch: f64 = 0,
+    /// Roll in degrees.
+    roll: f64 = 0,
+    /// Vertical field of view in degrees.
+    field_of_view: f64 = 0,
+    /// Camera center in WGS84 degrees.
+    center: LatLng = .{},
+    /// Center altitude in meters above sea level.
+    center_altitude: f64 = 0,
+    /// Viewport width in logical pixels.
+    viewport_width: f64 = 0,
+    /// Viewport height in logical pixels.
+    viewport_height: f64 = 0,
+    /// Ground resolution at the camera center in meters per logical pixel.
+    meters_per_pixel: f64 = 0,
+    /// True when evaluating in globe projection.
+    is_globe: bool = false,
+    pub fn toNative(self: StyleExpressionCamera) c.mln_style_expression_camera {
+        var raw = std.mem.zeroes(c.mln_style_expression_camera);
+        raw.zoom = self.zoom;
+        raw.bearing = self.bearing;
+        raw.pitch = self.pitch;
+        raw.roll = self.roll;
+        raw.field_of_view = self.field_of_view;
+        raw.center = self.center.toNative();
+        raw.center_altitude = self.center_altitude;
+        raw.viewport_width = self.viewport_width;
+        raw.viewport_height = self.viewport_height;
+        raw.meters_per_pixel = self.meters_per_pixel;
+        raw.is_globe = self.is_globe;
+        return raw;
+    }
+    pub fn fromNative(raw: c.mln_style_expression_camera) StyleExpressionCamera {
+        return .{
+            .zoom = raw.zoom,
+            .bearing = raw.bearing,
+            .pitch = raw.pitch,
+            .roll = raw.roll,
+            .field_of_view = raw.field_of_view,
+            .center = LatLng.fromNative(raw.center),
+            .center_altitude = raw.center_altitude,
+            .viewport_width = raw.viewport_width,
+            .viewport_height = raw.viewport_height,
+            .meters_per_pixel = raw.meters_per_pixel,
+            .is_globe = raw.is_globe,
+        };
+    }
+};
+
 /// What a style expression's result depends on.
 ///
 /// See `mln_style_expression_info` in the
@@ -10127,6 +10247,8 @@ pub const StyleExpressionInputs = struct {
     canonical_tile_id: ?CanonicalTileId = null,
     /// The IDs of the images that `image` treats as available.
     available_images: []const []const u8 = &.{},
+    /// Camera state read by custom `CAMERA` expression functions.
+    camera: ?StyleExpressionCamera = null,
     pub fn toNative(self: StyleExpressionInputs, allocator: std.mem.Allocator) status.Error!c.mln_style_expression_inputs {
         var raw = std.mem.zeroes(c.mln_style_expression_inputs);
         raw.fields = 0;
@@ -10143,6 +10265,7 @@ pub const StyleExpressionInputs = struct {
             break :blk items.ptr;
         };
         raw.available_image_count = std.math.cast(@TypeOf(raw.available_image_count), self.available_images.len) orelse return error.InvalidArgument;
+        marshal.present(&raw.fields, c.MLN_STYLE_EXPRESSION_INPUT_CAMERA, &raw.camera, self.camera);
         return raw;
     }
 
@@ -10159,6 +10282,7 @@ pub const StyleExpressionInputs = struct {
                 for (try marshal.nativeSlice(c.mln_buffer_view, raw.available_images, raw.available_image_count), 0..) |item, index| copied[index] = try marshal.copyView(allocator, item);
                 break :blk copied;
             },
+            .camera = if (raw.fields & c.MLN_STYLE_EXPRESSION_INPUT_CAMERA != 0) StyleExpressionCamera.fromNative(raw.camera) else null,
         };
     }
 };
@@ -10170,17 +10294,16 @@ pub const StyleExpressionInputs = struct {
 pub const StyleExpressionOptions = struct {
     /// The type that the result must have.
     expected_type: ?StyleExpressionType = null,
+    /// The registry whose expression functions are available while parsing, or
+    /// `null` to use the MapLibre Style Spec built-in functions.
+    registry: ?Registry = null,
     pub fn toNative(self: StyleExpressionOptions) c.mln_style_expression_options {
         var raw = std.mem.zeroes(c.mln_style_expression_options);
         raw.fields = 0;
         raw.size = @sizeOf(c.mln_style_expression_options);
         marshal.present(&raw.fields, c.MLN_STYLE_EXPRESSION_OPTION_EXPECTED_TYPE, &raw.expected_type, self.expected_type);
+        marshal.present(&raw.fields, c.MLN_STYLE_EXPRESSION_OPTION_REGISTRY, &raw.registry, self.registry);
         return raw;
-    }
-    pub fn fromNative(raw: c.mln_style_expression_options) StyleExpressionOptions {
-        return .{
-            .expected_type = if (raw.fields & c.MLN_STYLE_EXPRESSION_OPTION_EXPECTED_TYPE != 0) StyleExpressionType.fromNative(raw.expected_type) else null,
-        };
     }
 };
 
@@ -11726,6 +11849,11 @@ pub const MapDiscarding = struct {
     pub fn fitCameraToLatLngs(self: MapDiscarding, allocator: std.mem.Allocator, coordinates: []const LatLng, update: CameraFitUpdate, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
         const map = self.receiver;
         return call.discard("mln_map_fit_camera_to_lat_lngs", .handle, map, allocator, diagnostic, .{ coordinates, coordinates.len, update });
+    }
+
+    pub fn invalidateExpressionFunctions(self: MapDiscarding, allocator: std.mem.Allocator, function_names: []const []const u8, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {
+        const map = self.receiver;
+        return call.discard("mln_map_invalidate_expression_functions", .handle, map, allocator, diagnostic, .{ function_names, function_names.len });
     }
 
     pub fn invalidateSourceRegion(self: MapDiscarding, source_id: []const u8, bounds: LatLngBounds, diagnostic: ?*diagnostics.Diagnostic) status.Error!void {

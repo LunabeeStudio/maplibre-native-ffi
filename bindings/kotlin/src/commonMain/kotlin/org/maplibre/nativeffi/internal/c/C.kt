@@ -309,6 +309,14 @@ internal expect object C {
 
   fun mln_map_get_style_url(map: Long, completion: Long, outDiagnostic: Long): Int
 
+  fun mln_map_invalidate_expression_functions(
+    map: Long,
+    functionNames: Long,
+    functionCount: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int
+
   fun mln_map_invalidate_source_region(
     map: Long,
     sourceId: Long,

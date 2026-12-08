@@ -70,8 +70,8 @@ public class NetworkTest {
 
   // #endregion provider
 
-  private RuntimeHandle customSource() {
-    // #region custom-source
+  private RuntimeHandle networkPluginSource() {
+    // #region plugin-source
     RegistryBuilderHandle builder = RegistryBuilderHandle.create();
     builder.registerBuiltins();
     builder.registerSourceType(
@@ -81,6 +81,7 @@ public class NetworkTest {
                 PluginGeometrySourceOptions.of())),
         PluginSourceHandler.of(
             (info, request) ->
+                // This call ends the request, even when it throws.
                 request.deliver(
                     new PluginTileResponse.Geojson(
                         PluginTileJson.of()
@@ -89,12 +90,12 @@ public class NetworkTest {
     RegistryHandle registry = builder.build();
     builder.release();
 
-    // The runtime keeps its own reference to the registry.
     RuntimeHandle runtime =
         RuntimeHandle.create(
             RuntimeOptions.of().withRegistry(registry));
+    // The runtime keeps its own reference to the registry.
     registry.release();
-    // #endregion custom-source
+    // #endregion plugin-source
     return runtime;
   }
 
@@ -176,8 +177,8 @@ public class NetworkTest {
   }
 
   @Test(timeout = SnippetFixture.TEST_TIMEOUT_MS)
-  public void customSourceTypeAddsItsSource() {
-    RuntimeHandle runtime = customSource();
+  public void pluginSource() {
+    RuntimeHandle runtime = networkPluginSource();
     try {
       SnippetFixture.keepOffTheNetwork(runtime);
       MapHandle map =
@@ -185,11 +186,15 @@ public class NetworkTest {
               MapOptions.of(LogicalExtent.of(64, 64, 1.0)));
       try {
         map.getReady().join();
-        map.setStyleJson(SnippetFixture.EMPTY_STYLE_JSON).join();
-        map.addStyleSourceJson("app-data", "{\"type\":\"app-data\"}")
+        // The style parses the source only when the runtime's
+        // registry has its type.
+        map.setStyleJson(
+                "{\"version\":8,\"sources\":{\"points\":"
+                    + "{\"type\":\"app-data\"}},\"layers\":[]}")
             .join();
+
         assertEquals(
-            List.of("app-data"),
+            List.of("points"),
             map.listStyleSources().join().stream()
                 .map(StyleSourceInfo::getId)
                 .toList());

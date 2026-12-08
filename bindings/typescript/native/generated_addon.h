@@ -9,6 +9,7 @@
 #include "maplibre_native_c/logging.h"
 #include "maplibre_native_c/map.h"
 #include "maplibre_native_c/platform/android.h"
+#include "maplibre_native_c/plugin_expression.h"
 #include "maplibre_native_c/plugin_source.h"
 #include "maplibre_native_c/projection.h"
 #include "maplibre_native_c/query.h"
@@ -154,6 +155,12 @@ napi_value mln_ts_read_camera_transition_end(
 );
 napi_value mln_ts_read_canonical_tile_id(
   napi_env env, const mln_canonical_tile_id* source, size_t size
+);
+napi_value mln_ts_read_crs_bounds(
+  napi_env env, const mln_crs_bounds* source, size_t size
+);
+napi_value mln_ts_read_crs_point(
+  napi_env env, const mln_crs_point* source, size_t size
 );
 napi_value mln_ts_read_d3d12_texture_frame(
   napi_env env, const mln_d3d12_texture_frame* source, size_t size
@@ -917,6 +924,10 @@ bool mln_ts_write_screen_point(
 );
 bool mln_ts_write_source_feature_query_options(
   mln_ts_call* call, napi_value value, mln_source_feature_query_options* out,
+  const char* path
+);
+bool mln_ts_write_style_expression_camera(
+  mln_ts_call* call, napi_value value, mln_style_expression_camera* out,
   const char* path
 );
 bool mln_ts_write_style_expression_inputs(

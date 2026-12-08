@@ -2776,6 +2776,7 @@ public class ResourceKind(@get:JvmName("getRawValue") public val rawValue: UInt)
       5u -> "SPRITE_IMAGE"
       6u -> "SPRITE_JSON"
       7u -> "IMAGE"
+      8u -> "PLUGIN"
       else -> "ResourceKind($rawValue)"
     }
 
@@ -2808,6 +2809,10 @@ public class ResourceKind(@get:JvmName("getRawValue") public val rawValue: UInt)
     @JvmField public val IMAGE: ResourceKind = ResourceKind(IMAGE_VALUE)
     /** The `rawValue` of [IMAGE]. */
     public const val IMAGE_VALUE: UInt = 7u
+    /** A file that a plugin layer type's resource property names. */
+    @JvmField public val PLUGIN: ResourceKind = ResourceKind(PLUGIN_VALUE)
+    /** The `rawValue` of [PLUGIN]. */
+    public const val PLUGIN_VALUE: UInt = 8u
 
     /** Returns the constant whose `rawValue` is [rawValue], or a new value that keeps it. */
     @JvmStatic
@@ -2822,6 +2827,7 @@ public class ResourceKind(@get:JvmName("getRawValue") public val rawValue: UInt)
         SPRITE_IMAGE_VALUE -> SPRITE_IMAGE
         SPRITE_JSON_VALUE -> SPRITE_JSON
         IMAGE_VALUE -> IMAGE
+        PLUGIN_VALUE -> PLUGIN
         else -> ResourceKind(rawValue)
       }
   }
@@ -2856,6 +2862,7 @@ public class ResourceKindFlag(@get:JvmName("getRawValue") public val rawValue: U
         32uL to "SPRITE_IMAGE",
         64uL to "SPRITE_JSON",
         128uL to "IMAGE",
+        256uL to "PLUGIN",
       ),
     )
 
@@ -2893,9 +2900,12 @@ public class ResourceKindFlag(@get:JvmName("getRawValue") public val rawValue: U
     @JvmField public val IMAGE: ResourceKindFlag = ResourceKindFlag(IMAGE_VALUE)
     /** The `rawValue` of [IMAGE]. */
     public const val IMAGE_VALUE: UInt = 128u
+    @JvmField public val PLUGIN: ResourceKindFlag = ResourceKindFlag(PLUGIN_VALUE)
+    /** The `rawValue` of [PLUGIN]. */
+    public const val PLUGIN_VALUE: UInt = 256u
     @JvmField public val ALL: ResourceKindFlag = ResourceKindFlag(ALL_VALUE)
     /** The `rawValue` of [ALL]. */
-    public const val ALL_VALUE: UInt = 255u
+    public const val ALL_VALUE: UInt = 511u
 
     /**
      * Returns the constant whose `rawValue` is [rawValue], or a new flag set that holds its bits.
@@ -2913,6 +2923,7 @@ public class ResourceKindFlag(@get:JvmName("getRawValue") public val rawValue: U
         SPRITE_IMAGE_VALUE -> SPRITE_IMAGE
         SPRITE_JSON_VALUE -> SPRITE_JSON
         IMAGE_VALUE -> IMAGE
+        PLUGIN_VALUE -> PLUGIN
         ALL_VALUE -> ALL
         else -> ResourceKindFlag(rawValue)
       }
@@ -6160,8 +6171,17 @@ public data class RuntimeOptions(
    * directory must be writable. Empty keeps the cache in memory.
    */
   public val cachePath: String = "",
-  /** An optional registry of layer types, source types, and expression functions. */
+  /**
+   * An optional registry of layer types, source types, and expression functions. Pass `null` to use
+   * the library's default registry (the MapLibre Style Spec built-ins plus bundled layer plugins
+   * such as `org.maplibre.location-puck`).
+   */
   public val registry: RegistryHandle? = null,
+  /**
+   * The `User-Agent` header of the runtime's HTTP requests outside the browser, when a header
+   * transform doesn't set its own. Empty uses the library's default.
+   */
+  public val userAgent: String = "",
 ) {
   @PublishedApi
   internal fun withAssetPath(assetPath: String): RuntimeOptions = copy(assetPath = assetPath)
@@ -6171,6 +6191,9 @@ public data class RuntimeOptions(
 
   @PublishedApi
   internal fun withRegistry(registry: RegistryHandle): RuntimeOptions = copy(registry = registry)
+
+  @PublishedApi
+  internal fun withUserAgent(userAgent: String): RuntimeOptions = copy(userAgent = userAgent)
 
   public companion object {
     /**
@@ -6236,10 +6259,19 @@ public data class StyleExpressionType(
 public data class StyleExpressionOptions(
   /** The type that the result must have. */
   public val expectedType: StyleExpressionType? = null,
+  /**
+   * The registry whose expression functions are available while parsing, or `null` to use the
+   * MapLibre Style Spec built-in functions.
+   */
+  public val registry: RegistryHandle? = null,
 ) {
   @PublishedApi
   internal fun withExpectedType(expectedType: StyleExpressionType): StyleExpressionOptions =
     copy(expectedType = expectedType)
+
+  @PublishedApi
+  internal fun withRegistry(registry: RegistryHandle): StyleExpressionOptions =
+    copy(registry = registry)
 
   public companion object {
     /**
@@ -6845,9 +6877,12 @@ public data class GestureBehaviorOptions(
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 public data class GestureMetrics(
-  /** How far a touch press may move before a drag starts. Not negative. */
+  /**
+   * How far a touch or pen gesture may move before a drag, tap-drag, or two-finger transform
+   * starts. Not negative.
+   */
   public val touchSlop: Double? = null,
-  /** How far a mouse or pen press may move before a drag starts. Not negative. */
+  /** How far a mouse press may move before a drag starts. Not negative. */
   public val pointerSlop: Double? = null,
   /** Maximum distance between taps of a double tap or travel of a two-finger tap. */
   public val doubleTapSlop: Double? = null,
@@ -9734,6 +9769,13 @@ public data class GestureResult(
   public val boxZoomActive: Boolean,
   public val boxZoom: ScreenBox,
   public val events: List<GestureEvent>,
+  /**
+   * Whether a pointer gesture has crossed its thresholds and is actively driving the camera or a
+   * box zoom. False while pointers remain within slop, wait on `GestureInput.DragDecision`, or have
+   * no enabled gesture, so hosts can wait until the map claims the gesture before consuming pointer
+   * moves or taking focus.
+   */
+  public val pointerGestureActive: Boolean,
 )
 
 /**
@@ -9974,6 +10016,29 @@ public data class PluginSourceTypeOptions(
 }
 
 /**
+ * A 2D point in a coordinate reference system's planar coordinates.
+ *
+ * See `mln_crs_point` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+public data class CrsPoint(
+  public val x: Double,
+  public val y: Double,
+)
+
+/**
+ * An axis-aligned rectangle in CRS coordinates (`min.x < max.x`, `min.y < max.y`, with `y` growing
+ * north/up).
+ *
+ * See `mln_crs_bounds` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+public data class CrsBounds(
+  public val min: CrsPoint,
+  public val max: CrsPoint,
+)
+
+/**
  * Details of a tile fetch requested from a plugin source.
  *
  * See `mln_plugin_tile_fetch_info` in the
@@ -9988,6 +10053,10 @@ public data class PluginTileFetchInfo(
   public val tileId: CanonicalTileId,
   /** How urgently the map needs the tile. */
   public val necessity: PluginTileNecessity,
+  /** Active map projection name (`"mercator"` or a registered CRS name). */
+  public val projectionName: String,
+  /** Tile bounding box in the active projection's CRS coordinates. */
+  public val tileBounds: CrsBounds,
 )
 
 /**
@@ -10516,11 +10585,6 @@ public data class MapOptions(
    */
   public val initialExtent: LogicalExtent,
   public val mapMode: MapMode = MapMode.CONTINUOUS,
-  /**
-   * Whether the map decodes MapLibre Tiles (MLT) that use FastPFOR integer encoding. Without it,
-   * such tiles fail to load.
-   */
-  public val fastPforEnabled: Boolean = false,
   /** The events that the map reports. Without it, the map reports them all. */
   public val eventMask: RuntimeEventFlag? = null,
   /**
@@ -10565,10 +10629,6 @@ public data class MapOptions(
   internal fun terrainDrapeMemoryLimitForJava(): Long? = terrainDrapeMemoryLimit?.toLong()
 
   @PublishedApi internal fun withMapMode(mapMode: MapMode): MapOptions = copy(mapMode = mapMode)
-
-  @PublishedApi
-  internal fun withFastPforEnabled(fastPforEnabled: Boolean): MapOptions =
-    copy(fastPforEnabled = fastPforEnabled)
 
   @PublishedApi
   internal fun withEventMask(eventMask: RuntimeEventFlag): MapOptions = copy(eventMask = eventMask)
@@ -11378,6 +11438,79 @@ public data class ResourceTransformRule(
 }
 
 /**
+ * Camera state supplied when evaluating a standalone style expression.
+ *
+ * See `mln_style_expression_camera` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style__expression_8h.html).
+ */
+public data class StyleExpressionCamera(
+  public val zoom: Double = 0.0,
+  /** Bearing in degrees clockwise from north. */
+  public val bearing: Double = 0.0,
+  /** Pitch in degrees from nadir. */
+  public val pitch: Double = 0.0,
+  /** Roll in degrees. */
+  public val roll: Double = 0.0,
+  /** Vertical field of view in degrees. */
+  public val fieldOfView: Double = 0.0,
+  /** Camera center in WGS84 degrees. */
+  public val center: LatLng = LatLng(),
+  /** Center altitude in meters above sea level. */
+  public val centerAltitude: Double = 0.0,
+  /** Viewport width in logical pixels. */
+  public val viewportWidth: Double = 0.0,
+  /** Viewport height in logical pixels. */
+  public val viewportHeight: Double = 0.0,
+  /** Ground resolution at the camera center in meters per logical pixel. */
+  public val metersPerPixel: Double = 0.0,
+  /** True when evaluating in globe projection. */
+  public val isGlobe: Boolean = false,
+) {
+  @PublishedApi internal fun withZoom(zoom: Double): StyleExpressionCamera = copy(zoom = zoom)
+
+  @PublishedApi
+  internal fun withBearing(bearing: Double): StyleExpressionCamera = copy(bearing = bearing)
+
+  @PublishedApi internal fun withPitch(pitch: Double): StyleExpressionCamera = copy(pitch = pitch)
+
+  @PublishedApi internal fun withRoll(roll: Double): StyleExpressionCamera = copy(roll = roll)
+
+  @PublishedApi
+  internal fun withFieldOfView(fieldOfView: Double): StyleExpressionCamera =
+    copy(fieldOfView = fieldOfView)
+
+  @PublishedApi
+  internal fun withCenter(center: LatLng): StyleExpressionCamera = copy(center = center)
+
+  @PublishedApi
+  internal fun withCenterAltitude(centerAltitude: Double): StyleExpressionCamera =
+    copy(centerAltitude = centerAltitude)
+
+  @PublishedApi
+  internal fun withViewportWidth(viewportWidth: Double): StyleExpressionCamera =
+    copy(viewportWidth = viewportWidth)
+
+  @PublishedApi
+  internal fun withViewportHeight(viewportHeight: Double): StyleExpressionCamera =
+    copy(viewportHeight = viewportHeight)
+
+  @PublishedApi
+  internal fun withMetersPerPixel(metersPerPixel: Double): StyleExpressionCamera =
+    copy(metersPerPixel = metersPerPixel)
+
+  @PublishedApi
+  internal fun withIsGlobe(isGlobe: Boolean): StyleExpressionCamera = copy(isGlobe = isGlobe)
+
+  public companion object {
+    /**
+     * Creates a value from the members without defaults, for Java, which sets the others with the
+     * `withX` methods.
+     */
+    @JvmStatic @PublishedApi internal fun of(): StyleExpressionCamera = StyleExpressionCamera()
+  }
+}
+
+/**
  * The inputs that a style expression reads while it evaluates.
  *
  * See `mln_style_expression_inputs` in the
@@ -11400,6 +11533,8 @@ public data class StyleExpressionInputs(
   public val canonicalTileId: CanonicalTileId? = null,
   /** The IDs of the images that `image` treats as available. */
   public val availableImages: List<String> = emptyList(),
+  /** Camera state read by custom `CAMERA` expression functions. */
+  public val camera: StyleExpressionCamera? = null,
 ) {
   @PublishedApi internal fun withZoom(zoom: Double): StyleExpressionInputs = copy(zoom = zoom)
 
@@ -11425,6 +11560,10 @@ public data class StyleExpressionInputs(
   @PublishedApi
   internal fun withAvailableImages(availableImages: List<String>): StyleExpressionInputs =
     copy(availableImages = availableImages)
+
+  @PublishedApi
+  internal fun withCamera(camera: StyleExpressionCamera): StyleExpressionInputs =
+    copy(camera = camera)
 
   public companion object {
     /**
@@ -12031,6 +12170,14 @@ public const val FRAME_DEMAND_TOKEN_STILL_IMAGE: ULong = 18446744073709551615uL
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 public const val GESTURE_RESULT_EVENT_CAPACITY: Int = 4
+
+/**
+ * Coordinate extent of one tile along each axis (`[0, MLN_PLUGIN_TILE_EXTENT]`).
+ *
+ * See `MLN_PLUGIN_TILE_EXTENT` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__layer_8h.html).
+ */
+public const val PLUGIN_TILE_EXTENT: Int = 8192
 
 /**
  * The most textures that a render session's texture ring can have.

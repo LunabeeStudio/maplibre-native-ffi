@@ -36,8 +36,8 @@ private fun findTile(url: String): ByteArray? = null
 private fun geojsonForTile(tile: CanonicalTileId): String =
   """{"type": "FeatureCollection", "features": []}"""
 
-private fun customSource(): RuntimeHandle {
-  // #region custom-source
+private fun networkPluginSource(): RuntimeHandle {
+  // #region plugin-source
   val builder = RegistryBuilderHandle.create()
   builder.registerBuiltins()
   builder.registerSourceType(
@@ -50,6 +50,7 @@ private fun customSource(): RuntimeHandle {
     ),
     PluginSourceHandler(
       fetchTile = { info, request ->
+        // This call ends the request, even when it throws.
         request.deliver(
           PluginTileResponse.Geojson(
             PluginTileJson(json = geojsonForTile(info.tileId)),
@@ -61,11 +62,11 @@ private fun customSource(): RuntimeHandle {
   val registry = builder.build()
   builder.release()
 
-  // The runtime keeps its own reference to the registry.
   val runtime =
     RuntimeHandle.create(RuntimeOptions(registry = registry))
+  // The runtime keeps its own reference to the registry.
   registry.release()
-  // #endregion custom-source
+  // #endregion plugin-source
   return runtime
 }
 

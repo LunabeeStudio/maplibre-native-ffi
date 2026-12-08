@@ -793,6 +793,17 @@ static jint mln_map_get_style_url_jni(
   );
 }
 
+static jint mln_map_invalidate_expression_functions_jni(
+  JNIEnv* env, jclass type, jlong map, jlong function_names,
+  jlong function_count, jlong completion, jlong out_diagnostic
+) {
+  return (jint)mln_map_invalidate_expression_functions(
+    (mln_map)map, MLN_JNI_POINTER(const mln_buffer_view*, function_names),
+    (size_t)function_count, MLN_JNI_POINTER(const mln_completion*, completion),
+    MLN_JNI_POINTER(mln_diagnostic*, out_diagnostic)
+  );
+}
+
 static jint mln_map_invalidate_source_region_jni(
   JNIEnv* env, jclass type, jlong map, jlong source_id, jlong bounds,
   jlong completion, jlong out_diagnostic
@@ -2284,6 +2295,8 @@ const JNINativeMethod mln_jni_methods[] = {
   {"mln_map_get_style_transition_options", "(JJJ)I",
    (void*)mln_map_get_style_transition_options_jni},
   {"mln_map_get_style_url", "(JJJ)I", (void*)mln_map_get_style_url_jni},
+  {"mln_map_invalidate_expression_functions", "(JJJJJ)I",
+   (void*)mln_map_invalidate_expression_functions_jni},
   {"mln_map_invalidate_source_region", "(JJJJJ)I",
    (void*)mln_map_invalidate_source_region_jni},
   {"mln_map_invalidate_source_tile", "(JJJJJ)I",
@@ -2651,6 +2664,8 @@ const JNINativeMethod mln_jni_critical_methods[] = {
   {"mln_map_get_style_transition_options", "(JJJ)I",
    (void*)mln_map_get_style_transition_options_jni},
   {"mln_map_get_style_url", "(JJJ)I", (void*)mln_map_get_style_url_jni},
+  {"mln_map_invalidate_expression_functions", "(JJJJJ)I",
+   (void*)mln_map_invalidate_expression_functions_jni},
   {"mln_map_invalidate_source_region", "(JJJJJ)I",
    (void*)mln_map_invalidate_source_region_jni},
   {"mln_map_invalidate_source_tile", "(JJJJJ)I",

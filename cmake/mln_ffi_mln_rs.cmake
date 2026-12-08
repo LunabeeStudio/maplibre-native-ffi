@@ -1,9 +1,9 @@
 # Builds the C library from mln-rs, the Rust port of MapLibre Native that the
-# third_party/mln-rs submodule vendors. Its `c` crate under ffi/ (package
-# mln-rs-c) defines the C API in ffi/c/include and implements it. Cargo builds
-# the crate as a shared library and a static archive for the preset's Rust
-# target, and this file gives both the names, install names, and symbols that
-# the package has always had, so the CMake package, pkg-config, the artifact
+# third_party/mln-rs submodule vendors. Its `ffi/c` crate (package mln-rs-c)
+# defines the C API in ffi/c/include and implements it. Cargo builds the
+# crate as a shared library and a static archive for the preset's Rust target,
+# and this file gives both the names, install names, and symbols that the
+# package has always had, so the CMake package, pkg-config, the artifact
 # descriptor, and the bindings see no difference.
 #
 # A native preset builds the crate with its default features, every native
@@ -507,10 +507,10 @@ function(mln_ffi_add_c_api_library target)
     CONFIGURE_DEPENDS
     "${MLN_FFI_MLN_RS_DIR}/crates/*.rs"
     "${MLN_FFI_MLN_RS_DIR}/ffi/*.rs"
-    "${MLN_FFI_MLN_RS_DIR}/vendor/*.rs"
+    "${MLN_FFI_MLN_RS_DIR}/patches/*.rs"
     "${MLN_FFI_MLN_RS_DIR}/crates/*/Cargo.toml"
     "${MLN_FFI_MLN_RS_DIR}/ffi/*/Cargo.toml"
-    "${MLN_FFI_MLN_RS_DIR}/vendor/*/Cargo.toml")
+    "${MLN_FFI_MLN_RS_DIR}/patches/*/Cargo.toml")
   set(cargo_outputs "${MLN_FFI_cargo_static}")
   if(MLN_FFI_cargo_shared)
     list(APPEND cargo_outputs "${MLN_FFI_cargo_shared}")

@@ -315,6 +315,11 @@ export interface NativeOperations {
     completion: NativeCompletion,
   ): void;
   mln_map_get_style_url(map: bigint, completion: NativeCompletion): void;
+  mln_map_invalidate_expression_functions(
+    map: bigint,
+    functionNames: readonly string[],
+    completion: NativeCompletion | undefined,
+  ): void;
   mln_map_invalidate_source_region(
     map: bigint,
     sourceId: string,

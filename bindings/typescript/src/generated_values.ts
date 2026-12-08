@@ -607,6 +607,29 @@ export type ConstrainMode =
   | (number & {});
 
 /**
+ * An axis-aligned rectangle in CRS coordinates (`min.x < max.x`, `min.y <
+ * max.y`, with `y` growing north/up).
+ *
+ * See `mln_crs_bounds` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+export interface CrsBounds {
+  readonly min: CrsPoint;
+  readonly max: CrsPoint;
+}
+
+/**
+ * A 2D point in a coordinate reference system's planar coordinates.
+ *
+ * See `mln_crs_point` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
+ */
+export interface CrsPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
  * A D3D12 texture of a borrowed ring.
  *
  * See `mln_d3d12_borrowed_texture` in the
@@ -1643,11 +1666,12 @@ export type GestureInput =
  */
 export interface GestureMetrics {
   /**
-   * How far a touch press may move before a drag starts. Not negative.
+   * How far a touch or pen gesture may move before a drag, tap-drag, or
+   * two-finger transform starts. Not negative.
    */
   touchSlop?: number;
   /**
-   * How far a mouse or pen press may move before a drag starts. Not negative.
+   * How far a mouse press may move before a drag starts. Not negative.
    */
   pointerSlop?: number;
   /**
@@ -1950,6 +1974,14 @@ export interface GestureResult {
   readonly boxZoomActive: boolean;
   readonly boxZoom: ScreenBox;
   readonly events: readonly GestureEvent[];
+  /**
+   * Whether a pointer gesture has crossed its thresholds and is actively
+   * driving the camera or a box zoom. False while pointers remain within slop,
+   * wait on `GestureInput & { kind: "dragDecision" }`, or have no enabled
+   * gesture, so hosts can wait until the map claims the gesture before
+   * consuming pointer moves or taking focus.
+   */
+  readonly pointerGestureActive: boolean;
 }
 
 /**
@@ -2541,11 +2573,6 @@ export interface MapOptions {
    */
   initialExtent: LogicalExtent;
   mapMode?: MapMode;
-  /**
-   * Whether the map decodes MapLibre Tiles (MLT) that use FastPFOR integer
-   * encoding. Without it, such tiles fail to load.
-   */
-  fastPforEnabled?: boolean;
   /**
    * The events that the map reports. Without it, the map reports them all.
    */
@@ -3636,6 +3663,14 @@ export interface PluginTileFetchInfo {
    * How urgently the map needs the tile.
    */
   readonly necessity: PluginTileNecessity;
+  /**
+   * Active map projection name (`"mercator"` or a registered CRS name).
+   */
+  readonly projectionName: string;
+  /**
+   * Tile bounding box in the active projection's CRS coordinates.
+   */
+  readonly tileBounds: CrsBounds;
 }
 
 /**
@@ -4444,6 +4479,10 @@ export const ResourceKind = {
   spriteImage: 5,
   spriteJson: 6,
   image: 7,
+  /**
+   * A file that a plugin layer type's resource property names.
+   */
+  plugin: 8,
 } as const;
 /** One of the ResourceKind values, or a value this binding does not know. */
 export type ResourceKind =
@@ -4465,7 +4504,8 @@ export const ResourceKindFlag = {
   spriteImage: 32,
   spriteJson: 64,
   image: 128,
-  all: 255,
+  plugin: 256,
+  all: 511,
 } as const;
 /** A bitwise OR of ResourceKindFlag flags. */
 export type ResourceKindFlag = number;
@@ -5097,9 +5137,17 @@ export interface RuntimeOptions {
   cachePath?: string;
   /**
    * An optional registry of layer types, source types, and expression
-   * functions.
+   * functions. Pass `undefined` to use the library's default registry (the
+   * MapLibre Style Spec built-ins plus bundled layer plugins such as
+   * `org.maplibre.location-puck`).
    */
   registry?: RegistryHandle;
+  /**
+   * The `User-Agent` header of the runtime's HTTP requests outside the browser,
+   * when a header transform doesn't set its own. Empty uses the library's
+   * default.
+   */
+  userAgent?: string;
 }
 
 /**
@@ -5225,6 +5273,56 @@ export const Status = {
 export type Status = (typeof Status)[keyof typeof Status] | (number & {});
 
 /**
+ * Camera state supplied when evaluating a standalone style expression.
+ *
+ * See `mln_style_expression_camera` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/style__expression_8h.html).
+ */
+export interface StyleExpressionCamera {
+  zoom?: number;
+  /**
+   * Bearing in degrees clockwise from north.
+   */
+  bearing?: number;
+  /**
+   * Pitch in degrees from nadir.
+   */
+  pitch?: number;
+  /**
+   * Roll in degrees.
+   */
+  roll?: number;
+  /**
+   * Vertical field of view in degrees.
+   */
+  fieldOfView?: number;
+  /**
+   * Camera center in WGS84 degrees.
+   */
+  center?: LatLng;
+  /**
+   * Center altitude in meters above sea level.
+   */
+  centerAltitude?: number;
+  /**
+   * Viewport width in logical pixels.
+   */
+  viewportWidth?: number;
+  /**
+   * Viewport height in logical pixels.
+   */
+  viewportHeight?: number;
+  /**
+   * Ground resolution at the camera center in meters per logical pixel.
+   */
+  metersPerPixel?: number;
+  /**
+   * True when evaluating in globe projection.
+   */
+  isGlobe?: boolean;
+}
+
+/**
  * What a style expression's result depends on.
  *
  * See `mln_style_expression_info` in the
@@ -5274,6 +5372,10 @@ export interface StyleExpressionInputs {
    * The IDs of the images that `image` treats as available.
    */
   availableImages?: readonly string[];
+  /**
+   * Camera state read by custom `CAMERA` expression functions.
+   */
+  camera?: StyleExpressionCamera;
 }
 
 /**
@@ -5287,6 +5389,11 @@ export interface StyleExpressionOptions {
    * The type that the result must have.
    */
   expectedType?: StyleExpressionType;
+  /**
+   * The registry whose expression functions are available while parsing, or
+   * `undefined` to use the MapLibre Style Spec built-in functions.
+   */
+  registry?: RegistryHandle;
 }
 
 /**
@@ -6370,6 +6477,15 @@ export const FRAME_DEMAND_TOKEN_STILL_IMAGE: bigint = 18446744073709551615n;
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/gesture_8h.html).
  */
 export const GESTURE_RESULT_EVENT_CAPACITY: number = 4;
+
+/**
+ * Coordinate extent of one tile along each axis (`[0,
+ * MLN_PLUGIN_TILE_EXTENT]`).
+ *
+ * See `MLN_PLUGIN_TILE_EXTENT` in the
+ * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__layer_8h.html).
+ */
+export const PLUGIN_TILE_EXTENT: number = 8192;
 
 /**
  * The most textures that a render session's texture ring can have.

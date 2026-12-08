@@ -266,6 +266,9 @@ impl LayerPlugin for TrackLayerPlugin {
             terrain_mode: TerrainMode::Flat,
             is_volume: true,
             properties: PROPERTIES,
+            reports_content_elevation: false,
+            reads_style_images: false,
+            participates_in_placement: false,
         }
     }
 
