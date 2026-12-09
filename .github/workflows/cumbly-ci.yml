@@ -1,0 +1,91 @@
+# The fork's CI. Upstream's workflows run on Blacksmith runners, which
+# LunabeeStudio does not have, so they are disabled in this repository's
+# settings. This one runs what the cumbly branch ships on GitHub-hosted
+# runners, free for a public repository: the generator checks, the track layer,
+# and the browser package with its Kotlin and TypeScript suites.
+name: Cumbly CI
+on:
+  push:
+    branches:
+      - cumbly
+  pull_request:
+    branches:
+      - cumbly
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up CI dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          gradle: false
+      - run: mise run ci:test
+      - env:
+          MLN_BINDGEN_REQUIRE_TOOLCHAINS: "1"
+        run: mise run bindings:test-generator
+      - run: mise run bindings:generate
+      - run: mise run fix
+      - name: Check generated and formatted files
+        run: |
+          git update-index -q --refresh
+          git diff --exit-code -- . ':(exclude).config/mise*.lock'
+          git diff --cached --exit-code -- . ':(exclude).config/mise*.lock'
+          untracked="$(git ls-files --others --exclude-standard)"
+          test -z "$untracked" || { echo "$untracked"; exit 1; }
+  track-layer:
+    name: track layer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The render tests run on wgpu's Vulkan backend, on Mesa's lavapipe.
+      - name: Set up CI dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          software-gpu: vulkan
+          zig: skip
+          gradle: false
+      - name: Test the track layer
+        working-directory: cumbly
+        run: mise exec -- cargo test --locked -p cumbly-track-layer
+      - name: Check the browser package
+        working-directory: cumbly
+        run: >-
+          mise -E web exec -- cargo check --locked -p cumbly-web-package
+          --target wasm32-unknown-unknown --features webgpu
+  web-webgpu:
+    name: target / web-wasm32-webgpu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up CI dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          mise-env: web
+          zig: skip
+      - id: build
+        run: mise run build web-wasm32-webgpu
+      # The Kotlin/JS and Kotlin/Wasm suites, with the track layer's tests in
+      # src/webgpuTest, and the TypeScript suite, in headless Chromium.
+      - name: Run suites
+        run: mise run ci:target web-wasm32-webgpu

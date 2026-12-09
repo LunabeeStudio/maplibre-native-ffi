@@ -139,11 +139,19 @@ The agent takes the plugin prefix: `mln-web:web-native-engineer`.
   cut from `main`.
 - Keep fork-only files in paths upstream does not use (`CLAUDE.md`, `.claude/`,
   `.claude-plugin/`, `tools/claude-plugins/`, `.lunabee/`,
-  `.github/pull_request_template.md`, `scripts/publish-cumbly.sh`, `cumbly/`,
-  `scripts/cumbly-web-build.sh`), so upstream merges stay clean. Two accepted
-  exceptions sit in upstream-owned dirs: `cumblyRegistry()` in
+  `.github/pull_request_template.md`, `.github/workflows/cumbly-ci.yml`,
+  `scripts/publish-cumbly.sh`, `cumbly/`, `scripts/cumbly-web-build.sh`), so
+  upstream merges stay clean. Two accepted exceptions sit in upstream-owned
+  dirs: `cumblyRegistry()` in
   `bindings/kotlin/src/webMain/.../CumblyRegistry.web.kt` and the browser tests
   in `bindings/kotlin/src/webgpuTest/` (see the wiki's `cumbly-fork`).
+- CI is `Cumbly CI` (`.github/workflows/cumbly-ci.yml`), on GitHub-hosted
+  runners: hygiene, the track layer, and the `web-wasm32-webgpu` target. It
+  gates the merge of a pull request into `cumbly`. Upstream's workflows (`CI`,
+  `CI retry`, the release and snapshot ones, the Blacksmith testboxes) need
+  Blacksmith runners that the fork does not have, and are disabled in the
+  repository's settings: `gh workflow list --all` shows them. Rubberstamp does
+  not run on the fork, so its labels and CI units do not apply here.
 - Run `gh repo set-default LunabeeStudio/maplibre-native-ffi` once per clone.
   Otherwise `gh` and the board CLI resolve this fork to upstream.
 
