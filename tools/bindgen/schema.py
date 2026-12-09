@@ -86,10 +86,6 @@ PLATFORMS = (
 # failure came before native code saw it, so the handle's release returns
 # nothing and does nothing for a handle that the answer already ended.
 #
-# native_only=true on a function, typedef, or enum leaves it, and what it names,
-# out of every binding (model.without_native_only): native language bindings
-# expose such a declaration, and the bindings here do not.
-#
 # nullable=true on a text view parameter, which C passes by value, marks text
 # that the function documents an empty view as leaving out. A binding makes the
 # parameter optional and passes an empty view when the host leaves it out.
@@ -1042,10 +1038,8 @@ def validate(api: Api) -> None:
                 errors.append(f"{fcontext}: empty_variant requires a tagged union")
             # A required member is one whose zero native rejects because no
             # default suits every host. A masked member's absence already means
-            # its default, and control members are never the host's to choose.
-            # A tag is a control member too, but it may say `required`: its zero
-            # is invalid, and a binding derives it from the union's variant
-            # without ever writing zero, so the annotation changes nothing.
+            # its default, and control members are never the host's to choose,
+            # except a union's tag, which the host chooses with the variant.
             if "required" in field.metadata and (
                 record.kind != "struct"
                 or "mask" in field.metadata

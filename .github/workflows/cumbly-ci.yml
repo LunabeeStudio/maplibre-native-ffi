@@ -28,6 +28,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The GitHub-hosted image's package index can name versions the mirror
+      # no longer has, and mise bootstrap installs with apt-get without
+      # refreshing it.
+      - name: Refresh the apt package index
+        run: sudo apt-get update
       - name: Set up CI dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
@@ -54,6 +59,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Refresh the apt package index
+        run: sudo apt-get update
       # The render tests run on wgpu's Vulkan backend, on Mesa's lavapipe.
       - name: Set up CI dependencies
         uses: ./.github/actions/setup-ci-deps
@@ -78,6 +85,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Refresh the apt package index
+        run: sudo apt-get update
       - name: Set up CI dependencies
         uses: ./.github/actions/setup-ci-deps
         with:

@@ -388,6 +388,16 @@ internal actual object C {
     Ffm.downcall("mln_map_get_style_transition_options", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
   private val mln_map_get_style_url =
     Ffm.downcall("mln_map_get_style_url", JAVA_INT, JAVA_LONG, JAVA_LONG, JAVA_LONG)
+  private val mln_map_invalidate_expression_functions =
+    Ffm.downcall(
+      "mln_map_invalidate_expression_functions",
+      JAVA_INT,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+      JAVA_LONG,
+    )
   private val mln_map_invalidate_source_region =
     Ffm.downcall(
       "mln_map_invalidate_source_region",
@@ -1739,6 +1749,21 @@ internal actual object C {
 
   actual fun mln_map_get_style_url(map: Long, completion: Long, outDiagnostic: Long): Int =
     mln_map_get_style_url.invokeExact(map, completion, outDiagnostic) as Int
+
+  actual fun mln_map_invalidate_expression_functions(
+    map: Long,
+    functionNames: Long,
+    functionCount: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_map_invalidate_expression_functions.invokeExact(
+      map,
+      functionNames,
+      functionCount,
+      completion,
+      outDiagnostic,
+    ) as Int
 
   actual fun mln_map_invalidate_source_region(
     map: Long,

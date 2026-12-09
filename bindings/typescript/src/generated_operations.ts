@@ -2008,6 +2008,31 @@ export class MapHandle extends Owner {
   }
 
   /**
+   * Invalidates host-dependent (`MLN_PLUGIN_EXPR_CAPABILITY_HOST`) expression
+   * functions on `map` so affected style properties, color ramps, and tiled
+   * layouts re-evaluate on the next frame.
+   *
+   * Pass `function_count == 0` (`functionNames` may be NULL) to invalidate all
+   * host-dependent expression functions on `map`. Otherwise, only properties,
+   * color ramps, and tiled sources referencing at least one named function are
+   * invalidated.
+   *
+   * See `mln_map_invalidate_expression_functions` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__expression_8h.html).
+   */
+  invalidateExpressionFunctions(
+    functionNames: readonly string[],
+  ): Promise<CommandCompletion> {
+    return command((completion) =>
+      native.mln_map_invalidate_expression_functions(
+        this.id,
+        functionNames,
+        completion,
+      ),
+    );
+  }
+
+  /**
    * Makes a plugin source ask again for the tiles intersecting `bounds` that
    * the map still needs.
    *
@@ -2135,13 +2160,12 @@ export class MapHandle extends Owner {
    * of it.
    *
    * `view` is the view to convert for, such as a frame result's, or null for
-   * the map's current view. Over terrain, coordinates convert on the ground
-   * that the map drew. The projection doesn't follow the map, so create a new
-   * one after the map's view or terrain changes.
-   *
-   * When the map's style projection is a registered one, such as `identity`,
-   * coordinates convert in it for any `view`, even one from before the style
-   * projection changed: a view doesn't record a registered projection.
+   * the map's current view. A view doesn't record a registered projection, so a
+   * non-null `view` converts on `view->projection` (Mercator or a globe); pass
+   * null to convert in the map's current registered projection. Over terrain,
+   * coordinates convert on the ground that the map drew. The projection doesn't
+   * follow the map, so create a new one after the map's view or terrain
+   * changes.
    *
    * See `mln_map_projection_create` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
@@ -3141,6 +3165,27 @@ export class MapHandleDiscarding {
   }
 
   /**
+   * Invalidates host-dependent (`MLN_PLUGIN_EXPR_CAPABILITY_HOST`) expression
+   * functions on `map` so affected style properties, color ramps, and tiled
+   * layouts re-evaluate on the next frame.
+   *
+   * Pass `function_count == 0` (`functionNames` may be NULL) to invalidate all
+   * host-dependent expression functions on `map`. Otherwise, only properties,
+   * color ramps, and tiled sources referencing at least one named function are
+   * invalidated.
+   *
+   * See `mln_map_invalidate_expression_functions` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__expression_8h.html).
+   */
+  invalidateExpressionFunctions(functionNames: readonly string[]): void {
+    native.mln_map_invalidate_expression_functions(
+      this.#owner.id,
+      functionNames,
+      undefined,
+    );
+  }
+
+  /**
    * Makes a plugin source ask again for the tiles intersecting `bounds` that
    * the map still needs.
    *
@@ -3824,7 +3869,8 @@ export class MapProjectionHandle extends Owner {
 defineDisposers(MapProjectionHandle, "release", "release");
 
 /**
- * An immutable registry of layer types, source types, and expression functions.
+ * An immutable registry of layer types, source types, expression functions, and
+ * projections.
  *
  * See `mln_registry` in the
  * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/base_8h.html).
@@ -3978,7 +4024,7 @@ export class RegistryBuilderHandle extends Owner {
         options,
         handler,
       );
-      registrations.commit(rootsOf(this));
+      registrations.commit();
     });
   }
 
@@ -4612,13 +4658,12 @@ export class RenderSessionHandle extends Owner {
    * a rate above 60 needs `CADisableMinimumFrameDurationOnPhone` in the app's
    * `Info.plist`.
    *
-   * On Android, the library follows the display through the calling thread's
-   * `AChoreographer`. Call it on a thread with an `ALooper`, such as the app's
-   * main thread, and keep that thread running its looper while the session is
-   * paced. `AChoreographer` can stop while the phone's display is off, even
-   * while a Surface on another display, such as an Android Auto projection,
-   * still shows the map. The library then keeps demanding frames from a timer
-   * on the looper, within the frame rate limit, until vsyncs arrive again.
+   * On Android, the library uses `AChoreographer` on a thread of its own, from
+   * any thread. `AChoreographer` can stop while the phone's display is off,
+   * even while a Surface on another display, such as an Android Auto
+   * projection, still shows the map. The library then keeps demanding frames
+   * from a timer on that thread, within the frame rate limit, until vsyncs
+   * arrive again.
    *
    * On OpenHarmony, the library uses `OH_NativeVSync`, from any thread.
    *
@@ -4637,12 +4682,11 @@ export class RenderSessionHandle extends Owner {
    *   `RenderSessionSnapshot.failureStatus` reports, when the session has
    *   failed.
    * - `Status.invalidState` when you attached the session with a redraw wake,
-   *   or detached, abandoned, released, or disposed it, on Android when the
-   *   calling thread has no `ALooper`, and when `options` sets `view` off the
-   *   main thread or, on iOS and tvOS, to a view in no window.
+   *   or detached, abandoned, released, or disposed it, and when `options` sets
+   *   `view` off the main thread or, on iOS and tvOS, to a view in no window.
    * - `Status.nativeError` on iOS, macOS, and tvOS when the system has no
-   *   display to follow, and on OpenHarmony when the system can't report the
-   *   display's refreshes to the process.
+   *   display to follow, and on Android and OpenHarmony when the system can't
+   *   report the display's refreshes to the process.
    */
   setFramePacing(options?: FramePacingOptions): void {
     native.mln_render_session_set_frame_pacing(this.id, options);
@@ -5037,7 +5081,8 @@ export class RuntimeHandle extends Owner {
    * Errors:
    *
    * - `Status.invalidArgument` when the cache database file that `options`
-   *   names can't be opened or created.
+   *   names can't be opened or created, or when `options->user_agent` isn't a
+   *   valid HTTP `User-Agent` header value.
    * - `Status.unsupported` in a browser for a cache path: the browser caches
    *   the runtime's requests.
    */
@@ -5750,6 +5795,9 @@ export class TileRequestHandle extends Owner {
    *
    * - `Status.invalidArgument` when `response` is null or malformed, when its
    *   payload kind does not match the source's `kind` (for example,
+   *   GeoJSON/MVT/MLT for a raster source or encoded image bytes for a geometry
+   *   source), when GeoJSON fails to parse, or when encoded image bytes are
+   *   empty.
    */
   deliver(response: PluginTileResponse): void {
     answerSync(this, (handle, token) =>

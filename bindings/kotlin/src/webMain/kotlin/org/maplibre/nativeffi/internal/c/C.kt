@@ -663,6 +663,21 @@ internal actual object C {
   actual fun mln_map_get_style_url(map: Long, completion: Long, outDiagnostic: Long): Int =
     mln_kw_mln_map_get_style_url(bigInt(map), word(completion), word(outDiagnostic))
 
+  actual fun mln_map_invalidate_expression_functions(
+    map: Long,
+    functionNames: Long,
+    functionCount: Long,
+    completion: Long,
+    outDiagnostic: Long,
+  ): Int =
+    mln_kw_mln_map_invalidate_expression_functions(
+      bigInt(map),
+      word(functionNames),
+      word(functionCount),
+      word(completion),
+      word(outDiagnostic),
+    )
+
   actual fun mln_map_invalidate_source_region(
     map: Long,
     sourceId: Long,
@@ -2346,6 +2361,17 @@ private fun mln_kw_mln_map_get_style_transition_options(p0: JsBigInt, p1: Int, p
 
 private fun mln_kw_mln_map_get_style_url(p0: JsBigInt, p1: Int, p2: Int): Int =
   js("globalThis[Symbol.for('org.maplibre.nativeffi.c')].mln_map_get_style_url(p0, p1, p2)")
+
+private fun mln_kw_mln_map_invalidate_expression_functions(
+  p0: JsBigInt,
+  p1: Int,
+  p2: Int,
+  p3: Int,
+  p4: Int,
+): Int =
+  js(
+    "globalThis[Symbol.for('org.maplibre.nativeffi.c')].mln_map_invalidate_expression_functions(p0, p1, p2, p3, p4)",
+  )
 
 private fun mln_kw_mln_map_invalidate_source_region(
   p0: JsBigInt,

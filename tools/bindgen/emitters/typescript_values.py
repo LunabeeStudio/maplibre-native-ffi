@@ -419,6 +419,10 @@ class Values:
                     continue
                 if field.value.kind == "callback":
                     raise Unsupported(f"{value.native}: callback field")
+                if field.value.kind == "handle":
+                    if direction != "in":
+                        raise Unsupported(f"{value.native}: a returned handle member")
+                    self.owners.add(owner_class(field.value.handle))
                 self.check(field.value, direction)
             (self.inputs if direction == "in" else self.outputs).add(value.native)
             self.used[value.native] = value
@@ -626,9 +630,6 @@ class Values:
         name = identifier(field.name)
         optional = "?" if self.member_optional(record, field) else ""
         readonly = "" if record.native in self.inputs else "readonly "
-        if field.value.kind == "handle":
-            handle = field.value.handle or self.bound.handles[field.value.native]
-            self.owners.add(owner_class(handle))
         return (
             doc(self.bound, f"{record.native}.{field.name}", "  ")
             + f"  {readonly}{name}{optional}: {self.ts(field.value)};\n"

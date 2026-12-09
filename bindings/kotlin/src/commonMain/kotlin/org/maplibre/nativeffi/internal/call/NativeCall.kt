@@ -24,6 +24,13 @@ import org.maplibre.nativeffi.internal.status.checkStatus
 /** Callback registrations remain rooted only if the native call accepts them. */
 internal class NativeCall(val handle: Long, var completion: Long = 0L) : NativeArena() {
   private var scope: CallbackRegistrationScope? = null
+  private var arguments: MutableList<Any>? = null
+
+  fun argument(owner: Any, state: HandleState): Long {
+    val retained = arguments ?: ArrayList<Any>(1).also { arguments = it }
+    retained.add(owner)
+    return state.handle
+  }
 
   val diagnostic: Long
     get() = NativeDiagnostics.buffer()
@@ -144,9 +151,13 @@ internal class NativeCall(val handle: Long, var completion: Long = 0L) : NativeA
 
   override fun close() {
     try {
-      scope?.close()
+      try {
+        scope?.close()
+      } finally {
+        super.close()
+      }
     } finally {
-      super.close()
+      arguments?.forEach { bindingKeepAlive(it) }
     }
   }
 }

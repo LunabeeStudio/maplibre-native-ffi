@@ -12,12 +12,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.maplibre.nativeffi.GpuSync
 import org.maplibre.nativeffi.GpuSyncKind
-import org.maplibre.nativeffi.MapMode
 import org.maplibre.nativeffi.PluginGeometrySourceOptions
 import org.maplibre.nativeffi.PluginSourceHandler
 import org.maplibre.nativeffi.PluginSourceTypeOptions
 import org.maplibre.nativeffi.PluginSourceTypeOptionsKindOptions
-import org.maplibre.nativeffi.PluginTileFetchInfo
 import org.maplibre.nativeffi.PluginTileJson
 import org.maplibre.nativeffi.PluginTileResponse
 import org.maplibre.nativeffi.RegistryBuilderHandle
@@ -71,48 +69,40 @@ class RenderSessionTest {
 
   @OptIn(ExperimentalAtomicApi::class)
   @Test
-  fun aPluginSourceAnswersThroughTheRegistryTheRuntimeUses() = runSuspendTest {
-    val fetches = AtomicReference(emptyList<PluginTileFetchInfo>())
+  fun aPluginSourceRendersTheTileThatItsRequestDelivers() = runSuspendTest {
+    val fetchedSources = AtomicReference(emptyList<String>())
     val registry =
       RegistryBuilderHandle.create().use { builder ->
         builder.registerBuiltins()
         builder.registerSourceType(
           PluginSourceTypeOptions(
-            name = "app-data",
+            name = "test-points",
             kindOptions =
               PluginSourceTypeOptionsKindOptions.Geometry(PluginGeometrySourceOptions()),
           ),
           PluginSourceHandler(
             fetchTile = { info, request ->
+              fetchedSources.update { it + info.sourceId }
               request.deliver(
-                PluginTileResponse.Geojson(
-                  PluginTileJson(json = """{"type":"FeatureCollection","features":[]}"""),
-                ),
+                PluginTileResponse.Geojson(PluginTileJson(json = CENTER_POINT_GEOJSON)),
               )
-              fetches.update { it + info }
             },
           ),
         )
         builder.build()
       }
-    try {
-      // A continuous map asks for its tiles as it renders.
-      withOffscreenSession(
-        mapMode = MapMode.CONTINUOUS,
-        runtimeOptions = RuntimeOptions(registry = registry),
-      ) {
-        val map = mapFixture.map
-        setStyle(RED_BACKGROUND_STYLE)
-        complete(map.addStyleSourceJson("custom", """{"type":"app-data"}"""), "the source")
-        complete(
-          map.addStyleLayerJson("""{"id":"dots","type":"circle","source":"custom"}"""),
-          "the layer",
-        )
-        renderUntil("a tile fetch") { fetches.load().isNotEmpty() }
-        assertEquals("custom", fetches.load().first().sourceId)
+    registry.use {
+      withOffscreenSession(runtimeOptions = RuntimeOptions(registry = registry)) {
+        // With the builder and the registry released, only the runtime keeps the source type.
+        registry.release()
+        setStyle(GREEN_POINT_STYLE)
+        // A still image waits for the tiles it shows.
+        renderStill()
+        assertEquals(RenderResult.RENDERED, renderFrame().disposition)
+
+        assertEquals("points", fetchedSources.load().first())
+        assertEquals(listOf(0, 255, 0, 255), centerPixel())
       }
-    } finally {
-      registry.release()
     }
   }
 
@@ -219,3 +209,28 @@ class RenderSessionTest {
 /** A style that paints every pixel opaque red. */
 internal const val RED_BACKGROUND_STYLE =
   """{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#ff0000"}}]}"""
+
+/** A style that draws the `test-points` plugin source as green circles over a red background. */
+private const val GREEN_POINT_STYLE =
+  """{"version":8,"sources":{"points":{"type":"test-points"}},"layers":[""" +
+    """{"id":"bg","type":"background","paint":{"background-color":"#ff0000"}},""" +
+    """{"id":"dots","type":"circle","source":"points",""" +
+    """"paint":{"circle-color":"#00ff00","circle-radius":64}}]}"""
+
+/** One point at the center of the default camera. */
+private const val CENTER_POINT_GEOJSON =
+  """{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[0,0]}}"""
+
+/**
+ * The RGBA bytes of the center pixel of the last frame: read back from the session's texture, or in
+ * a browser, captured from the canvas.
+ */
+private suspend fun RenderSessionFixture.centerPixel(): List<Int>? {
+  val canvas = canvas
+  if (canvas != null) return canvas.centerPixel
+  val readback = complete(session.readTexture())
+  val center =
+    readback.info.height.toInt() / 2 * readback.info.stride.toInt() +
+      readback.info.width.toInt() / 2 * 4
+  return readback.data.copyOfRange(center, center + 4).map { it.toInt() and 0xff }
+}

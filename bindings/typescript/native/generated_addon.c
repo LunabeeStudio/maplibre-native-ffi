@@ -2350,6 +2350,50 @@ done:
   return mln_ts_end(call);
 }
 
+static napi_value mln_ts_export_mln_map_invalidate_expression_functions(
+  napi_env env, napi_callback_info info
+) {
+  mln_ts_call call_state;
+  mln_ts_call* call = &call_state;
+  mln_map arg_map = 0;
+  size_t count_function_names = 0;
+  mln_buffer_view* arg_function_names = NULL;
+  mln_completion arg_completion;
+  const mln_completion* present_completion = NULL;
+  mln_diagnostic diagnostic;
+  mln_status status;
+  if (!mln_ts_begin(call, env, info, 3)) return NULL;
+  {
+    uint64_t number = 0;
+    if (!mln_ts_read_u64(call, call->argv[0], &number, "map")) goto done;
+    arg_map = (mln_map)number;
+  }
+  {
+    mln_buffer_view* items = NULL;
+    size_t count = 0;
+    if (!mln_ts_write_list_buffer_view(
+          call, call->argv[1], UINT32_MAX, &items, &count, "functionNames"
+        ))
+      goto done;
+    arg_function_names = items;
+    count_function_names = (size_t)count;
+  }
+  if (!mln_ts_read_completion(
+        call, call->argv[2], true, NULL, &arg_completion, &present_completion
+      ))
+    goto done;
+  diagnostic.size = sizeof diagnostic;
+  diagnostic.message[0] = '\0';
+  status = mln_map_invalidate_expression_functions(
+    arg_map, arg_function_names, (size_t)count_function_names,
+    present_completion, &diagnostic
+  );
+  if (status == MLN_STATUS_OK) mln_ts_accept(call);
+  if (!mln_ts_check(call, status, &diagnostic)) goto done;
+done:
+  return mln_ts_end(call);
+}
+
 static napi_value mln_ts_export_mln_map_invalidate_source_region(
   napi_env env, napi_callback_info info
 ) {
@@ -6839,6 +6883,8 @@ static const mln_ts_export exports[] = {
   {"mln_map_get_style_transition_options",
    mln_ts_export_mln_map_get_style_transition_options},
   {"mln_map_get_style_url", mln_ts_export_mln_map_get_style_url},
+  {"mln_map_invalidate_expression_functions",
+   mln_ts_export_mln_map_invalidate_expression_functions},
   {"mln_map_invalidate_source_region",
    mln_ts_export_mln_map_invalidate_source_region},
   {"mln_map_invalidate_source_tile",

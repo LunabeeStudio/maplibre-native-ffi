@@ -367,39 +367,40 @@ mln_status mln_resize(mln_map map, double scale, mln_diagnostic *out_diagnostic)
                 "mln_status mln_resize(mln_diagnostic *out_diagnostic, mln_map map);\n"
             )
 
-    def test_leaves_out_native_only_declarations_and_what_they_name(self):
-        api = parse("""typedef enum kept_mode { KEPT_A = 0 } kept_mode;
-typedef struct kept_info { unsigned size; kept_mode mode; } kept_info;
-mln_status kept_operation(const kept_info *info, mln_diagnostic *out_diagnostic);
-typedef enum BIND("native_only=true") native_mode { NATIVE_A = 0 } native_mode;
-typedef unsigned native_flags BIND("native_only=true");
-typedef struct native_info { unsigned size; native_mode mode; } native_info
+    def test_native_only_declarations_leave_the_model(self):
+        source = """
+typedef enum BIND("native_only=true") plugin_kind : unsigned {
+  PLUGIN_DRAW = 1,
+} plugin_kind;
+typedef struct plugin_desc { plugin_kind kind; } plugin_desc
   BIND("native_only=true");
-typedef struct native_opaque native_opaque BIND("native_only=true");
-typedef unsigned long long native_token
-  BIND("native_only=true;kind=handle;release=native_release");
-void native_release(native_token token) BIND("native_only=true");
-mln_status native_operation(
-  native_token token, const native_info *info, mln_diagnostic *out_diagnostic
-) BIND("native_only=true");
-""")
-        declared = {
-            item.name
-            for kind in (api.functions, api.records, api.enums, api.typedefs)
-            for item in kind
-        }
-        self.assertGreaterEqual(declared, {"kept_operation", "kept_info", "kept_mode"})
-        self.assertFalse({name for name in declared if name.startswith("native_")})
+BIND("native_only=true")
+mln_status mln_plugin_register(const plugin_desc *desc, mln_diagnostic *out_diagnostic);
+mln_status mln_resize(double scale, mln_diagnostic *out_diagnostic);
+"""
+        api = parse(source)
         validate(api)
-
-    def test_rejects_a_declaration_that_refers_to_a_native_only_one(self):
+        self.assertEqual([function.name for function in api.functions], ["mln_resize"])
+        self.assertNotIn("plugin_desc", api.records_by_name)
+        self.assertNotIn("plugin_kind", api.enums_by_name)
+        self.assertEqual(
+            set(api.native_only),
+            {"mln_plugin_register", "plugin_desc", "plugin_kind", "PLUGIN_DRAW"},
+        )
         with self.assertRaisesRegex(
-            ModelError, "kept_operation: refers to native_only native_info"
+            ModelError, "plugin_desc: a declaration without native_only reaches it"
         ):
-            parse("""typedef struct native_info { unsigned size; } native_info
-  BIND("native_only=true");
-mln_status kept_operation(const native_info *info, mln_diagnostic *out_diagnostic);
-""")
+            parse(
+                source
+                + "mln_status mln_describe(const plugin_desc *desc, mln_diagnostic *out_diagnostic);\n"
+            )
+        with self.assertRaisesRegex(ModelError, "native_only takes only true"):
+            parse(
+                source.replace(
+                    'BIND("native_only=true")\nmln_status',
+                    'BIND("native_only=false")\nmln_status',
+                )
+            )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,5 @@
 package org.maplibre.nativeffi.internal.memory
 
-import org.maplibre.nativeffi.internal.lifecycle.HandleState
-import org.maplibre.nativeffi.internal.lifecycle.bindingKeepAlive
-
 /** Pointers allocated here expire when the C call returns. */
 internal open class NativeArena : AutoCloseable {
   private var firstBlock = 0L
@@ -13,7 +10,6 @@ internal open class NativeArena : AutoCloseable {
   private var scratch: ArenaScratch? = null
   private var scratchChecked = false
   private var largeUsed = false
-  private var arguments: MutableList<Any>? = null
 
   private fun scratch(): ArenaScratch? {
     if (!scratchChecked) {
@@ -25,13 +21,6 @@ internal open class NativeArena : AutoCloseable {
       }
     }
     return scratch
-  }
-
-  /** Returns [state]'s handle, keeping [owner] reachable until this arena closes. */
-  fun argument(owner: Any, state: HandleState): Long {
-    val retained = arguments ?: ArrayList<Any>(1).also { arguments = it }
-    retained.add(owner)
-    return state.handle
   }
 
   fun allocate(size: Int, alignment: Int = 8): Long = allocate(size.toLong(), alignment)
@@ -124,21 +113,16 @@ internal open class NativeArena : AutoCloseable {
   }
 
   override fun close() {
-    try {
-      if (firstBlock != 0L) NativeMemory.free(firstBlock)
-      blocks?.let { for (index in 0 until blockCount) NativeMemory.free(it[index]) }
-      firstBlock = 0L
-      blockCount = 0
-      cursor = 0L
-      limit = 0L
-      largeUsed = false
-      scratch?.leased = false
-      scratch = null
-      scratchChecked = false
-    } finally {
-      arguments?.forEach { bindingKeepAlive(it) }
-      arguments = null
-    }
+    if (firstBlock != 0L) NativeMemory.free(firstBlock)
+    blocks?.let { for (index in 0 until blockCount) NativeMemory.free(it[index]) }
+    firstBlock = 0L
+    blockCount = 0
+    cursor = 0L
+    limit = 0L
+    largeUsed = false
+    scratch?.leased = false
+    scratch = null
+    scratchChecked = false
   }
 
   private companion object {

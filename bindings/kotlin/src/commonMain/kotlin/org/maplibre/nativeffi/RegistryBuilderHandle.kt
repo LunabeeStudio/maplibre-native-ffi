@@ -38,8 +38,6 @@ private constructor(
     release()
   }
 
-  @get:JvmSynthetic internal val bindingCallbacks: CallbackOwner = CallbackOwner()
-
   /**
    * Builds an immutable registry from `builder`.
    *
@@ -107,7 +105,7 @@ private constructor(
           diagnostic,
         ),
       )
-      accept(bindingCallbacks)
+      accept(CallbackOwner.global)
     }
 
   /**

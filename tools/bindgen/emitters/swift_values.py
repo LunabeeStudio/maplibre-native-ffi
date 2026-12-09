@@ -24,7 +24,7 @@ class Values:
         if value.kind == "handle":
             from .swift_ownership import owner_name
 
-            return owner_name(value.handle) + ("?" if value.nullable else "")
+            return owner_name(value.handle)
         if value.kind == "native_pointer":
             return "NativePointer"
         if value.kind == "scalar":

@@ -849,6 +849,34 @@ private constructor(
     }
 
   /**
+   * Invalidates host-dependent (`MLN_PLUGIN_EXPR_CAPABILITY_HOST`) expression functions on `map` so
+   * affected style properties, color ramps, and tiled layouts re-evaluate on the next frame.
+   *
+   * Pass `function_count == 0` (`functionNames` may be NULL) to invalidate all host-dependent
+   * expression functions on `map`. Otherwise, only properties, color ramps, and tiled sources
+   * referencing at least one named function are invalidated.
+   *
+   * See `mln_map_invalidate_expression_functions` in the
+   * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/plugin__expression_8h.html).
+   */
+  public fun invalidateExpressionFunctions(
+    functionNames: List<String>,
+  ): Completion<CommandCompletion> =
+    nativeCommand(this, binding) {
+      check(
+        C.mln_map_invalidate_expression_functions(
+          handle,
+          array(functionNames, 2 * NativeMemory.addressSize, NativeMemory.addressSize) { at, item ->
+            putView(at, item)
+          },
+          functionNames.size.toLong(),
+          completion,
+          diagnostic,
+        ),
+      )
+    }
+
+  /**
    * Makes a plugin source ask again for the tiles intersecting `bounds` that the map still needs.
    *
    * See `mln_map_invalidate_source_region` in the
@@ -1007,12 +1035,10 @@ private constructor(
    * Creates a projection that converts coordinates as a map does, for one view of it.
    *
    * `view` is the view to convert for, such as a frame result's, or null for the map's current
-   * view. Over terrain, coordinates convert on the ground that the map drew. The projection doesn't
-   * follow the map, so create a new one after the map's view or terrain changes.
-   *
-   * When the map's style projection is a registered one, such as `identity`, coordinates convert in
-   * it for any `view`, even one from before the style projection changed: a view doesn't record a
-   * registered projection.
+   * view. A view doesn't record a registered projection, so a non-null `view` converts on
+   * `view->projection` (Mercator or a globe); pass null to convert in the map's current registered
+   * projection. Over terrain, coordinates convert on the ground that the map drew. The projection
+   * doesn't follow the map, so create a new one after the map's view or terrain changes.
    *
    * See `mln_map_projection_create` in the
    * [C API reference](https://maplibre.org/maplibre-native-ffi/reference/c/projection_8h.html).
@@ -1904,6 +1930,22 @@ public class MapDiscarding private constructor(@get:JvmSynthetic internal val ow
           array(coordinates, 16, w(8, 8, 4)) { at, item -> putLatLng(at, item) },
           coordinates.size.toLong(),
           writeCameraFitUpdate(update),
+          completion,
+          diagnostic,
+        ),
+      )
+    }
+
+  /** [MapHandle.invalidateExpressionFunctions] without its completion. */
+  public fun invalidateExpressionFunctions(functionNames: List<String>): Unit =
+    nativeDiscard(owner, binding) {
+      check(
+        C.mln_map_invalidate_expression_functions(
+          handle,
+          array(functionNames, 2 * NativeMemory.addressSize, NativeMemory.addressSize) { at, item ->
+            putView(at, item)
+          },
+          functionNames.size.toLong(),
           completion,
           diagnostic,
         ),
