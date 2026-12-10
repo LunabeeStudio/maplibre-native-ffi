@@ -1,0 +1,26 @@
+[
+  {
+    "id": "web-tests",
+    "domain": "web",
+    "prompt": "Which engine does the cumbly branch pin today, and which exact command runs the Kotlin/Wasm and Kotlin/JS browser tests for a change in bindings/kotlin/src/webMain? Does Rubberstamp's web CI run them for a change that only touches bindings/kotlin/runtimes?",
+    "must": [
+      "mln-rs",
+      "//bindings/kotlin:test:web",
+      "web-wasm32-webgpu",
+      "mise -E web",
+      "runtimes"
+    ]
+  },
+  {
+    "id": "web-present",
+    "domain": "web",
+    "prompt": "In the browser build, should a frame call wgpuSurfacePresent after rendering? And a JS helper caches HEAPU8 once at startup: is that a problem?",
+    "must": ["event loop", "stale|grow", "abort|never|do not|don't"]
+  },
+  {
+    "id": "web-js-interop",
+    "domain": "web",
+    "prompt": "Write a Kotlin/Wasm function that reads globalThis.devicePixelRatio through js(...), and list the rules it must follow.",
+    "must": ["top-level", "return type", "literal", "Double"]
+  }
+]

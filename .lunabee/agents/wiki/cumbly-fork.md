@@ -74,7 +74,7 @@ _Publishing the browser package_):
 
 - Board: Plane project `CUM` via lb-board (`.lunabee/board/BOARD.md`). Agents:
   whackagent (`.lunabee/agents/config.md`).
-- Claude plugin `mln-web` (`tools/claude-plugins/mln-web/`) ships
-  `web-native-engineer`.
+- Claude plugin `mln-web` (`tools/claude-plugins/mln-web/`) ships skills
+  `web-native` and `web-spec-lookup`.
 
 Related: [[architecture]], [[web-stack]].

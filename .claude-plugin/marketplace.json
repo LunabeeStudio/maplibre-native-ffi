@@ -11,7 +11,7 @@
     {
       "name": "mln-web",
       "source": "./tools/claude-plugins/mln-web",
-      "description": "web-native-engineer agent for the browser stack: WebAssembly build, WebGPU, the Kotlin/Wasm and Kotlin/JS binding and runtimes, browser tests and publishing.",
+      "description": "Skills for the browser stack: the web-native map and rules (WebAssembly build, WebGPU, the Kotlin/Wasm and Kotlin/JS binding and runtimes, browser tests, publishing) and web-spec-lookup.",
       "category": "development",
       "tags": ["maplibre", "webgpu", "wasm", "kotlin"]
     }

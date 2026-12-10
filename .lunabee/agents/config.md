@@ -77,7 +77,7 @@ review:
     # false → every change go through implementer, whatever size.
   autofix: true # code step verify phase re-dispatch implementer until clean
   public_doc: true # require doc on public API — flip false per company
-  modules: [generic.md] # what single verifier load before judging. Setup write
+  modules: [generic.md, skill:mln-web:web-native] # what single verifier load before judging. Setup write
     # only relevant ones: UI module (swiftui.md, compose.md)
     # only if project use that toolkit,
     # architecture-package.md for non-app kinds, single <lang>.md for
@@ -322,11 +322,11 @@ move to next.
   `AGENTS.md` _Priorities_ and _Tests_: stay low level, mirror C API, safety >
   similarity > idioms, no compatibility shims (prerelease). Verifier read them
   on top of `generic.md`.
-- **Web specialist — mandatory.** Any brick or diff in browser stack (web
-  presets, WebGPU, Kotlin/Wasm and Kotlin/JS binding and runtimes, TypeScript
-  browser module, browser tests, `scripts/publish-cumbly.sh`) → implementer hand
-  slice to `mln-web:web-native-engineer`; verifier spawn it as specialist
-  reviewer on that diff. Agent missing from session → stop, tell user:
+- **Web skill — mandatory.** Any brick or diff in browser stack (web presets,
+  WebGPU, Kotlin/Wasm and Kotlin/JS binding and runtimes, TypeScript browser
+  module, browser tests, `scripts/publish-cumbly.sh`) → implementer loads skill
+  `mln-web:web-native` and does the slice itself, no hand-off; verifier loads it
+  through `review.modules`. Skill missing from session → stop, tell user:
   `/plugin install mln-web@lunabee-maplibre-ffi`, then restart.
 - **PRs**: put Conventional Commits title after ticket key (`CUM-12 feat: …`).
   Add AI disclosure line from `AGENTS.md`. Labels come from Rubberstamp: never
