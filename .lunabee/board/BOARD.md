@@ -74,7 +74,8 @@ you, and tells everyone you're on it.
 .lunabee/board/lb-board release CUM-12 coding --reset-to todo --reason "parked"
 ```
 
-In Claude Code, `/lb-board-claim` and `/lb-board-start` do the same.
+In Claude Code, `/lb-board:lb-board claim` and `/lb-board:lb-board start` do the
+same.
 
 What a claim needs:
 
@@ -109,6 +110,10 @@ The spec is a Markdown file named after the ticket,
 `.lunabee/agents/tasks/CUM-12-<slug>.md`. Push it on a branch that names the
 ticket. Write it in one go, then push: the push moves the card to `grilled` and
 drops your `grilling` claim.
+
+Start from the whole card. `get CUM-12` prints its `description` in Markdown,
+every point, link and image of it; `summary` is its first line only. The spec
+covers each point the description states, or says why it drops one.
 
 ```markdown
 # Login with Google
@@ -212,20 +217,20 @@ is `maplibre-native-ffi`.
 
 `.lunabee/board/lb-board`, run from the repository root. It prints JSON.
 
-| You want to                                 | Run                                                                                                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| see the board                               | `list [--state todo,grilled] [--mine] [--sprint <name>] [--milestone <name>] [--all] [--all-repos]`                                       |
-| read one ticket                             | `get CUM-12`                                                                                                                              |
-| create a card                               | `create --title "…" --summary "…" [--priority high] [--assignee <name>] [--sprint <name>] [--milestone <name>] [--repo <label>]`          |
-| reorder                                     | `move CUM-12 --top\|--bottom\|--before CUM-3\|--after CUM-3`                                                                              |
-| sprint, milestone, repository               | `split CUM-12` · `set-field CUM-12 sprint\|milestone\|repo <value>` · `milestones` · `create-milestone <name>` · `close-milestone <name>` |
-| record a dependency                         | `depend CUM-12 --on CUM-3`                                                                                                                |
-| take / give back a ticket                   | `claim CUM-12 grilling\|coding`, then `release CUM-12 <phase> [--reset-to <state>]`                                                       |
-| comment on a card                           | `comment CUM-12 "…"`                                                                                                                      |
-| drop a ticket, on a human's word            | `cancel CUM-12 --reason "…"`                                                                                                              |
-| see live claims                             | `claims`                                                                                                                                  |
-| check the board against the repository      | `check`                                                                                                                                   |
-| repair a PR link (the App links PRs itself) | `link-pr CUM-12 <pr>`                                                                                                                     |
+| You want to                                     | Run                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| see the board                                   | `list [--state todo,grilled] [--mine] [--sprint <name>] [--milestone <name>] [--all] [--all-repos]`                                       |
+| read one ticket, its whole description included | `get CUM-12`                                                                                                                              |
+| create a card                                   | `create --title "…" --summary "…" [--priority high] [--assignee <name>] [--sprint <name>] [--milestone <name>] [--repo <label>]`          |
+| reorder                                         | `move CUM-12 --top\|--bottom\|--before CUM-3\|--after CUM-3`                                                                              |
+| sprint, milestone, repository                   | `split CUM-12` · `set-field CUM-12 sprint\|milestone\|repo <value>` · `milestones` · `create-milestone <name>` · `close-milestone <name>` |
+| record a dependency                             | `depend CUM-12 --on CUM-3`                                                                                                                |
+| take / give back a ticket                       | `claim CUM-12 grilling\|coding`, then `release CUM-12 <phase> [--reset-to <state>]`                                                       |
+| comment on a card                               | `comment CUM-12 "…"`                                                                                                                      |
+| drop a ticket, on a human's word                | `cancel CUM-12 --reason "…"`                                                                                                              |
+| see live claims                                 | `claims`                                                                                                                                  |
+| check the board against the repository          | `check`                                                                                                                                   |
+| repair a PR link (the App links PRs itself)     | `link-pr CUM-12 <pr>`                                                                                                                     |
 
 ## When cards don't move
 
