@@ -1,7 +1,6 @@
 # Web stack
 
-Browser build `cumbly` ships to Cumbly web map. Specialist agent:
-`mln-web:web-native-engineer`.
+Browser build `cumbly` ships to Cumbly web map. Skill: `mln-web:web-native`.
 
 ## Engine in the browser
 

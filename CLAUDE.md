@@ -112,17 +112,17 @@ scripts/publish-cumbly.sh --print-version
 
 ## Claude Code plugin (`mln-web`)
 
-The `web-native-engineer` agent ships as the `mln-web` plugin in
+The `web-native` and `web-spec-lookup` skills ship as the `mln-web` plugin in
 `tools/claude-plugins/mln-web/`, listed by the `lunabee-maplibre-ffi`
 marketplace (`.claude-plugin/marketplace.json`). `.claude/settings.json`
 declares that marketplace (GitHub source, `ref: cumbly`, `autoUpdate: true`), so
 a change reaches everyone once it is merged into `cumbly`; Cumbly can declare it
 too. Plugin and marketplace carry no `version`: each install follows the commit.
-The agent takes the plugin prefix: `mln-web:web-native-engineer`.
+Skills take the plugin prefix: `mln-web:web-native`.
 
-- Use it for the browser stack: the web build, WebGPU (engine backend and the
-  browser's API), the Kotlin/Wasm and Kotlin/JS binding and runtimes, the
-  TypeScript browser module, browser tests, and publishing.
+- Load `mln-web:web-native` for the browser stack: the web build, WebGPU (engine
+  backend and the browser's API), the Kotlin/Wasm and Kotlin/JS binding and
+  runtimes, the TypeScript browser module, browser tests, and publishing.
 - Try an unmerged change: `claude --plugin-dir tools/claude-plugins/mln-web`.
 - Check the manifests: `claude plugin validate .` and
   `claude plugin validate tools/claude-plugins/mln-web`.
