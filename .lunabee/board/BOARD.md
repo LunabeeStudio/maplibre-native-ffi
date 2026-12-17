@@ -187,6 +187,10 @@ is `maplibre-native-ffi`.
 - Its tickets are the parent's children.
 - Turn a ticket into a sprint with `split CUM-12`. Add tickets with
   `create --sprint <name>` or `set-field CUM-12 sprint <name>`.
+- If sprints have a branch (`PLANE_SPRINT_PREFIX`), the PR of `<prefix><name>`
+  moves the sprint root:
+  - to `Review` when it opens;
+  - back to `Todo` when it closes without merging.
 - The sprint root moves to `Done` on its own when the sprint lands:
   - if sprints have a branch (`PLANE_SPRINT_PREFIX`), when that branch's PR
     merges;
